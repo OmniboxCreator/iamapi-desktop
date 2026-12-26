@@ -40,7 +40,8 @@ jobs:
         run: cargo build --locked --release --features tauri/custom-protocol
       - name: Check desktop command contracts
         working-directory: app/src-tauri
-        run: cargo test --locked --bin iamapi -- tests::agreement:: support_opens_only
+        run: |
+          cargo test --locked --bin iamapi -- tests::agreement:: support_opens_only
       - name: Package and checksum
         run: |
           $version = python scripts/version.py
