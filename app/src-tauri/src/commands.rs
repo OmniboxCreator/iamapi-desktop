@@ -80,6 +80,7 @@ commands! {
     settings_save(settings: Settings, proxy_password: Option<String>) -> Settings;
     proxy_script_pick() -> Option<String>;
     certificate_pick() -> Option<String>;
+    support_open(github: bool) -> ();
     clipboard_write(text: String, sensitive: bool) -> ();
     data_folder() -> String;
     error_log(message: String) -> ();

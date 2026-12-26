@@ -69,6 +69,11 @@
 
 {#if supporting}
   <Dialog title={t('ui.support.title')} icon="heart" onclose={() => (supporting = false)}>
+    <p>{t('ui.support.intro')}</p>
+    <div class="support">
+      <Button variant="strong" onclick={() => ws.attempt(ws.api.supportOpen({ github: false }))}>{t('ui.support.kofi')}</Button>
+      <Button onclick={() => ws.attempt(ws.api.supportOpen({ github: true }))}>{t('ui.support.github')}</Button>
+    </div>
     <p>{t('ui.support.message')}</p>
     <code style="user-select: text; overflow-wrap: anywhere">{project}</code>
     {#snippet footer()}
@@ -79,6 +84,7 @@
 {/if}
 
 <style>
+  .support { display: flex; flex-wrap: wrap; gap: var(--s3) }
   header { grid-area: 2 / 1 / 3 / 4; display: flex; background: var(--bg0); min-width: 0 }
   .brand { width: var(--column); flex: none; display: flex; align-items: center; gap: var(--s3); padding: 0 var(--s4); font-weight: 600 }
   .brand.alone { width: auto; padding-right: var(--s5) }

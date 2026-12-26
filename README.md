@@ -1,5 +1,7 @@
 # IamApi
 
+♡ [Ko-fi](https://ko-fi.com/iamapi) · [GitHub Sponsors](https://github.com/sponsors/OmniboxCreator)
+
 **Your APIs. Your data. Your machine.** · [Français](#français) · [Support / Soutenir](SUPPORT.md)
 
 A desktop API client built with Rust, Tauri and Svelte. Organize requests in local collections, switch environments and inspect responses. The interface is available in English and French.

@@ -138,6 +138,9 @@ export function createFake(options: URLSearchParams): Api {
     proxyScriptPick: async () => core.options.get('pick')?.split('|')[0] ?? null,
     certificatePick: async () => core.options.get('pick')?.split('|')[0] ?? null,
     dataFolder: async () => '/home/moi/.local/share/iamapi',
+    supportOpen: async ({ github }) => {
+      window.open(github ? 'https://github.com/sponsors/OmniboxCreator' : 'https://ko-fi.com/iamapi', '_blank', 'noopener,noreferrer')
+    },
     clipboardWrite: ({ text }) => writeClipboard(text),
     errorLog: async ({ message }) => console.error(message),
     ...collectionCommands(core),

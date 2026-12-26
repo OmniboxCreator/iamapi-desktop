@@ -13,6 +13,7 @@
     "allow-settings-save",
     "allow-proxy-script-pick",
     "allow-certificate-pick",
+    "allow-support-open",
     "allow-clipboard-write",
     "allow-data-folder",
     "allow-error-log",

@@ -1,6 +1,6 @@
 # Support IamApi · Soutenir IamApi
 
-IamApi is free for personal and commercial use. Financial contributions are not open yet.
+IamApi is free for personal and commercial use. If IamApi saves you time, you can help fund development through [Ko-fi](https://ko-fi.com/iamapi) · [GitHub Sponsors](https://github.com/sponsors/OmniboxCreator). Contributions are optional.
 
 - Star or share [the repository](https://github.com/OmniboxCreator/iamapi-desktop).
 - [Report a bug or suggest an improvement](https://github.com/OmniboxCreator/iamapi-desktop/issues). Include reproducible steps with fictional data.
@@ -10,7 +10,7 @@ Never publish tokens, cookies, internal URLs, real collections or confidential s
 
 ## Français
 
-IamApi est gratuit pour un usage personnel ou professionnel. Les contributions financières ne sont pas encore ouvertes.
+IamApi est gratuit pour un usage personnel ou professionnel. Si IamApi vous fait gagner du temps, vous pouvez financer son développement via [Ko-fi](https://ko-fi.com/iamapi) · [GitHub Sponsors](https://github.com/sponsors/OmniboxCreator). Les contributions sont facultatives.
 
 - Ajoutez une étoile au [dépôt](https://github.com/OmniboxCreator/iamapi-desktop) ou partagez-le.
 - [Signalez un bug ou proposez une amélioration](https://github.com/OmniboxCreator/iamapi-desktop/issues). Décrivez les étapes avec des données fictives.

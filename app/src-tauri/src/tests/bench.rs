@@ -507,3 +507,18 @@ pub fn files(dir: &Path) -> Vec<PathBuf> {
     found.sort();
     found
 }
+
+#[test]
+fn support_opens_only_the_selected_public_page() {
+    let bench = Bench::new();
+    assert!(bench.desk.opened.lock().unwrap().is_empty());
+    bench.shell.support_open(false).unwrap();
+    bench.shell.support_open(true).unwrap();
+    assert_eq!(
+        *bench.desk.opened.lock().unwrap(),
+        [
+            "https://ko-fi.com/iamapi",
+            "https://github.com/sponsors/OmniboxCreator"
+        ]
+    );
+}

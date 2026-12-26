@@ -326,6 +326,16 @@ impl Shell {
         Ok(Arc::clone(client.insert(Arc::new(new))))
     }
 
+    // La fenêtre choisit uniquement la plateforme, jamais une adresse arbitraire.
+    pub fn support_open(&self, github: bool) -> Result<(), Failure> {
+        self.host.browse(if github {
+            "https://github.com/sponsors/OmniboxCreator"
+        } else {
+            "https://ko-fi.com/iamapi"
+        });
+        Ok(())
+    }
+
     pub fn clipboard_write(&self, text: String, sensitive: bool) -> Result<(), Failure> {
         let sensitive = sensitive || self.holds_secret(&text);
         match self.host.copy(&text, sensitive) {
