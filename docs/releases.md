@@ -48,3 +48,20 @@ $hash = (Get-FileHash $file -Algorithm SHA256).Hash.ToLowerInvariant()
 2. Launch on Windows with WebView2 in a fresh directory containing an empty `iamapi-data` subdirectory. Verify the app version, a request to a controlled test endpoint and clean shutdown. Avoid personal collections.
 3. Review release notes in English and French. State prerequisites, signing status, limitations and any migration steps. Publish the draft as a prerelease for previews.
 4. Update versioned download and release links in README and both HTML pages. Deploy the site tree to gh-pages. Verify the anonymous download against the checksum.
+
+## Refresh public links
+
+After publication, run this from a clean public checkout on main with the tested EXE stored outside the repo. Use the actual path and version. The script checks the GitHub asset digest, checksum file and anonymous download against that local file before editing the three pages.
+
+```sh
+python3 scripts/update-downloads.py ../IamApi-0.1.1-windows-x64.exe
+git diff -- README.md site
+```
+
+Review the links and commit the page changes. Deploy only the site subtree. The atomic push fails if either branch has diverged.
+
+```sh
+git fetch origin main gh-pages
+page=$(git commit-tree HEAD:site -p origin/gh-pages -m "Update Windows downloads")
+git push --atomic origin main "$page:refs/heads/gh-pages"
+```

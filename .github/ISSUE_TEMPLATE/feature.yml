@@ -1,4 +1,5 @@
 name: Feature · Suggestion
+labels: [enhancement]
 description: Suggest an improvement · Proposer une amélioration
 body:
 - type: markdown

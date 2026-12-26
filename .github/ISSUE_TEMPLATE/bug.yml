@@ -1,4 +1,5 @@
 name: Bug · Anomalie
+labels: [bug]
 description: Report unexpected behaviour · Signaler un dysfonctionnement
 body:
 - type: markdown
