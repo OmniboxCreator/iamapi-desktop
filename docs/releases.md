@@ -7,12 +7,14 @@ The desktop app, core and CLI share one X.Y.Z version. Increment patch for fixes
 From a clean checkout of the public repository, run the following with Python 3.11+ and the intended next version.
 
 ```sh
-python3 scripts/version.py --set 0.1.1
+git fetch origin --tags
+python3 scripts/prepare-release.py 0.1.1 --preview
+python3 scripts/prepare-release.py 0.1.1
 python3 scripts/version.py --tag v0.1.1
 git diff
 ```
 
-Update the changelog, review and commit all version changes. Push main. Run **Windows release** manually on main to test the build without making a release. Once it passes, create an annotated tag on that commit.
+The first command after fetching previews the public commit list. The next one updates the manifests, locks and changelog locally. Replace technical commit subjects with user-facing notes, review the roadmap and commit all version changes. Push main. Run **Windows release** manually on main to test the build without making a release. Once it passes, create an annotated tag on that commit.
 
 ```sh
 git tag -a v0.1.1 -m "IamApi 0.1.1"

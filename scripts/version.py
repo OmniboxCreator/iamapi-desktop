@@ -1,5 +1,6 @@
 """Check release versions or prepare the next X.Y.Z across Cargo, npm and Tauri."""
 import argparse
+import sys
 import re
 from pathlib import Path
 
@@ -7,6 +8,7 @@ root = Path(__file__).resolve().parents[1]
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--set", dest="new")
 parser.add_argument("--tag")
+parser.add_argument("--dry-run", action="store_true")
 args = parser.parse_args()
 number = r"(?:0|[1-9][0-9]*)"
 semver = rf"{number}\.{number}\.{number}"
@@ -45,6 +47,9 @@ if args.tag and args.tag != "v" + current:
 if args.new:
     if tuple(map(int, args.new.split("."))) <= tuple(map(int, current.split("."))):
         parser.error("Version must increase")
+    if args.dry_run:
+        print(args.new)
+        sys.exit(0)
     for path, data in updates.items():
         path.write_text(data, encoding="utf-8", newline="\n")
 print(args.new or current)
