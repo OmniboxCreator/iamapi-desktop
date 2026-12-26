@@ -61,10 +61,13 @@ for path in [root / "README.md", root / "site/index.html", root / "site/en.html"
     text = text.replace(f"{base}/tag/v{before}", f"{base}/tag/{tag}")
     text = text.replace(f"v{before} (.exe)", f"{tag} (.exe)").replace(f"<aside>v{before} ·", f"<aside>{tag} ·")
     for ext in ["deb", "tar.gz"]:
+        current_linux = f"{base}/download/{tag}/IamApi-{version}-linux-x64.{ext}"
         previous = f"{base}/download/v{before}/IamApi-{before}-linux-x64.{ext}"
+        if text.count(current_linux) == len(old):
+            continue
         if text.count(previous) != len(old):
             parser.error(f"Review Linux {ext} links in {path}")
-        text = text.replace(previous, f"{base}/download/{tag}/IamApi-{version}-linux-x64.{ext}")
+        text = text.replace(previous, current_linux)
     updates[path] = text
 for path, text in updates.items():
     path.parent.mkdir(exist_ok=True)
