@@ -1,24 +1,20 @@
 <!doctype html>
 <html lang="fr"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>IamApi — Vos API. Vos données. Votre machine.</title>
-<link rel="stylesheet" href="style.css"></head>
-<body>
-<nav><strong><span>&gt;_</span> IamApi</strong><a href="en.html">English</a></nav>
-<main><section><h1>Vos API.<br>Vos données.<br>Votre machine.</h1>
-<p>Organisez vos requêtes en collections locales, changez d’environnement et inspectez les réponses. Un client API de bureau libre, en français et en anglais.</p>
-<a class="button" href="https://github.com/OmniboxCreator/iamapi-desktop">Voir le code</a>
-<a href="https://github.com/OmniboxCreator/iamapi-desktop/blob/main/SUPPORT.md">♡ Soutenir IamApi</a>
-<p><a href="https://ko-fi.com/iamapi">Soutenir sur Ko-fi</a> · <a href="https://github.com/sponsors/OmniboxCreator">GitHub Sponsors ↗</a></p>
-</section>
-<pre><span>GET</span>   api.example.com/status
-
-<span>200 OK</span>   ·   24 ms
-────────────────────────
-{
-  "service": "catalog",
-  "status": <span>"ready"</span>,
-  "items": 42
-}</pre></main>
-<footer>Version de développement · Compilation depuis les sources<a href="https://github.com/OmniboxCreator/iamapi-desktop/blob/main/LICENSE">MIT</a></footer>
-</body></html>
+<title>IamApi — Partagez vos requêtes. Gardez vos secrets sur votre poste.</title><meta name="description" content="IamApi est un client HTTP de bureau libre. Collez une commande cURL, inspectez la réponse et gardez la requête dans un dossier YAML à côté du code de votre API. Aucun compte IamApi ni synchronisation cloud obligatoire.">
+<meta property="og:image" content="https://omniboxcreator.github.io/iamapi-desktop/images/request.png">
+<link rel="stylesheet" href="style.css"></head><body>
+<nav><strong><span>&gt;_</span> IamApi</strong><a href="#roadmap">Feuille de route</a><a href="en.html">English</a></nav>
+<main><header><div><small>OPEN SOURCE　/　MIT　/　FR + EN</small>
+<h1>Partagez vos requêtes.<br><span>Gardez vos secrets sur votre poste.</span></h1><p>IamApi est un client HTTP de bureau libre. Collez une commande cURL, inspectez la réponse et gardez la requête dans un dossier YAML à côté du code de votre API. Aucun compte IamApi ni synchronisation cloud obligatoire.</p>
+<a class="button" href="https://github.com/OmniboxCreator/iamapi-desktop#build-from-source">Compiler IamApi ↗</a> <a href="#support">♡ Soutenir IamApi</a>
+<aside>Version de développement à compiler depuis les sources. Utilisez des données de test. Aucun installateur officiel pour le moment.</aside></div>
+<figure><a href="images/request.png"><img src="images/request.png" alt="Création d’un client en recette et réponse 201 Created · données de démonstration" fetchpriority="high"></a><figcaption>Création d’un client en recette et réponse 201 Created · données de démonstration</figcaption></figure></header>
+<section><h2>Une requête qui se partage en revue de code</h2><p>Un POST échoue en recette. Vous ajoutez le cas à la collection et joignez le fichier YAML au correctif Git. Votre collègue relit le changement, ouvre le dossier et rejoue la requête avec ses propres identifiants.</p><div class="grid"><article><h3>Reprenez vos collections</h3><p>Ouvrez un dossier Bruno au format OpenCollection YAML ou importez une collection Postman. Le rapport distingue les requêtes converties, celles à revoir et celles qui ont été ignorées. Le format historique .bru est exclu.</p></article><article><h3>Séparez les accès du code</h3><p>Placez les valeurs sensibles dans le coffre local et utilisez des variables dans les requêtes. Vérifiez le contenu des fichiers avant chaque partage, surtout après un import.</p></article><article><h3>Retrouvez ce qui a changé</h3><p>Passez du local à la recette sans dupliquer la requête. Comparez le corps envoyé et le JSON reçu, puis consultez les en-têtes et la chronologie réseau.</p></article><article><h3>Vérifiez la cible avant d’écrire</h3><p>Marquez un environnement comme sensible. Avant un POST en production, une confirmation vous laisse le temps de vérifier la destination et d’annuler.</p></article></div>
+<div class="grid"><figure><a href="images/main.png"><img src="images/main.png" alt="Première requête depuis une adresse ou une commande cURL" loading="lazy"></a><figcaption>Première requête depuis une adresse ou une commande cURL</figcaption></figure><figure><a href="images/confirmation-production.png"><img src="images/confirmation-production.png" alt="Confirmation avant un envoi en production · démonstration" loading="lazy"></a><figcaption>Confirmation avant un envoi en production · démonstration</figcaption></figure></div>
+<blockquote>Notre objectif est de garder le travail quotidien possible hors ligne, de la préparation des requêtes à la revue des fichiers. Les appels à une API nécessitent bien sûr un accès à son réseau. Le code sous licence MIT peut être inspecté et adapté en interne.</blockquote></section>
+<section id="roadmap"><h2>Feuille de route</h2><p>Priorités de développement, sans date de livraison garantie.</p><div class="grid"><article><h3>Réseaux d’entreprise · en cours</h3><p>Valider les proxys Windows, NTLM et Kerberos en conditions réelles, approfondir les tests de certificats clients et faciliter la gestion des serveurs autorisés pour chaque secret.</p></article><article><h3>Tests et intégration continue</h3><p>Ajouter des assertions sans code, des scripts isolés et des exécutions en série alimentées par des fichiers CSV ou JSON. Rejouer ces scénarios en ligne de commande et produire des rapports.</p></article><article><h3>Documentation et protocoles</h3><p>Élargir les imports et exports, générer de la documentation et prendre en charge GraphQL, SSE, WebSocket, SOAP et gRPC.</p></article><article><h3>Travail en équipe</h3><p>Intégrer les opérations Git dans l’application, organiser plusieurs espaces de travail et mettre à jour les collections depuis OpenAPI en préservant les adaptations locales.</p></article></div></section>
+<section id="support"><h2>Soutenir IamApi</h2><p>Un rapport de bug reproductible, une contribution au code ou un don volontaire aide le projet à avancer. Pensez à retirer les données privées de vos exemples.</p>
+<a class="button" href="https://ko-fi.com/iamapi">Ko-fi ↗</a>
+<a href="https://github.com/sponsors/OmniboxCreator">GitHub Sponsors ↗</a>
+</section></main><footer><a href="https://github.com/OmniboxCreator/iamapi-desktop">GitHub</a><a href="https://github.com/OmniboxCreator/iamapi-desktop/issues">Issues</a><a href="https://github.com/OmniboxCreator/iamapi-desktop/blob/main/LICENSE">MIT</a></footer></body></html>
