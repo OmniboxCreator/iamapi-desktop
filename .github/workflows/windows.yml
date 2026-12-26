@@ -1,0 +1,72 @@
+name: Windows release
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: windows-${{ github.ref }}
+
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Check release version
+        if: github.ref_type == 'tag'
+        run: python scripts/version.py --tag "$env:GITHUB_REF_NAME"
+      - run: python scripts/version.py
+      - run: rustup toolchain install 1.99.0 --profile minimal
+      - run: rustup override set 1.99.0
+      - run: npm ci
+        working-directory: app
+      - run: npm run check
+        working-directory: app
+      - run: npm test
+        working-directory: app
+      - run: npm run build
+        working-directory: app
+      - name: Build native application with embedded frontend
+        working-directory: app/src-tauri
+        run: cargo build --locked --release --features tauri/custom-protocol
+      - name: Package and checksum
+        run: |
+          $version = python scripts/version.py
+          $file = "IamApi-$version-windows-x64.exe"
+          mkdir release
+          Copy-Item app/src-tauri/target/release/iamapi.exe "release/$file"
+          $hash = (Get-FileHash "release/$file" -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  $file" | Set-Content release/SHA256SUMS.txt -Encoding ascii
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: windows-x64
+          path: release/
+          if-no-files-found: error
+  draft:
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
+        with:
+          name: windows-x64
+      - run: sha256sum --check SHA256SUMS.txt
+      - name: Prepare a draft for manual verification
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+            --verify-tag --draft --prerelease --generate-notes --title "IamApi $GITHUB_REF_NAME" \
+            "IamApi-${GITHUB_REF_NAME#v}-windows-x64.exe" SHA256SUMS.txt
