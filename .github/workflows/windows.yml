@@ -1,5 +1,7 @@
 name: Windows release
 on:
+  pull_request:
+    branches: [main]
   push:
     tags: ['v*']
   workflow_dispatch:
@@ -22,7 +24,7 @@ jobs:
           node-version: 24
           package-manager-cache: false
       - name: Check release version
-        if: github.ref_type == 'tag'
+        if: github.ref_type == 'tag' && github.event_name == 'push'
         run: python scripts/version.py --tag "$env:GITHUB_REF_NAME"
       - run: python scripts/version.py
       - run: rustup toolchain install 1.99.0 --profile minimal
@@ -56,7 +58,7 @@ jobs:
           path: release/
           if-no-files-found: error
   draft:
-    if: github.ref_type == 'tag'
+    if: github.ref_type == 'tag' && github.event_name == 'push'
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 10

@@ -1,5 +1,14 @@
 # IamApi
 
+![IamApi · Local-first HTTP client](.github/banner.svg)
+
+[![Preview](https://img.shields.io/github/v/release/OmniboxCreator/iamapi-desktop?include_prereleases&label=preview)](https://github.com/OmniboxCreator/iamapi-desktop/releases)
+[![Downloads](https://img.shields.io/github/downloads/OmniboxCreator/iamapi-desktop/total)](https://github.com/OmniboxCreator/iamapi-desktop/releases)
+[![MIT](https://img.shields.io/github/license/OmniboxCreator/iamapi-desktop)](LICENSE)
+[![Windows release](https://github.com/OmniboxCreator/iamapi-desktop/actions/workflows/windows.yml/badge.svg?branch=main)](https://github.com/OmniboxCreator/iamapi-desktop/actions/workflows/windows.yml)
+
+[Roadmap · Feuille de route](ROADMAP.md) · [Discussions](https://github.com/OmniboxCreator/iamapi-desktop/discussions) · [Contributing · Contribuer](CONTRIBUTING.md) · [Security · Sécurité](SECURITY.md) · [Changelog](CHANGELOG.md)
+
 [Français](#français) · [Website](https://omniboxcreator.github.io/iamapi-desktop/en.html) · [Site français](https://omniboxcreator.github.io/iamapi-desktop/) · [Ko-fi](https://ko-fi.com/iamapi) · [GitHub Sponsors](https://github.com/sponsors/OmniboxCreator)
 
 **Share requests. Keep credentials on your machine.**

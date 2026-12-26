@@ -1,0 +1,27 @@
+name: Bug · Anomalie
+description: Report unexpected behaviour · Signaler un dysfonctionnement
+body:
+- type: markdown
+  attributes:
+    value: Public post. Use fictional data only. / Message public. Données fictives
+      uniquement. [Security · Sécurité](https://github.com/OmniboxCreator/iamapi-desktop/security/advisories/new)
+- type: textarea
+  attributes:
+    label: Version and OS · Version et système
+  validations:
+    required: true
+- type: textarea
+  attributes:
+    label: Steps to reproduce · Étapes pour reproduire
+  validations:
+    required: true
+- type: textarea
+  attributes:
+    label: Expected result · Résultat attendu
+  validations:
+    required: false
+- type: textarea
+  attributes:
+    label: Actual result · Résultat obtenu
+  validations:
+    required: false

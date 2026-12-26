@@ -1,0 +1,15 @@
+# Roadmap · Feuille de route
+
+[0.1.0 Windows preview](https://github.com/OmniboxCreator/iamapi-desktop/releases/tag/v0.1.0) → **Enterprise networks · Réseaux d’entreprise** → Testing · Tests → Team workflows · Travail en équipe
+
+| Status · État | English | Français |
+|---|---|---|
+| ✅ 0.1.0 | Send HTTP requests, paste cURL, inspect JSON and save YAML collections. Keep credentials in the local vault. | Envoyer des requêtes HTTP, coller du cURL, lire le JSON et enregistrer les collections YAML. Garder les secrets dans le coffre local. |
+| 🟡 In progress · En cours | Validate Windows proxies, NTLM, Kerberos and client certificates on enterprise networks. Refine host permissions per secret. | Valider les proxys Windows, NTLM, Kerberos et les certificats client en entreprise. Affiner les hôtes autorisés par secret. |
+| ⬜ Planned · Prévu | Run assertions and isolated scripts on CSV or JSON data. Replay collections in CI with reports. | Exécuter des assertions et scripts isolés sur des données CSV ou JSON. Rejouer les collections en intégration continue avec rapports. |
+| ⬜ Planned · Prévu | Generate documentation and extend protocol support to GraphQL, SSE, WebSocket, SOAP and gRPC. | Générer la documentation et étendre la prise en charge à GraphQL, SSE, WebSocket, SOAP et gRPC. |
+| ⬜ Planned · Prévu | Integrate Git, manage multiple workspaces and refresh OpenAPI imports while keeping local edits. | Intégrer Git, gérer plusieurs espaces et actualiser les imports OpenAPI en conservant les modifications locales. |
+
+Priorities may change. No delivery dates are guaranteed. / Les priorités peuvent évoluer. Les dates ne sont pas garanties.
+
+[Discuss priorities · Discuter des priorités](https://github.com/OmniboxCreator/iamapi-desktop/discussions) · [Changelog](CHANGELOG.md)

@@ -1,0 +1,22 @@
+name: Feature · Suggestion
+description: Suggest an improvement · Proposer une amélioration
+body:
+- type: markdown
+  attributes:
+    value: Public post. Use fictional data only. / Message public. Données fictives
+      uniquement. [Security · Sécurité](https://github.com/OmniboxCreator/iamapi-desktop/security/advisories/new)
+- type: textarea
+  attributes:
+    label: Problem and context · Problème et contexte
+  validations:
+    required: true
+- type: textarea
+  attributes:
+    label: Desired workflow · Fonctionnement souhaité
+  validations:
+    required: true
+- type: textarea
+  attributes:
+    label: Alternatives considered · Solutions envisagées
+  validations:
+    required: false

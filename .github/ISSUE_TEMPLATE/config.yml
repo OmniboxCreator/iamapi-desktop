@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security · Sécurité
+    url: https://github.com/OmniboxCreator/iamapi-desktop/security/advisories/new
+    about: Report privately · Signaler en privé
+  - name: Questions
+    url: https://github.com/OmniboxCreator/iamapi-desktop/discussions
+    about: Ask the community · Interroger la communauté

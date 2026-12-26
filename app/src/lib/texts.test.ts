@@ -2,17 +2,18 @@
 
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { parse } from 'svelte/compiler'
 import { describe, expect, test } from 'vitest'
 import fr from '../../../locales/fr.json'
 
-const root = new URL('..', import.meta.url).pathname
+const root = fileURLToPath(new URL('..', import.meta.url))
 const files = readdirSync(root, { recursive: true, encoding: 'utf8' })
 const contract = readFileSync(new URL('../../../docs/06-interface.md', import.meta.url), 'utf8')
 const read = (name: string) => readFileSync(join(root, name), 'utf8')
 const components = files.filter((name) => name.endsWith('.svelte'))
 /** Rust ne montre un texte que dans une boîte du système. */
-const shell = new URL('../../src-tauri/src', import.meta.url).pathname
+const shell = fileURLToPath(new URL('../../src-tauri/src', import.meta.url))
 const rust = readdirSync(shell).filter((name) => name.endsWith('.rs')).map((name) => readFileSync(join(shell, name), 'utf8')).join('\n')
 const sources = files.filter((name) => /\.(svelte|ts)$/.test(name) && !name.endsWith('.test.ts'))
 

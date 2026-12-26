@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 250" role="img" aria-labelledby="title">
+<title id="title">IamApi · Local-first HTTP client</title>
+<rect width="1200" height="250" rx="24" fill="#091519"/>
+<g transform="translate(52 61) scale(6.4)"><rect width="20" height="20" rx="5" fill="#FFD23F"/><path d="M5 6l4 4-4 4M11 14h4" fill="none" stroke="#241A00" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></g>
+<g font-family="system-ui,sans-serif"><text x="220" y="126" font-size="88" font-weight="700" fill="#f2faf9">IamApi</text><text x="225" y="179" font-size="32" fill="#92e5d5">Local-first HTTP client</text></g>
+<rect x="675" y="45" width="475" height="160" rx="16" stroke="#386065" fill="#102328"/>
+<g font-family="monospace" font-size="26" fill="#f2faf9"><text x="710" y="100"><tspan fill="#FFD23F">GET</tspan> /customers/42</text><path d="M710 125H1115" stroke="#386065"/><text x="710" y="171" fill="#92e5d5">200 OK</text><text x="910" y="171">JSON · 24 ms</text></g></svg>
