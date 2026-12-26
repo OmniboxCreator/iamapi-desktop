@@ -167,7 +167,11 @@ impl Import {
         Self::read(&bytes)
     }
 
-    pub(super) fn read(bytes: &[u8]) -> Result<Self> {
+    /// Même conversion pour une collection embarquée et pour un fichier local.
+    pub fn read(bytes: &[u8]) -> Result<Self> {
+        if bytes.len() as u64 > MAX_MIB << 20 {
+            return Err(too_large());
+        }
         // Postman exporte un compte entier en ZIP.
         if bytes.starts_with(b"PK\x03\x04") {
             return Err(Error::new(Code::ImportArchive, []));

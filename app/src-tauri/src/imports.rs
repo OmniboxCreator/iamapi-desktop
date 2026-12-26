@@ -149,6 +149,13 @@ impl Landing {
 impl Shell {
     // ---- Le plan
 
+    /// Passe par le rapport et le choix de dossier habituels. Aucun envoi.
+    pub fn example_plan(&self) -> Result<ImportPlan, Failure> {
+        let import = Arc::new(Import::read(include_bytes!("example.json"))?);
+        let name = import.name().to_owned();
+        self.planned(import, None, &name)
+    }
+
     pub fn import_pick(
         &self,
         collection: Option<CollectionId>,

@@ -40,12 +40,15 @@ Ajouts que l'interface a demandés à ce qui existait.
 
 ## 3. Commandes et événements
 
-75 commandes, plus `start`. Toutes peuvent rejeter avec un `Failure`. La colonne « Appuis » reprend les marques ci-dessus. « Particularités » dit ce que la signature ne dit pas.
+78 commandes, plus `start`. Toutes peuvent rejeter avec un `Failure`. La colonne « Appuis » reprend les marques ci-dessus. « Particularités » dit ce que la signature ne dit pas.
 
 | Commandes | Appuis | Particularités |
 |---|---|---|
 | `start` | A | Lit réglages et session. Les collections n'y sont que nommées, à l'état `loading` ; leur contenu et le coffre arrivent par `collectionChanged` et `vaultChanged` |
 | `app_ready`, `app_quit`, `data_folder`, `error_log` | A | `data_folder` : le dossier des données de ce poste, à lire dans « À propos ». Une commande plutôt qu'un champ de `Startup` : il ne sert qu'à cet écran. `error_log` écrit dans un journal local borné ; jamais de contenu de requête |
+| `update_check` | A | Sur clic, lire version.txt sur GitHub Pages en HTTPS direct, sans droits de collection. Version plus récente ou null. |
+| `releases_open` | A | Ouvrir la page fixe des versions GitHub dans le navigateur système. |
+| `example_plan` | V | Préparer les trois exemples embarqués hors ligne, puis suivre le parcours normal d’import et d’annulation. |
 | `support_open` | A | Ouvre GitHub Sponsors ou Ko-fi dans le navigateur système selon le choix de l’utilisateur. Rust fixe les deux adresses. |
 | `session_save`, `settings_save` | A, E (`vault`) | Le mot de passe du proxy va au coffre ; le coffre qui refuse laisse le fichier intact. Rust décide seul de `hasPassword`. Réglages illisibles : valeurs par défaut, fichier laissé intact, échec signalé |
 | `proxy_script_pick` | A | Fichier du script (PAC) qui choisira le proxy, par un dialogue que Rust ouvre. N'enregistre rien. Il est à l'utilisateur, pas à une collection : aucun accord à garder |
@@ -368,7 +371,7 @@ connect-src ipc: http://ipc.localhost; frame-src 'none'; object-src 'none'; base
 - **Zoom de 200 %** : la fenêtre se divise par deux en pixels CSS. Sous 760 px, la réponse passe dessous et l'ensemble défile ; sous 560 px, l'adresse garde sa rangée et l'envoi passe à la suivante. Le milieu d'un dialogue défile, son titre et ses boutons restent.
 - **Dialogues** (`Dialog`) : un titre, un milieu qui défile, un pied dont les boutons restent à l'écran ; le geste principal à droite, en couleur. Un bouton n'est pas éteint pendant qu'il agit, ni au bout de sa course (`aria-disabled`) : il perdrait le focus ; un second appui ne compte pas. Une question ou le coffre se posent par-dessus. Le zoom y marche aussi. Échap ferme par nous, pas par le navigateur : lui rend le focus au champ d'avant, mais les frappes n'y arrivent plus (Chrome 157). Un clic sur le fond ne ferme que s'il y a commencé. Un nom vide se refuse à son champ, partout avec la même phrase (`NameField`). « Annuler » écrit sa touche. Celui d'une valeur (F2) est plus large, et son bouton « Ouvrir » se coupe plutôt que de pousser les autres sur un second rang.
 - **Réglages** (Ctrl+`,`, menu du thème, recherche partout). Quatre rubriques, toutes gardées dans la page. Thème, langue, zoom et onglets temporaires s'appliquent et s'écrivent au clic ; « Annuler » et Échap réécrivent les réglages de l'ouverture. Délai, redirections, certificats et proxy ne partent qu'avec « Enregistrer » : un hôte à moitié tapé n'est pas un réglage, et un mot de passe rangé ne se reprend pas. Un refus se dit à son champ et marque sa rubrique ; refusé par Rust, rien n'est appliqué et le dialogue reste. Certificats non contrôlés : le risque se dit là, puis près de chaque adresse, d'où un clic y ramène. Une adresse de proxy collée remplit protocole, hôte et port ; avec un compte dedans, elle reste telle quelle et se refuse. Un script (PAC) se donne par son adresse, sans compte, ou par un chemin entier, que « Choisir un fichier… » remplit.
-- **À propos** : version, dossier des données, aucune mise à jour cherchée, rien d'envoyé.
+- **À propos** : version, dossier des données, mises à jour sur clic, sans télémétrie.
 - **Cookies** (Ctrl+Maj+C) : un bocal par collection à gauche, ses cookies par domaine à droite. Le filtre prend un nom, un domaine ou un chemin ; un hôte entier montre aussi ceux de ses domaines parents, qu'il recevrait. Une valeur à la fois se découvre, et se remasque comme un secret. Modifier sans rien écrire dans « Valeur » garde celle d'avant ; Échap rend la liste, puis ferme. Date écrite à la main : le sélecteur n'est pas le même d'un moteur à l'autre. `shortcut: 100 lignes dessinées, le reste par le filtre ; dessiner les seules visibles si des bocaux pleins deviennent courants`.
 - **Import** : le même rapport avant et après. Le compte des requêtes est celui du fichier ; s'il diffère des lignes, le rapport le dit. Une ligne par élément, dont seules les visibles sont dessinées ; la première qui n'est pas reprise en entier est choisie d'office, et son détail se lit dessous sans être coupé. Un environnement choisi sans destination va d'office dans la collection affichée ; une collection, à part. Refermé pendant l'écriture, l'import finit et le dit. Le dernier se revoit, et s'annule, depuis la recherche partout et le menu de sa collection.
 - **Curl** : ce qui n'est pas repris reste dans un bandeau de cette requête, jusqu'à ce qu'on le ferme.
@@ -457,7 +460,7 @@ Mêmes touches sous Windows et Linux, dans une seule table (`lib/shortcuts.ts`) 
 | D-CPT-02 | Tous | aucune commande n'a besoin d'un tiers ; suite rejouée avec `lo` seul |
 | D-CPT-03 | Réglages, « À propos » : version, dossier des données | `start` (`version`), `data_folder` ; mise à jour en remplaçant l'exécutable, aucune licence |
 | D-CONF-01 | Tous | section 10, proxy mort ; 10 minutes sous capture réseau |
-| D-CONF-02 | Réglages, « À propos » : aucune recherche de mise à jour, rien d'envoyé | même capture |
+| D-CONF-02 | Réglages, « À propos » : aucune vérification automatique, aucune télémétrie | même capture |
 | D-CONF-03 | Éditeurs, aide | complétions dans l'application, CSP sans hôte extérieur |
 | D-CONF-04 | Dialogues du système | règle 3 ; dossier personnel comparé avant et après une session |
 | D-DATA-04 | Onglets, marque « non enregistré » | `doc_draft`, `app_quit` ; test `kill -9` |

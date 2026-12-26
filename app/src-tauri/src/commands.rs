@@ -1,7 +1,7 @@
 //! Commandes appelées par la webview : une ligne chacune, dans l'ordre d'`app/src/lib/api/index.ts`.
 //!
 //! La macro écrit l'enveloppe `#[tauri::command]`. Toute commande s'exécute donc sur un fil de travail (docs/05,
-//! « Fils et pile ») : aucune ne peut l'oublier, ni bloquer l'affichage en attendant un disque ou le trousseau. Deux exceptions,
+//! « Fils et pile ») : aucune ne peut l'oublier, ni bloquer l'affichage en attendant un disque ou le trousseau. Les exceptions,
 //! `#[waits]`, attendent un serveur.
 
 use crate::api::*;
@@ -81,6 +81,9 @@ commands! {
     proxy_script_pick() -> Option<String>;
     certificate_pick() -> Option<String>;
     support_open(github: bool) -> ();
+    #[waits] update_check() -> Option<String>;
+    releases_open() -> ();
+    example_plan() -> ImportPlan;
     clipboard_write(text: String, sensitive: bool) -> ();
     data_folder() -> String;
     error_log(message: String) -> ();

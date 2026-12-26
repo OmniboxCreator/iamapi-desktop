@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="fr"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Évaluer IamApi en entreprise · IamApi</title><meta name="description" content="Commencez sur un poste pilote avec une API de recette et des identifiants de test. L’utilisation professionnelle est gratuite sous licence MIT.">
+<link rel="stylesheet" href="style.css"></head><body>
+<nav><a class="brand" href="index.html"><span>&gt;_</span> IamApi</a>
+<a href="index.html#demo">Démo</a>
+<a href="migration.html">Migration</a>
+<a href="enterprise.html">Entreprises</a>
+<a href="index.html#roadmap">Feuille de route</a>
+<a href="index.html#support">Soutenir</a>
+<a lang="en" href="enterprise-en.html">English</a></nav>
+<main class="guide"><small>IAMAPI　/　GUIDE PRATIQUE</small>
+<h1>Évaluer IamApi en entreprise</h1><p>Commencez sur un poste pilote avec une API de recette et des identifiants de test. L’utilisation professionnelle est gratuite sous licence MIT.</p><div class="grid"><article><h3>Ce qui reste sur le poste</h3><p>Les collections YAML résident dans le dossier choisi. Réglages, session, brouillons et coffre utilisent le répertoire indiqué dans Réglages → À propos. Par défaut, cherchez dans <code>%LOCALAPPDATA%\IamApi</code> ou <code>$XDG_DATA_HOME/iamapi</code> sous Linux, généralement <code>~/.local/share/iamapi</code>.</p></article>
+<article><h3>Ce qui utilise le réseau</h3><p>Préparez vos requêtes et relisez le YAML hors ligne. Les envois, l’authentification et les proxys utilisent le réseau de leurs serveurs. La vérification manuelle lit <code>omniboxcreator.github.io/iamapi-desktop/version.txt</code> en HTTPS direct. Aucun compte IamApi ni télémétrie.</p></article>
+<article><h3>Partager avec Git</h3><p>Placez les jetons dans le coffre de chaque poste. Vérifiez le diff YAML et les fichiers importés avant de les partager. Excluez le dossier de données des dépôts et des partages. Marquez la production comme sensible et vérifiez la confirmation avant un POST.</p></article>
+<article><h3>Déployer une préversion</h3><p>Testez Windows x64 avec WebView2 ou Ubuntu 24.04 x64. Vérifiez SHA-256 et vos règles de déploiement des binaires non signés. Sauvegardez collections et données locales. Validez proxy, NTLM, Kerberos et certificats clients dans votre environnement avant tout déploiement élargi.</p></article></div>
+<p><a href="https://github.com/OmniboxCreator/iamapi-desktop/security/policy">Signaler une vulnérabilité en privé</a></p>
+<a class="button" href="index.html">Télécharger IamApi</a> <a href="https://github.com/OmniboxCreator/iamapi-desktop/blob/main/docs/install.md">Guide d’installation</a>
+</main><footer><a href="https://github.com/OmniboxCreator/iamapi-desktop">GitHub</a><a href="https://github.com/OmniboxCreator/iamapi-desktop/security/policy">Sécurité</a><a href="index.html#support">Soutenir</a></footer>
+</body></html>

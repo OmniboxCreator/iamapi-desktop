@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onDestroy, untrack } from 'svelte'
   import Button from '../components/Button.svelte'
+  import Dialog from '../components/Dialog.svelte'
   import Icon from '../components/Icon.svelte'
   import Keys from '../components/Keys.svelte'
   import Method from '../components/Method.svelte'
@@ -11,7 +12,7 @@
   import { openCurl, send } from '../lib/state/actions'
   import { useWorkspace } from '../lib/state/context'
   import type { OpenDocument } from '../lib/state/documents.svelte'
-  import { startImport } from '../lib/state/importing.svelte'
+  import { Importing, startImport } from '../lib/state/importing.svelte'
   import { createCollection, openCollection } from '../lib/state/items'
 
   let { isFirst }: { isFirst: boolean } = $props()
@@ -57,7 +58,21 @@
   let isKept = false
   onDestroy(() => void (doc && !isKept && ws.documents.close(doc.id).catch(() => {})))
 
+  let guiding = $state(false)
+  let preparing = $state(false)
+
+  async function example() {
+    if (preparing) return
+    preparing = true
+    const plan = await ws.attempt(ws.api.examplePlan())
+    preparing = false
+    if (!guiding || !plan) return
+    guiding = false
+    ws.sheet = { kind: 'import', importing: new Importing(ws, plan, { collection: null, parent: '' }) }
+  }
+
   const STARTS: Array<{ icon: IconName; title: Key; text: Key; shortcut?: Shortcut; run: () => unknown }> = [
+    { icon: 'collection', title: 'ui.guide.title', text: 'ui.guide.hint', run: () => (guiding = true) },
     { icon: 'open', title: 'ui.collection.open', text: 'ui.home.open_text', shortcut: 'open', run: () => openCollection(ws) },
     { icon: 'download', title: 'ui.import.file', text: 'ui.import.file_text', run: () => startImport(ws) },
     { icon: 'plus', title: 'ui.collection.create', text: 'ui.home.create_text', run: () => createCollection(ws) },
@@ -115,7 +130,25 @@
   </div>
 </div>
 
+{#if guiding}
+  <Dialog title={t('ui.guide.title')} icon="collection" onclose={() => (guiding = false)}>
+    <ol>
+      <li>{t('ui.guide.review')}</li>
+      <li>{t('ui.guide.folder')}</li>
+      <li>{t('ui.guide.send')}</li>
+    </ol>
+    <p>{t('ui.guide.privacy')}</p>
+    {#snippet footer()}
+      <Button onclick={() => (guiding = false)}>{t('ui.action.cancel')}</Button>
+      <Button variant="strong" disabled={preparing} onclick={example}>{t('ui.guide.action')}</Button>
+    {/snippet}
+  </Dialog>
+{/if}
+
 <style>
+  ol { padding-left: 1.5em }
+  ol li { list-style: decimal; padding: 8px 0 }
+  ol li::marker { color: var(--env-text); font-weight: 600 }
   .home { height: 100%; overflow: auto; background: var(--bg2); border-top: 1px solid var(--edge); padding: clamp(28px, 14%, 126px) 48px 40px }
   .column { max-width: 880px; margin: 0 auto }
   h1 { font-size: var(--t5); margin-bottom: 14px }
@@ -143,5 +176,5 @@
   .start > :global(svg) { color: var(--env-text) }
   .start b { font-weight: 600; display: block }
   .start small { font-size: var(--t2); color: var(--text2); white-space: normal }
-  li { display: flex; justify-content: space-between; align-items: center; height: 30px; border-bottom: 1px solid var(--rule); color: var(--text2) }
+  ul li { display: flex; justify-content: space-between; align-items: center; height: 30px; border-bottom: 1px solid var(--rule); color: var(--text2) }
 </style>

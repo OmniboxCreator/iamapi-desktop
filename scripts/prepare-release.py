@@ -37,7 +37,7 @@ text = path.read_text(encoding="utf-8")
 heading = "# Changelog\n\n"
 if not text.startswith(heading):
     parser.error("Unexpected changelog heading")
-section = f"## {args.next_version} · Windows preview\n\n{log}\n\n"
+section = f"## {args.next_version} · Windows & Linux preview\n\n{log}\n\n"
 version("--set", args.next_version, *(["--dry-run"] if args.preview else []))
 print(section)
 if not args.preview:

@@ -39,6 +39,7 @@ mod tests;
 mod tokens;
 #[cfg(essai)]
 mod trial;
+mod updates;
 mod values;
 mod variables;
 mod watching;

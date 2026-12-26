@@ -1,0 +1,25 @@
+WEBVTT
+
+00:00.000 --> 00:07.000
+Prepare your first request without an account.
+
+00:07.000 --> 00:16.000
+Preview three examples and import them offline.
+
+00:16.000 --> 00:23.000
+Open the POST request body in staging.
+
+00:23.000 --> 00:31.000
+Press Ctrl + Enter. Compare the returned JSON with the request.
+
+00:31.000 --> 00:39.000
+Inspect headers and timing for each step.
+
+00:39.000 --> 00:47.000
+Switch environments with Ctrl + E while keeping the same request.
+
+00:47.000 --> 00:54.000
+Check the target before confirming a write to production.
+
+00:54.000 --> 01:00.000
+IamApi is free and open source. Share or support the project.

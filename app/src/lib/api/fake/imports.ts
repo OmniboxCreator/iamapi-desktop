@@ -1,6 +1,7 @@
 // Imports du faux cœur : fichiers Postman tout faits, choisis par l'adresse de la page, et commandes curl.
 // file=<postman|environment|large|hostile|broken|none> : ce que rend le dialogue du système. `none` : l'utilisateur renonce.
 
+import example from '../../../../src-tauri/src/example.json'
 import type { Commands, Entry, EnvironmentFile, FileVariable, RequestFile } from '../index'
 import type { Failure, ImportLine, ImportPlan, ImportStatus, RelPath, SecretPlace } from '../types'
 import type { Core } from './core'
@@ -204,6 +205,14 @@ export function importCommands(core: Core) {
   }
   return {
     curlOpen: (args) => openCurl(core, args),
+    async examplePlan() {
+      const parts = example.item.map(({ name, request: { method, url, body } }): Part => ({
+        at: [], name, isRequest: true,
+        file: item(name + '.yml', { info: { name, type: 'http' }, http: { method, url, ...(body && { body: { type: 'json', data: body.raw } }) } } satisfies RequestFile),
+      }))
+      planned = prepare({ kind: 'postmanCollection', name: example.info.name, parts, secrets: [] }, { collection: null, parent: '' })
+      return planned.plan
+    },
     async importPick(to) {
       const file = core.options.get('file') ?? 'postman'
       if (file === 'none') return null

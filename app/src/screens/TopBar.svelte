@@ -5,7 +5,7 @@
   import Keys from '../components/Keys.svelte'
   import TabBar from '../components/TabBar.svelte'
   import type { LanguageChoice, Theme } from '../lib/api'
-  import { t } from '../lib/i18n.svelte'
+  import { type Key, t } from '../lib/i18n.svelte'
   import { ariaOf, hint, keysOf } from '../lib/shortcuts'
   import { copy, newRequest, toggleLayout } from '../lib/state/actions'
   import { useWorkspace } from '../lib/state/context'
@@ -70,12 +70,18 @@
 {#if supporting}
   <Dialog title={t('ui.support.title')} icon="heart" onclose={() => (supporting = false)}>
     <p>{t('ui.support.intro')}</p>
+    <dl>
+      {#each ['coffee', 'regular', 'individual', 'company', 'lead'] as tier (tier)}
+        <div><dt>{t(`ui.support.${tier}` as Key)}</dt><dd>{t(`ui.support.price_${tier}` as Key)}</dd></div>
+      {/each}
+    </dl>
     <div class="support">
       <Button variant="strong" onclick={() => ws.attempt(ws.api.supportOpen({ github: false }))}>{t('ui.support.kofi')}</Button>
       <Button onclick={() => ws.attempt(ws.api.supportOpen({ github: true }))}>{t('ui.support.github')}</Button>
     </div>
+    <p>{t('ui.support.logos')}</p>
     <p>{t('ui.support.message')}</p>
-    <code style="user-select: text; overflow-wrap: anywhere">{project}</code>
+    <code>{project}</code>
     {#snippet footer()}
       <Button onclick={() => (supporting = false)}>{t('ui.action.close')}</Button>
       <Button variant="strong" onclick={() => copy(ws, project, t('ui.support.copied'))}>{t('ui.support.copy')}</Button>
@@ -84,6 +90,9 @@
 {/if}
 
 <style>
+  dl > div { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; border-bottom: 1px solid var(--rule) }
+  dd { color: var(--env-text); font-weight: 600; white-space: nowrap }
+  code { user-select: text; overflow-wrap: anywhere }
   .support { display: flex; flex-wrap: wrap; gap: var(--s3) }
   header { grid-area: 2 / 1 / 3 / 4; display: flex; background: var(--bg0); min-width: 0 }
   .brand { width: var(--column); flex: none; display: flex; align-items: center; gap: var(--s3); padding: 0 var(--s4); font-weight: 600 }

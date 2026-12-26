@@ -185,3 +185,25 @@ fn an_import_is_cancelled_while_it_is_written() {
         assert_eq!(bench.kept(&collection).len(), plan.secrets.len());
     }
 }
+
+#[test]
+fn example_plan_can_be_cancelled_applied_and_undone() {
+    let bench = Bench::new();
+    let plan = bench.shell.example_plan().unwrap();
+    assert!(
+        plan.lines
+            .iter()
+            .all(|line| matches!(line.status, ImportStatus::Converted))
+    );
+    assert_eq!(plan.requests, 3);
+    assert!(plan.secrets.is_empty());
+    assert!(bench.shell.import_apply(plan.id.clone()).unwrap().is_none());
+    let result = bench.apply(&plan).unwrap().unwrap();
+    let collection = bench.collection(&result.collection);
+    for line in result.lines.iter().filter(|line| line.request) {
+        let path = &line.target.as_ref().unwrap().0;
+        let _ = bench.doc(&collection, path);
+    }
+    assert!(bench.shell.import_undo(plan.id).unwrap().is_empty());
+    assert!(!bench.path("ici/IamApi Demo").exists());
+}

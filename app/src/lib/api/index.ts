@@ -68,11 +68,15 @@ export interface Commands {
   proxyScriptPick(): Promise<string | null>
   /** Fichier d'un certificat, d'une clé ou d'une autorité des réglages. Rien n'est enregistré. */
   certificatePick(): Promise<string | null>
+  supportOpen(args: { github: boolean }): Promise<void>
+  /** Seulement sur clic. Null si aucune version plus récente n'est publiée. */
+  updateCheck(): Promise<string | null>
+  releasesOpen(): Promise<void>
+  examplePlan(): Promise<ImportPlan>
   /**
    * Seule voie vers le presse-papiers, événement `copy` compris. Rust interdit toujours la copie en ligne de Windows,
    * et l'historique si le texte porte un secret connu ou si `sensitive`.
    */
-  supportOpen(args: { github: boolean }): Promise<void>
   clipboardWrite(args: { text: string; sensitive: boolean }): Promise<void>
   /** Dossier des données de ce poste, à afficher : réglages, session, brouillons, coffre. */
   dataFolder(): Promise<string>

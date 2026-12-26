@@ -1,0 +1,20 @@
+{
+    "version": "0.2.0",
+    "homepage": "https://omniboxcreator.github.io/iamapi-desktop/",
+    "description": "Desktop HTTP client with local YAML collections and a credential vault",
+    "license": "MIT",
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/OmniboxCreator/iamapi-desktop/releases/download/v0.2.0/IamApi-0.2.0-windows-x64.exe#/iamapi.exe",
+            "hash": "a31776b28fb4da6ad16c785c957a0a5116ac7261ec6fdfb5e7e7791fe8ead24f"
+        }
+    },
+    "bin": "iamapi.exe",
+    "shortcuts": [
+        [
+            "iamapi.exe",
+            "IamApi"
+        ]
+    ],
+    "notes": "Preview. Requires Microsoft Edge WebView2 Runtime."
+}

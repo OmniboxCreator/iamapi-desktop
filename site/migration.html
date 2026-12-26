@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="fr"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Reprendre vos requêtes · IamApi</title><meta name="description" content="Travaillez sur une copie sans identifiants réels. Comparez une requête de lecture avec l’original sur un serveur de test avant de migrer toute la collection.">
+<link rel="stylesheet" href="style.css"></head><body>
+<nav><a class="brand" href="index.html"><span>&gt;_</span> IamApi</a>
+<a href="index.html#demo">Démo</a>
+<a href="migration.html">Migration</a>
+<a href="enterprise.html">Entreprises</a>
+<a href="index.html#roadmap">Feuille de route</a>
+<a href="index.html#support">Soutenir</a>
+<a lang="en" href="migration-en.html">English</a></nav>
+<main class="guide"><small>IAMAPI　/　GUIDE PRATIQUE</small>
+<h1>Reprendre vos requêtes</h1><p>Travaillez sur une copie sans identifiants réels. Comparez une requête de lecture avec l’original sur un serveur de test avant de migrer toute la collection.</p><div class="grid"><article><h3>Postman</h3><p>Exportez une collection JSON v2.1 ou v2.0. Dans IamApi, choisissez Importer un fichier. Relisez le rapport avant d’écrire, notamment les scripts et authentifications à revoir. Importez séparément les environnements JSON dans la bonne collection. Décompressez les archives au préalable.</p></article>
+<article><h3>Bruno</h3><p>Avec Ouvrir une collection, sélectionnez une copie du dossier OpenCollection YAML contenant <code>opencollection.yml</code>. IamApi modifie les fichiers sur place. Les anciens fichiers <code>.bru</code> ne sont pas lus directement. Utilisez un export compatible ou passez par cURL.</p></article>
+<article><h3>Insomnia</h3><p>Les exports natifs Insomnia ne sont pas pris en charge. Copiez une requête au format cURL et retirez les secrets. Vérifiez la cible avant de valider dans l’accueil, car Entrée peut envoyer la requête. Recréez variables et authentification, puis enregistrez-la.</p></article>
+<article><h3>Contrôles avant partage</h3><p>Comparez méthode, URL, paramètres, en-têtes et corps. Vérifiez les fichiers joints, le proxy et les variables secrètes. Testez le statut et le JSON en recette. Vous pouvez annuler le dernier import depuis son rapport. Les éléments modifiés peuvent être conservés.</p></article></div>
+
+<a class="button" href="index.html">Télécharger IamApi</a> <a href="https://github.com/OmniboxCreator/iamapi-desktop/blob/main/docs/install.md">Guide d’installation</a>
+</main><footer><a href="https://github.com/OmniboxCreator/iamapi-desktop">GitHub</a><a href="https://github.com/OmniboxCreator/iamapi-desktop/security/policy">Sécurité</a><a href="index.html#support">Soutenir</a></footer>
+</body></html>

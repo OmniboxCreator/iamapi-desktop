@@ -5,7 +5,7 @@
 [![Preview](https://img.shields.io/github/v/release/OmniboxCreator/iamapi-desktop?include_prereleases&label=preview)](https://github.com/OmniboxCreator/iamapi-desktop/releases)
 [![Downloads](https://img.shields.io/github/downloads/OmniboxCreator/iamapi-desktop/total)](https://github.com/OmniboxCreator/iamapi-desktop/releases)
 [![MIT](https://img.shields.io/github/license/OmniboxCreator/iamapi-desktop)](LICENSE)
-[![Windows release](https://github.com/OmniboxCreator/iamapi-desktop/actions/workflows/windows.yml/badge.svg?branch=main)](https://github.com/OmniboxCreator/iamapi-desktop/actions/workflows/windows.yml)
+[![Desktop release](https://github.com/OmniboxCreator/iamapi-desktop/actions/workflows/windows.yml/badge.svg?branch=main)](https://github.com/OmniboxCreator/iamapi-desktop/actions/workflows/windows.yml)
 
 [Roadmap · Feuille de route](ROADMAP.md) · [Discussions](https://github.com/OmniboxCreator/iamapi-desktop/discussions) · [Contributing · Contribuer](CONTRIBUTING.md) · [Security · Sécurité](SECURITY.md) · [Changelog](CHANGELOG.md)
 
@@ -15,9 +15,15 @@
 
 IamApi is an open-source desktop HTTP client. Paste a cURL command, inspect the response and save the request as YAML alongside your API code. No IamApi account or cloud sync required.
 
-**[Download for Windows x64 · v0.1.0 (.exe)](https://github.com/OmniboxCreator/iamapi-desktop/releases/download/v0.1.0/IamApi-0.1.0-windows-x64.exe)** · [Release notes & SHA-256](https://github.com/OmniboxCreator/iamapi-desktop/releases/tag/v0.1.0)
+**[Download for Windows x64 · v0.2.0 (.exe)](https://github.com/OmniboxCreator/iamapi-desktop/releases/download/v0.2.0/IamApi-0.2.0-windows-x64.exe)** · [Release notes & SHA-256](https://github.com/OmniboxCreator/iamapi-desktop/releases/tag/v0.2.0)
 
-> Unsigned preview · WebView2 required · Use test data.
+[Ubuntu 24.04 x64 (.deb)](https://github.com/OmniboxCreator/iamapi-desktop/releases/download/v0.2.0/IamApi-0.2.0-linux-x64.deb) · [Linux x64 (.tar.gz)](https://github.com/OmniboxCreator/iamapi-desktop/releases/download/v0.2.0/IamApi-0.2.0-linux-x64.tar.gz) · [Installation · Scoop · WinGet](docs/install.md)
+
+> Unsigned preview · WebView2 on Windows · Use test data.
+
+[60-second demo](https://omniboxcreator.github.io/iamapi-desktop/en.html#demo) · [Postman, Bruno, Insomnia](https://omniboxcreator.github.io/iamapi-desktop/migration-en.html) · [Enterprise deployment](https://omniboxcreator.github.io/iamapi-desktop/enterprise-en.html)
+
+Choose **Explore IamApi** on the empty home screen to import three examples offline. Check for new versions manually in **Settings → About**.
 
 ![Creating a customer in staging and inspecting the 201 Created response · demo data, French interface](site/images/request.png)
 
@@ -74,9 +80,15 @@ For the browser demo use `npm run dev` in `app/`. It uses a simulated backend. T
 
 IamApi est un client HTTP de bureau libre. Collez une commande cURL, inspectez la réponse et gardez la requête dans un dossier YAML à côté du code de votre API. Aucun compte IamApi ni synchronisation cloud obligatoire.
 
-**[Télécharger pour Windows x64 · v0.1.0 (.exe)](https://github.com/OmniboxCreator/iamapi-desktop/releases/download/v0.1.0/IamApi-0.1.0-windows-x64.exe)** · [Notes de version et SHA-256](https://github.com/OmniboxCreator/iamapi-desktop/releases/tag/v0.1.0)
+**[Télécharger pour Windows x64 · v0.2.0 (.exe)](https://github.com/OmniboxCreator/iamapi-desktop/releases/download/v0.2.0/IamApi-0.2.0-windows-x64.exe)** · [Notes de version et SHA-256](https://github.com/OmniboxCreator/iamapi-desktop/releases/tag/v0.2.0)
 
-> Préversion non signée · WebView2 requis · Utilisez des données de test.
+[Ubuntu 24.04 x64 (.deb)](https://github.com/OmniboxCreator/iamapi-desktop/releases/download/v0.2.0/IamApi-0.2.0-linux-x64.deb) · [Linux x64 (.tar.gz)](https://github.com/OmniboxCreator/iamapi-desktop/releases/download/v0.2.0/IamApi-0.2.0-linux-x64.tar.gz) · [Installation · Scoop · WinGet](docs/install.md)
+
+> Préversion non signée · WebView2 sous Windows · Utilisez des données de test.
+
+[Démo en 60 secondes](https://omniboxcreator.github.io/iamapi-desktop/index.html#demo) · [Postman, Bruno, Insomnia](https://omniboxcreator.github.io/iamapi-desktop/migration.html) · [Déploiement en entreprise](https://omniboxcreator.github.io/iamapi-desktop/enterprise.html)
+
+Depuis l’accueil vide, sélectionnez **Découvrir IamApi** pour importer trois exemples hors ligne. Dans **Réglages → À propos**, vous pouvez vérifier les nouvelles versions sur demande.
 
 ![Création d’un client en recette et réponse 201 Created · données de démonstration](site/images/request.png)
 
@@ -120,3 +132,6 @@ Installez Rust 1.99 ou plus récent, Node.js 24 et les [prérequis Tauri 2](http
 ## License / Licence
 
 [MIT](LICENSE). Third-party components retain their own licenses. Voir aussi les licences dans `vendor/`.
+
+<!-- sponsors -->
+<!-- /sponsors -->

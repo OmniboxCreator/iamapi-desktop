@@ -1,0 +1,24 @@
+{
+  "info": {
+    "name": "IamApi Demo",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "01 - GET posts",
+      "request": { "method": "GET", "url": "https://jsonplaceholder.typicode.com/posts?userId=1" }
+    },
+    {
+      "name": "02 - GET post",
+      "request": { "method": "GET", "url": "https://jsonplaceholder.typicode.com/posts/1" }
+    },
+    {
+      "name": "03 - POST demo",
+      "request": {
+        "method": "POST", "url": "https://jsonplaceholder.typicode.com/posts",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"title\": \"Hello IamApi\",\n  \"userId\": 1\n}" }
+      }
+    }
+  ]
+}

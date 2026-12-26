@@ -21,7 +21,7 @@ async function pickFrom(app: App, row: string) {
 
 test('première ouverture, au clavier seul : importer, lire le rapport, puis tout annuler', async ({ app, page }) => {
   await app.open('scenario=first')
-  await app.press('Tab', 'Tab', 'Tab', 'Enter')
+  await app.press('Tab', 'Tab', 'Tab', 'Tab', 'Enter')
   await expect(page.getByLabel('Nom')).toBeFocused()
   await expect(app.question).toContainText('10 requêtes dans le fichier')
   await expect(app.question).toContainText('6 reprises en entier')

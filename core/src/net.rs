@@ -31,7 +31,9 @@ pub(crate) mod tests;
 mod tls;
 mod trace;
 mod tunnel;
+mod updates;
 mod upload;
+pub use updates::published_version;
 #[cfg(windows)]
 mod winhttp;
 mod wire;
