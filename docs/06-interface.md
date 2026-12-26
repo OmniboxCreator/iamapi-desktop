@@ -40,12 +40,13 @@ Ajouts que l'interface a demandés à ce qui existait.
 
 ## 3. Commandes et événements
 
-74 commandes, plus `start`. Toutes peuvent rejeter avec un `Failure`. La colonne « Appuis » reprend les marques ci-dessus. « Particularités » dit ce que la signature ne dit pas.
+75 commandes, plus `start`. Toutes peuvent rejeter avec un `Failure`. La colonne « Appuis » reprend les marques ci-dessus. « Particularités » dit ce que la signature ne dit pas.
 
 | Commandes | Appuis | Particularités |
 |---|---|---|
 | `start` | A | Lit réglages et session. Les collections n'y sont que nommées, à l'état `loading` ; leur contenu et le coffre arrivent par `collectionChanged` et `vaultChanged` |
 | `app_ready`, `app_quit`, `data_folder`, `error_log` | A | `data_folder` : le dossier des données de ce poste, à lire dans « À propos ». Une commande plutôt qu'un champ de `Startup` : il ne sert qu'à cet écran. `error_log` écrit dans un journal local borné ; jamais de contenu de requête |
+| `support_open` | A | Ouvre GitHub Sponsors ou Ko-fi dans le navigateur système selon le choix de l’utilisateur. Rust fixe les deux adresses. |
 | `session_save`, `settings_save` | A, E (`vault`) | Le mot de passe du proxy va au coffre ; le coffre qui refuse laisse le fichier intact. Rust décide seul de `hasPassword`. Réglages illisibles : valeurs par défaut, fichier laissé intact, échec signalé |
 | `proxy_script_pick` | A | Fichier du script (PAC) qui choisira le proxy, par un dialogue que Rust ouvre. N'enregistre rien. Il est à l'utilisateur, pas à une collection : aucun accord à garder |
 | `certificate_pick` | A | Fichier d'un certificat, d'une clé ou d'une autorité des réglages, par un dialogue que Rust ouvre. N'enregistre rien ; comme le script, il est à l'utilisateur |
