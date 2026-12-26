@@ -172,6 +172,9 @@ async fn signed_requests_are_those_of_bruno() {
     let cases = fs::read_to_string(fixtures().join("octets/cas5.json")).unwrap();
     let cases: Vec<Value> = serde_json::from_str(&cases.replace("HOTE", &host)).unwrap();
     for case in &cases {
+        if key.is_none() && case["http"]["auth"].get("privateKey").is_some() {
+            continue;
+        }
         let raw = text(&recorded["cas"][text(&case["nom"])]);
         let mut request = json!({"info": {"name": "r", "type": "http"}, "http": case["http"]});
         let auth = &mut request["http"]["auth"];
