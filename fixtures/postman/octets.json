@@ -1,0 +1,155 @@
+{
+ "boutique/Articles/Brouillons/Publier.yml": [
+  "PUT /articles/7 HTTP/1.1\r\nAccept: application/json, text/plain, */*\r\nContent-Type: text/plain\r\nUser-Agent: bruno-runtime/4.4.0\r\nContent-Length: 7\r\nAccept-Encoding: gzip, compress, deflate, br\r\nHost: HOTE\r\nConnection: keep-alive\r\n\r\npubliÃ©"
+ ],
+ "boutique/Articles/Créer.yml": [
+  "POST /articles HTTP/1.1\r\nAccept: application/json, text/plain, */*\r\nContent-Type: application/json\r\nUser-Agent: bruno-runtime/4.4.0\r\nAuthorization: Bearer v-jeton\r\nContent-Length: 36\r\nAccept-Encoding: gzip, compress, deflate, br\r\nHost: HOTE\r\nConnection: keep-alive\r\n\r\n{\n  \"nom\": \"Encre\",\n  \"prix\": 4.50\n}"
+ ],
+ "boutique/Articles/Lire.yml": [
+  "GET /articles/42/avis/2 HTTP/1.1\r\nAccept: application/json, text/plain, */*\r\nUser-Agent: bruno-runtime/4.4.0\r\nAuthorization: Bearer v-jeton\r\nAccept-Encoding: gzip, compress, deflate, br\r\nHost: HOTE\r\nConnection: keep-alive\r\n\r\n"
+ ],
+ "boutique/Articles/Lister.yml": [
+  "GET /articles?page=2&tri=prix HTTP/1.1\r\nAccept: application/json, text/plain, */*\r\nUser-Agent: bruno-runtime/4.4.0\r\nAccept-Language: fr\r\nAuthorization: Bearer v-jeton\r\nAccept-Encoding: gzip, compress, deflate, br\r\nHost: HOTE\r\nConnection: keep-alive\r\n\r\n"
+ ],
+ "boutique/Corps/Binaire.yml": [
+  "POST /corps HTTP/1.1\r\nAccept: application/json, text/plain, */*\r\nContent-Type: \r\nUser-Agent: bruno-runtime/4.4.0\r\nAuthorization: Bearer v-jeton\r\nAccept-Encoding: gzip, compress, deflate, br\r\nHost: HOTE\r\nConnection: keep-alive\r\nContent-Length: 0\r\n\r\n"
+ ],
+ "boutique/Corps/Corps désactivé.yml": [
+  "POST /corps HTTP/1.1\r\nAccept: application/json, text/plain, */*\r\nUser-Agent: bruno-runtime/4.4.0\r\nAuthorization: Bearer v-jeton\r\nAccept-Encoding: gzip, compress, deflate, br\r\nHost: HOTE\r\nConnection: keep-alive\r\nContent-Length: 0\r\n\r\n"
+ ],
+ "boutique/Corps/Corps vide.yml": [
+  "POST /corps HTTP/1.1\r\nAccept: application/json, text/plain, */*\r\nUser-Agent: bruno-runtime/4.4.0\r\nAuthorization: Bearer v-jeton\r\nAccept-Encoding: gzip, compress, deflate, br\r\nHost: HOTE\r\nConnection: keep-alive\r\nContent-Length: 0\r\n\r\n"
+ ],
+ "boutique/Corps/Fichiers.yml": [],
+ "boutique/Corps/Formulaire.yml": [
+  "POST /corps HTTP/1.1\r\nAccept: application/json, text/plain, */*\r\nContent-Type: application/x-www-form-urlencoded\r\nUser-Agent: bruno-runtime/4.4.0\r\nAuthorization: Bearer v-jeton\r\nContent-Length: 36\r\nAccept-Encoding: gzip, compress, deflate, br\r\nHost: HOTE\r\nConnection: keep-alive\r\n\r\nnom=Ada+Lovelace&ville=%C3%89t%C3%A9"
+ ],
+ "boutique/Corps/GET avec un corps envoyé.yml": [
+  "GET /corps HTTP/1.1\r\nAccept: application/json, text/plain, */*\r\nContent-Type: application/json\r\nUser-Agent: bruno-runtime/4.4.0\r\nAuthorization: Bearer v-jeton\r\nContent-Length: 7\r\nAccept-Encoding: gzip, compress, deflate, br\r\nHost: HOTE\r\nConnection: keep-alive\r\n\r\n{\"a\":1}"
+ ],
+ "boutique/Corps/GET avec un corps.yml": [
+  "GET /corps HTTP/1.1\r\nAccept: application/json, text/plain, */*\r\nUser-Agent: bruno-runtime/4.4.0\r\nAuthorization: Bearer v-jeton\r\nAccept-Encoding: gzip, compress, deflate, br\r\nHost: HOTE\r\nConnection: keep-alive\r\n\r\n"
+ ],
+ "boutique/Corps/GraphQL.yml": [
+  "POST /graphql HTTP/1.1\r\nAccept: application/json, text/plain, */*\r\nContent-Type: application/json\r\nUser-Agent: bruno-runtime/4.4.0\r\nAuthorization: Bearer v-jeton\r\nContent-Length: 90\r\nAccept-Encoding: gzip, compress, deflate, br\r\nHost: HOTE\r\nConnection: keep-alive\r\n\r\n{\"query\":\"query Livre($id: ID!) {\\n  livre(id: $id) { titre }\\n}\",\"variables\":{\"id\":\"42\"}}"
+ ],
+ "boutique/Corps/HTML.yml": [
+  "POST /corps HTTP/1.1\r\nAccept: application/json, text/plain, */*\r\nContent-Type: text/html\r\nUser-Agent: bruno-runtime/4.4.0\r\nAuthorization: Bearer v-jeton\r\nContent-Length: 3\r\nAccept-Encoding: gzip, compress, deflate, br\r\nHost: HOTE\r\nConnection: keep-alive\r\n\r\n<p>"
+ ],
+ "boutique/Corps/Multipart.yml": [
+  "POST /corps HTTP/1.1\r\nAccept: application/json, text/plain, */*\r\nContent-Type: multipart/form-data; boundary=--------------------------d1cad2934b79ebe14be8d3c6\r\nUser-Agent: bruno-runtime/4.4.0\r\nAuthorization: Bearer v-jeton\r\nContent-Length: 316\r\nAccept-Encoding: gzip, compress, deflate, br\r\nHost: HOTE\r\nConnection: keep-alive\r\n\r\n----------------------------d1cad2934b79ebe14be8d3c6\r\nContent-Disposition: form-data; name=\"lÃ©gende\"\r\n\r\nCouverture\r\n----------------------------d1cad2934b79ebe14be8d3c6\r\nContent-Disposition: form-data; name=\"mÃ©ta\"\r\nContent-Type: application/json\r\n\r\n{\"a\":1}\r\n----------------------------d1cad2934b79ebe14be8d3c6--\r\n"
+ ],
+ "boutique/Corps/Sans langage, type écrit.yml": [
+  "POST /corps HTTP/1.1\r\nAccept: application/json, text/plain, */*\r\nContent-Type: application/json\r\nUser-Agent: bruno-runtime/4.4.0\r\nAuthorization: Bearer v-jeton\r\nContent-Length: 7\r\nAccept-Encoding: gzip, compress, deflate, br\r\nHost: HOTE\r\nConnection: keep-alive\r\n\r\n{\"a\":1}"
+ ],
+ "boutique/Corps/Sans langage.yml": [
+  "POST /corps HTTP/1.1\r\nAccept: application/json, text/plain, */*\r\nContent-Type: text/plain\r\nUser-Agent: bruno-runtime/4.4.0\r\nAuthorization: Bearer v-jeton\r\nContent-Length: 3\r\nAccept-Encoding: gzip, compress, deflate, br\r\nHost: HOTE\r\nConnection: keep-alive\r\n\r\nabc"
+ ],
+ "boutique/Corps/XML.yml": [
+  "POST /corps HTTP/1.1\r\nAccept: application/json, text/plain, */*\r\nContent-Type: application/xml\r\nUser-Agent: bruno-runtime/4.4.0\r\nAuthorization: Bearer v-jeton\r\nContent-Length: 15\r\nAccept-Encoding: gzip, compress, deflate, br\r\nHost: HOTE\r\nConnection: keep-alive\r\n\r\n<a b=\"1\">Ã©</a>"
+ ],
+ "boutique/Dynamique.yml": [
+  "POST /dynamique?u=714c7e3a-e956-40f3-aa11-470a6c622959 HTTP/1.1\r\nAccept: application/json, text/plain, */*\r\nContent-Type: application/json\r\nUser-Agent: bruno-runtime/4.4.0\r\nAuthorization: Bearer v-jeton\r\nContent-Length: 59\r\nAccept-Encoding: gzip, compress, deflate, br\r\nHost: HOTE\r\nConnection: keep-alive\r\n\r\n{\"a\":\"Everette\",\"b\":\"e56ef282-8ef1-40d7-9e4e-f997f0ef3ede\"}"
+ ],
+ "boutique/Réglages/Réglages.yml": [
+  "GET /reglages?q=a%20b HTTP/1.1\r\nAuthorization: Bearer v-jeton\r\nAccept-Encoding: gzip, compress, deflate, br\r\nHost: HOTE\r\nConnection: keep-alive\r\n\r\n"
+ ],
+ "boutique/Réglages/Sans contrôle du certificat.yml": [
+  "GET /reglages HTTP/1.1\r\nAccept: application/json, text/plain, */*\r\nUser-Agent: bruno-runtime/4.4.0\r\nAuthorization: Bearer v-jeton\r\nAccept-Encoding: gzip, compress, deflate, br\r\nHost: HOTE\r\nConnection: keep-alive\r\n\r\n"
+ ],
+ "boutique/État.yml": [
+  "GET /etat HTTP/1.1\r\nAccept: application/json, text/plain, */*\r\nUser-Agent: bruno-runtime/4.4.0\r\nAuthorization: Bearer v-jeton\r\nAccept-Encoding: gzip, compress, deflate, br\r\nHost: HOTE\r\nConnection: keep-alive\r\n\r\n"
+ ],
+ "ancienne/Adresse seule.yml": [
+  "GET /simple?x=1 HTTP/1.1\r\nAccept: application/json, text/plain, */*\r\nUser-Agent: bruno-runtime/4.4.0\r\nAuthorization: Basic YWRhOnYtbWRw\r\nAccept-Encoding: gzip, compress, deflate, br\r\nHost: HOTE\r\nConnection: keep-alive\r\n\r\n"
+ ],
+ "ancienne/Chemin en objets.yml": [
+  "GET /v1/liste HTTP/1.1\r\nAccept: application/json, text/plain, */*\r\nUser-Agent: bruno-runtime/4.4.0\r\nAuthorization: Basic YWRhOnYtbWRw\r\nAccept-Encoding: gzip, compress, deflate, br\r\nHost: HOTE\r\nConnection: keep-alive\r\n\r\n"
+ ],
+ "ancienne/Clé/Dans l'adresse.yml": [
+  "GET /cle HTTP/1.1\r\nAccept: application/json, text/plain, */*\r\nUser-Agent: bruno-runtime/4.4.0\r\nAccept-Encoding: gzip, compress, deflate, br\r\nHost: HOTE\r\nConnection: keep-alive\r\n\r\n"
+ ],
+ "ancienne/En-têtes en texte.yml": [
+  "GET /entetes HTTP/1.1\r\nAccept: application/json, text/plain, */*\r\nUser-Agent: bruno-runtime/4.4.0\r\nX-Un: 1\r\nX-Deux: a:b\r\nAuthorization: Basic YWRhOnYtbWRw\r\nAccept-Encoding: gzip, compress, deflate, br\r\nHost: HOTE\r\nConnection: keep-alive\r\n\r\n"
+ ],
+ "ancienne/Formulaire.yml": [
+  "POST /f HTTP/1.1\r\nAccept: application/json, text/plain, */*\r\nContent-Type: application/x-www-form-urlencoded\r\nUser-Agent: bruno-runtime/4.4.0\r\nAuthorization: Basic YWRhOnYtbWRw\r\nContent-Length: 3\r\nAccept-Encoding: gzip, compress, deflate, br\r\nHost: HOTE\r\nConnection: keep-alive\r\n\r\na=1"
+ ],
+ "ancienne/Jeton.yml": [
+  "GET /jeton HTTP/1.1\r\nAccept: application/json, text/plain, */*\r\nUser-Agent: bruno-runtime/4.4.0\r\nAuthorization: Bearer v-jeton\r\nAccept-Encoding: gzip, compress, deflate, br\r\nHost: HOTE\r\nConnection: keep-alive\r\n\r\n"
+ ],
+ "ancienne/Sans méthode.yml": [
+  "GET /morceaux/a?x=1&seul HTTP/1.1\r\nAccept: application/json, text/plain, */*\r\nUser-Agent: bruno-runtime/4.4.0\r\nAuthorization: Basic YWRhOnYtbWRw\r\nAccept-Encoding: gzip, compress, deflate, br\r\nHost: HOTE\r\nConnection: keep-alive\r\n\r\n"
+ ],
+ "authentifications/ASAP.yml": [
+  "GET /prive HTTP/1.1\r\nAccept: application/json, text/plain, */*\r\nUser-Agent: bruno-runtime/4.4.0\r\nAccept-Encoding: gzip, compress, deflate, br\r\nHost: HOTE\r\nConnection: keep-alive\r\n\r\n"
+ ],
+ "authentifications/AWS.yml": [
+  "GET /prive HTTP/1.1\r\nAccept: application/json, text/plain, */*\r\nUser-Agent: bruno-runtime/4.4.0\r\nHost: HOTE\r\nX-Amz-Security-Token: v-aws_session\r\nX-Amz-Date: 20261224T182732Z\r\nAuthorization: AWS4-HMAC-SHA256 Credential=v-aws_id/20261224/eu-west-3/execute-api/aws4_request, SignedHeaders=accept;host;x-amz-date;x-amz-security-token, Signature=6de7aedb2912fdf6649f1f11ca73401ce09c7b65bf035fe907459999468b1705\r\nAccept-Encoding: gzip, compress, deflate, br\r\nConnection: keep-alive\r\n\r\n"
+ ],
+ "authentifications/Aucune.yml": [
+  "GET /prive HTTP/1.1\r\nAccept: application/json, text/plain, */*\r\nUser-Agent: bruno-runtime/4.4.0\r\nAccept-Encoding: gzip, compress, deflate, br\r\nHost: HOTE\r\nConnection: keep-alive\r\n\r\n"
+ ],
+ "authentifications/Basic.yml": [
+  "GET /prive HTTP/1.1\r\nAccept: application/json, text/plain, */*\r\nUser-Agent: bruno-runtime/4.4.0\r\nAuthorization: Basic YWRhOnYtbWRw\r\nAccept-Encoding: gzip, compress, deflate, br\r\nHost: HOTE\r\nConnection: keep-alive\r\n\r\n"
+ ],
+ "authentifications/Bearer.yml": [
+  "GET /prive HTTP/1.1\r\nAccept: application/json, text/plain, */*\r\nUser-Agent: bruno-runtime/4.4.0\r\nAuthorization: Bearer v-jeton\r\nAccept-Encoding: gzip, compress, deflate, br\r\nHost: HOTE\r\nConnection: keep-alive\r\n\r\n"
+ ],
+ "authentifications/Clé dans l'adresse.yml": [
+  "GET /prive?cle=%257B%257Bcle%257D%257D HTTP/1.1\r\nAccept: application/json, text/plain, */*\r\nUser-Agent: bruno-runtime/4.4.0\r\nAccept-Encoding: gzip, compress, deflate, br\r\nHost: HOTE\r\nConnection: keep-alive\r\n\r\n"
+ ],
+ "authentifications/Clé en en-tête.yml": [
+  "GET /prive HTTP/1.1\r\nAccept: application/json, text/plain, */*\r\nUser-Agent: bruno-runtime/4.4.0\r\nX-Cle: v-cle\r\nAccept-Encoding: gzip, compress, deflate, br\r\nHost: HOTE\r\nConnection: keep-alive\r\n\r\n"
+ ],
+ "authentifications/Clé sans place.yml": [
+  "GET /prive HTTP/1.1\r\nAccept: application/json, text/plain, */*\r\nUser-Agent: bruno-runtime/4.4.0\r\nX-Cle: v-cle\r\nAccept-Encoding: gzip, compress, deflate, br\r\nHost: HOTE\r\nConnection: keep-alive\r\n\r\n"
+ ],
+ "authentifications/Digest.yml": [
+  "GET /prive HTTP/1.1\r\nAccept: application/json, text/plain, */*\r\nUser-Agent: bruno-runtime/4.4.0\r\nAccept-Encoding: gzip, compress, deflate, br\r\nHost: HOTE\r\nConnection: keep-alive\r\n\r\n"
+ ],
+ "authentifications/EdgeGrid.yml": [
+  "GET /prive HTTP/1.1\r\nAccept: application/json, text/plain, */*\r\nUser-Agent: bruno-runtime/4.4.0\r\nAuthorization: EG1-HMAC-SHA256 client_token=v-ct;access_token=v-e;timestamp=20261224T18:27:53+0000;nonce=85d951ed-dbed-4394-ae05-ab4a14154c72;signature=k1pX+wRJyVjtiVzDsFb0G9cnMMX4wSKg50B0yBgNXFQ=\r\nAccept-Encoding: gzip, compress, deflate, br\r\nHost: HOTE\r\nConnection: keep-alive\r\n\r\n"
+ ],
+ "authentifications/Hawk.yml": [
+  "GET /prive HTTP/1.1\r\nAccept: application/json, text/plain, */*\r\nUser-Agent: bruno-runtime/4.4.0\r\nAccept-Encoding: gzip, compress, deflate, br\r\nHost: HOTE\r\nConnection: keep-alive\r\n\r\n"
+ ],
+ "authentifications/Héritée.yml": [
+  "GET /prive HTTP/1.1\r\nAccept: application/json, text/plain, */*\r\nUser-Agent: bruno-runtime/4.4.0\r\nAccept-Encoding: gzip, compress, deflate, br\r\nHost: HOTE\r\nConnection: keep-alive\r\n\r\n"
+ ],
+ "authentifications/Inconnue.yml": [
+  "GET /prive HTTP/1.1\r\nAccept: application/json, text/plain, */*\r\nUser-Agent: bruno-runtime/4.4.0\r\nAccept-Encoding: gzip, compress, deflate, br\r\nHost: HOTE\r\nConnection: keep-alive\r\n\r\n"
+ ],
+ "authentifications/JWT.yml": [
+  "GET /prive HTTP/1.1\r\nAccept: application/json, text/plain, */*\r\nUser-Agent: bruno-runtime/4.4.0\r\nAccept-Encoding: gzip, compress, deflate, br\r\nHost: HOTE\r\nConnection: keep-alive\r\n\r\n"
+ ],
+ "authentifications/NTLM.yml": [
+  "GET /prive HTTP/1.1\r\nAccept: application/json, text/plain, */*\r\nUser-Agent: bruno-runtime/4.4.0\r\nAccept-Encoding: gzip, compress, deflate, br\r\nHost: HOTE\r\nConnection: keep-alive\r\n\r\n"
+ ],
+ "authentifications/OAuth 1.yml": [
+  "GET /prive HTTP/1.1\r\nAccept: application/json, text/plain, */*\r\nUser-Agent: bruno-runtime/4.4.0\r\nAuthorization: OAuth oauth_body_hash=\"47DEQpj8HBSa%2B%2FTImW%2B5JCeuQeRkm5NMpJWZG3hSuFU%3D\", oauth_consumer_key=\"boutique\", oauth_nonce=\"uBlcaLl5vfMCBYBZjfB3HxmeadAIF4Iv\", oauth_signature=\"sqZQGyxzXq50ODsWFeJXSQC8gw3BFLYjUHsyJ5L%2BKnE%3D\", oauth_signature_method=\"HMAC-SHA256\", oauth_timestamp=\"1798136883\", oauth_token=\"v-t\", oauth_version=\"1.0\"\r\nAccept-Encoding: gzip, compress, deflate, br\r\nHost: HOTE\r\nConnection: keep-alive\r\n\r\n"
+ ],
+ "authentifications/OAuth 2, code avec PKCE.yml": [
+  "GET /prive HTTP/1.1\r\nAccept: application/json, text/plain, */*\r\nUser-Agent: bruno-runtime/4.4.0\r\nAccept-Encoding: gzip, compress, deflate, br\r\nHost: HOTE\r\nConnection: keep-alive\r\n\r\n"
+ ],
+ "authentifications/OAuth 2, code.yml": [
+  "GET /prive HTTP/1.1\r\nAccept: application/json, text/plain, */*\r\nUser-Agent: bruno-runtime/4.4.0\r\nAccept-Encoding: gzip, compress, deflate, br\r\nHost: HOTE\r\nConnection: keep-alive\r\n\r\n"
+ ],
+ "authentifications/OAuth 2, identifiants du client.yml": [
+  "POST /jeton HTTP/1.1\r\nAccept: application/json\r\nContent-Type: application/x-www-form-urlencoded\r\nAuthorization: Basic Ym91dGlxdWU6di1vMg==\r\nUser-Agent: axios/1.21.0\r\nContent-Length: 54\r\nAccept-Encoding: gzip, compress, deflate, br\r\nHost: HOTE\r\nConnection: keep-alive\r\n\r\ngrant_type=client_credentials&scope=lire%20%C3%A9crire",
+  "GET /prive HTTP/1.1\r\nAccept: application/json, text/plain, */*\r\nUser-Agent: bruno-runtime/4.4.0\r\nAuthorization: Bearer acces-1\r\nAccept-Encoding: gzip, compress, deflate, br\r\nHost: HOTE\r\nConnection: keep-alive\r\n\r\n"
+ ],
+ "authentifications/OAuth 2, implicite.yml": [
+  "GET /prive HTTP/1.1\r\nAccept: application/json, text/plain, */*\r\nUser-Agent: bruno-runtime/4.4.0\r\nAccept-Encoding: gzip, compress, deflate, br\r\nHost: HOTE\r\nConnection: keep-alive\r\n\r\n"
+ ],
+ "authentifications/OAuth 2, jeton collé.yml": [
+  "GET /prive HTTP/1.1\r\nAccept: application/json, text/plain, */*\r\nUser-Agent: bruno-runtime/4.4.0\r\nAuthorization: Bearer v-jeton\r\nAccept-Encoding: gzip, compress, deflate, br\r\nHost: HOTE\r\nConnection: keep-alive\r\n\r\n"
+ ],
+ "authentifications/OAuth 2, mot de passe.yml": [
+  "POST /jeton HTTP/1.1\r\nAccept: application/json\r\nContent-Type: application/x-www-form-urlencoded\r\nUser-Agent: axios/1.21.0\r\nContent-Length: 85\r\nAccept-Encoding: gzip, compress, deflate, br\r\nHost: HOTE\r\nConnection: keep-alive\r\n\r\ngrant_type=password&username=ada&password=v-mdp&client_id=boutique&client_secret=v-o2",
+  "GET /prive?access_token=acces-1 HTTP/1.1\r\nAccept: application/json, text/plain, */*\r\nUser-Agent: bruno-runtime/4.4.0\r\nAccept-Encoding: gzip, compress, deflate, br\r\nHost: HOTE\r\nConnection: keep-alive\r\n\r\n"
+ ],
+ "authentifications/Sans type.yml": [
+  "GET /prive HTTP/1.1\r\nAccept: application/json, text/plain, */*\r\nUser-Agent: bruno-runtime/4.4.0\r\nAccept-Encoding: gzip, compress, deflate, br\r\nHost: HOTE\r\nConnection: keep-alive\r\n\r\n"
+ ]
+}

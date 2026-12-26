@@ -1,0 +1,9 @@
+info:
+  name: Verbes
+  type: folder
+  seq: 1000
+  tags:
+    - base
+
+request:
+  auth: inherit

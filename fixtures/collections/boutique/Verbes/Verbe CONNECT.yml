@@ -1,0 +1,16 @@
+info:
+  name: Verbe CONNECT
+  type: http
+  seq: 9000
+
+http:
+  method: CONNECT
+  url: "{{host}}/articles/42"
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

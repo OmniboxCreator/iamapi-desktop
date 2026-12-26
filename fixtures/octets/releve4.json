@@ -1,0 +1,96 @@
+{
+ "corpus Client credentials.yml": [
+  "POST /jeton HTTP/1.1\r\nAccept: application/json\r\nContent-Type: application/x-www-form-urlencoded\r\nAuthorization: Basic Ym91dGlxdWU6di1vYXV0aDJfc2VjcmV0\r\nX-Trace: 1\r\nUser-Agent: axios/1.21.0\r\nContent-Length: 73\r\nAccept-Encoding: gzip, compress, deflate, br\r\nHost: HOTE\r\nConnection: keep-alive\r\n\r\ngrant_type=client_credentials&scope=lire%20%C3%A9crire&audience=catalogue",
+  "GET /prive HTTP/1.1\r\nAccept: application/json, text/plain, */*\r\nUser-Agent: bruno-runtime/4.4.0\r\nX-Client: atelier\r\nAuthorization: Bearer acces-1\r\nAccept-Encoding: gzip, compress, deflate, br\r\nHost: HOTE\r\nConnection: keep-alive\r\n\r\n"
+ ],
+ "corpus Code avec PKCE.yml": [
+  "GET /prive HTTP/1.1\r\nAccept: application/json, text/plain, */*\r\nUser-Agent: bruno-runtime/4.4.0\r\nX-Client: atelier\r\nAccept-Encoding: gzip, compress, deflate, br\r\nHost: HOTE\r\nConnection: keep-alive\r\n\r\n"
+ ],
+ "corpus Code sans PKCE.yml": [
+  "GET /prive HTTP/1.1\r\nAccept: application/json, text/plain, */*\r\nUser-Agent: bruno-runtime/4.4.0\r\nX-Client: atelier\r\nAccept-Encoding: gzip, compress, deflate, br\r\nHost: HOTE\r\nConnection: keep-alive\r\n\r\n"
+ ],
+ "corpus Implicite.yml": [
+  "GET /prive HTTP/1.1\r\nAccept: application/json, text/plain, */*\r\nUser-Agent: bruno-runtime/4.4.0\r\nX-Client: atelier\r\nAccept-Encoding: gzip, compress, deflate, br\r\nHost: HOTE\r\nConnection: keep-alive\r\n\r\n"
+ ],
+ "corpus Mot de passe.yml": [
+  "GET /prive HTTP/1.1\r\nAccept: application/json, text/plain, */*\r\nUser-Agent: bruno-runtime/4.4.0\r\nX-Client: atelier\r\nAccept-Encoding: gzip, compress, deflate, br\r\nHost: HOTE\r\nConnection: keep-alive\r\n\r\n"
+ ],
+ "jeton corps": [
+  "POST /jeton HTTP/1.1\r\nAccept: application/json\r\nContent-Type: application/x-www-form-urlencoded\r\nUser-Agent: axios/1.21.0\r\nContent-Length: 119\r\nAccept-Encoding: gzip, compress, deflate, br\r\nHost: HOTE\r\nConnection: keep-alive\r\n\r\ngrant_type=client_credentials&scope=lire%20%C3%A9crire&client_id=bou%3Atique&client_secret=%C3%A9%20%2F%2B%2A%27%28%29~",
+  "GET /a HTTP/1.1\r\nAccept: application/json, text/plain, */*\r\nUser-Agent: bruno-runtime/4.4.0\r\nAuthorization: Bearer acces-1\r\nAccept-Encoding: gzip, compress, deflate, br\r\nHost: HOTE\r\nConnection: keep-alive\r\n\r\n"
+ ],
+ "jeton basic simple": [
+  "POST /jeton HTTP/1.1\r\nAccept: application/json\r\nContent-Type: application/x-www-form-urlencoded\r\nAuthorization: Basic Ym91dGlxdWU6cy0x\r\nUser-Agent: axios/1.21.0\r\nContent-Length: 29\r\nAccept-Encoding: gzip, compress, deflate, br\r\nHost: HOTE\r\nConnection: keep-alive\r\n\r\ngrant_type=client_credentials",
+  "GET /a HTTP/1.1\r\nAccept: application/json, text/plain, */*\r\nUser-Agent: bruno-runtime/4.4.0\r\nAuthorization: Bearer acces-1\r\nAccept-Encoding: gzip, compress, deflate, br\r\nHost: HOTE\r\nConnection: keep-alive\r\n\r\n"
+ ],
+ "jeton basic à encoder": [
+  "POST /jeton HTTP/1.1\r\nAccept: application/json\r\nContent-Type: application/x-www-form-urlencoded\r\nAuthorization: Basic Ym91OnRpcXVlOsOpIC8r\r\nUser-Agent: axios/1.21.0\r\nContent-Length: 29\r\nAccept-Encoding: gzip, compress, deflate, br\r\nHost: HOTE\r\nConnection: keep-alive\r\n\r\ngrant_type=client_credentials",
+  "GET /a HTTP/1.1\r\nAccept: application/json, text/plain, */*\r\nUser-Agent: bruno-runtime/4.4.0\r\nAuthorization: Bearer acces-1\r\nAccept-Encoding: gzip, compress, deflate, br\r\nHost: HOTE\r\nConnection: keep-alive\r\n\r\n"
+ ],
+ "jeton sans place": [
+  "POST /jeton HTTP/1.1\r\nAccept: application/json\r\nContent-Type: application/x-www-form-urlencoded\r\nUser-Agent: axios/1.21.0\r\nContent-Length: 64\r\nAccept-Encoding: gzip, compress, deflate, br\r\nHost: HOTE\r\nConnection: keep-alive\r\n\r\ngrant_type=client_credentials&client_id=boutique&client_secret=s",
+  "GET /a HTTP/1.1\r\nAccept: application/json, text/plain, */*\r\nUser-Agent: bruno-runtime/4.4.0\r\nAuthorization: Bearer acces-1\r\nAccept-Encoding: gzip, compress, deflate, br\r\nHost: HOTE\r\nConnection: keep-alive\r\n\r\n"
+ ],
+ "jeton sans tokenConfig": [
+  "POST /jeton HTTP/1.1\r\nAccept: application/json\r\nContent-Type: application/x-www-form-urlencoded\r\nUser-Agent: axios/1.21.0\r\nContent-Length: 64\r\nAccept-Encoding: gzip, compress, deflate, br\r\nHost: HOTE\r\nConnection: keep-alive\r\n\r\ngrant_type=client_credentials&client_id=boutique&client_secret=s",
+  "GET /a HTTP/1.1\r\nAccept: application/json, text/plain, */*\r\nUser-Agent: bruno-runtime/4.4.0\r\nAccept-Encoding: gzip, compress, deflate, br\r\nHost: HOTE\r\nConnection: keep-alive\r\n\r\n"
+ ],
+ "jeton sans secret": [
+  "POST /jeton HTTP/1.1\r\nAccept: application/json\r\nContent-Type: application/x-www-form-urlencoded\r\nUser-Agent: axios/1.21.0\r\nContent-Length: 48\r\nAccept-Encoding: gzip, compress, deflate, br\r\nHost: HOTE\r\nConnection: keep-alive\r\n\r\ngrant_type=client_credentials&client_id=boutique",
+  "GET /a HTTP/1.1\r\nAccept: application/json, text/plain, */*\r\nUser-Agent: bruno-runtime/4.4.0\r\nAuthorization: Bearer acces-1\r\nAccept-Encoding: gzip, compress, deflate, br\r\nHost: HOTE\r\nConnection: keep-alive\r\n\r\n"
+ ],
+ "jeton paramètres": [
+  "POST /jeton?trace=1+%C3%A9 HTTP/1.1\r\nAccept: application/json\r\nContent-Type: application/x-www-form-urlencoded\r\nX-Trace: 1\r\nUser-Agent: axios/1.21.0\r\nContent-Length: 80\r\nAccept-Encoding: gzip, compress, deflate, br\r\nHost: HOTE\r\nConnection: keep-alive\r\n\r\ngrant_type=client_credentials&client_id=boutique&audience=%C3%A9%20x&scope=autre",
+  "GET /a HTTP/1.1\r\nAccept: application/json, text/plain, */*\r\nUser-Agent: bruno-runtime/4.4.0\r\nAuthorization: Bearer acces-1\r\nAccept-Encoding: gzip, compress, deflate, br\r\nHost: HOTE\r\nConnection: keep-alive\r\n\r\n"
+ ],
+ "jeton mot de passe": [
+  "POST /jeton HTTP/1.1\r\nAccept: application/json\r\nContent-Type: application/x-www-form-urlencoded\r\nUser-Agent: axios/1.21.0\r\nContent-Length: 91\r\nAccept-Encoding: gzip, compress, deflate, br\r\nHost: HOTE\r\nConnection: keep-alive\r\n\r\ngrant_type=password&username=ada&password=m%26t%20%C3%A9&client_id=boutique&client_secret=s",
+  "GET /a?x=1&cle=acces-1 HTTP/1.1\r\nAccept: application/json, text/plain, */*\r\nUser-Agent: bruno-runtime/4.4.0\r\nAccept-Encoding: gzip, compress, deflate, br\r\nHost: HOTE\r\nConnection: keep-alive\r\n\r\n"
+ ],
+ "jeton préfixe vide": [
+  "POST /jeton HTTP/1.1\r\nAccept: application/json\r\nContent-Type: application/x-www-form-urlencoded\r\nUser-Agent: axios/1.21.0\r\nContent-Length: 64\r\nAccept-Encoding: gzip, compress, deflate, br\r\nHost: HOTE\r\nConnection: keep-alive\r\n\r\ngrant_type=client_credentials&client_id=boutique&client_secret=s",
+  "GET /a HTTP/1.1\r\nAccept: application/json, text/plain, */*\r\nUser-Agent: bruno-runtime/4.4.0\r\nAuthorization: acces-1\r\nAccept-Encoding: gzip, compress, deflate, br\r\nHost: HOTE\r\nConnection: keep-alive\r\n\r\n"
+ ],
+ "jeton redirigé": [
+  "POST /jeton HTTP/1.1\r\nAccept: application/json\r\nContent-Type: application/x-www-form-urlencoded\r\nUser-Agent: axios/1.21.0\r\nContent-Length: 64\r\nAccept-Encoding: gzip, compress, deflate, br\r\nHost: HOTE\r\nConnection: keep-alive\r\n\r\ngrant_type=client_credentials&client_id=boutique&client_secret=s",
+  "POST /ailleurs HTTP/1.1\r\nAccept: application/json\r\nContent-Type: application/x-www-form-urlencoded\r\nUser-Agent: axios/1.21.0\r\nContent-Length: 64\r\nAccept-Encoding: gzip, compress, deflate, br\r\nHost: HOTE\r\nConnection: keep-alive\r\n\r\ngrant_type=client_credentials&client_id=boutique&client_secret=s",
+  "GET /a HTTP/1.1\r\nAccept: application/json, text/plain, */*\r\nUser-Agent: bruno-runtime/4.4.0\r\nAccept-Encoding: gzip, compress, deflate, br\r\nHost: HOTE\r\nConnection: keep-alive\r\n\r\n"
+ ],
+ "jeton refusé": [
+  "POST /jeton HTTP/1.1\r\nAccept: application/json\r\nContent-Type: application/x-www-form-urlencoded\r\nUser-Agent: axios/1.21.0\r\nContent-Length: 64\r\nAccept-Encoding: gzip, compress, deflate, br\r\nHost: HOTE\r\nConnection: keep-alive\r\n\r\ngrant_type=client_credentials&client_id=boutique&client_secret=s",
+  "GET /a HTTP/1.1\r\nAccept: application/json, text/plain, */*\r\nUser-Agent: bruno-runtime/4.4.0\r\nAccept-Encoding: gzip, compress, deflate, br\r\nHost: HOTE\r\nConnection: keep-alive\r\n\r\n"
+ ],
+ "jeton et cookie": [
+  "POST /jeton HTTP/1.1\r\nAccept: application/json\r\nContent-Type: application/x-www-form-urlencoded\r\nUser-Agent: axios/1.21.0\r\nContent-Length: 64\r\nAccept-Encoding: gzip, compress, deflate, br\r\nHost: HOTE\r\nConnection: keep-alive\r\n\r\ngrant_type=client_credentials&client_id=boutique&client_secret=s",
+  "GET /a HTTP/1.1\r\nAccept: application/json, text/plain, */*\r\nUser-Agent: bruno-runtime/4.4.0\r\nAuthorization: Bearer acces-1\r\nAccept-Encoding: gzip, compress, deflate, br\r\nHost: HOTE\r\nConnection: keep-alive\r\n\r\n"
+ ],
+ "cookies redirection": [
+  "POST /login HTTP/1.1\r\nAccept: application/json, text/plain, */*\r\nContent-Type: text/plain\r\nUser-Agent: bruno-runtime/4.4.0\r\nContent-Length: 1\r\nAccept-Encoding: gzip, compress, deflate, br\r\nHost: HOTE\r\nConnection: keep-alive\r\n\r\nx",
+  "GET /accueil HTTP/1.1\r\nAccept: application/json, text/plain, */*\r\nUser-Agent: bruno-runtime/4.4.0\r\nAccept-Encoding: gzip, compress, deflate, br\r\ncookie: session=abc; vu=1\r\nHost: HOTE\r\nConnection: keep-alive\r\n\r\n"
+ ],
+ "cookies trois étapes": [
+  "GET /1 HTTP/1.1\r\nAccept: application/json, text/plain, */*\r\nUser-Agent: bruno-runtime/4.4.0\r\nAccept-Encoding: gzip, compress, deflate, br\r\nHost: HOTE\r\nConnection: keep-alive\r\n\r\n",
+  "GET /2 HTTP/1.1\r\nAccept: application/json, text/plain, */*\r\nUser-Agent: bruno-runtime/4.4.0\r\nAccept-Encoding: gzip, compress, deflate, br\r\ncookie: a=1; b=1\r\nHost: HOTE\r\nConnection: keep-alive\r\n\r\n",
+  "GET /3 HTTP/1.1\r\nAccept: application/json, text/plain, */*\r\nUser-Agent: bruno-runtime/4.4.0\r\nAccept-Encoding: gzip, compress, deflate, br\r\ncookie: a=2; c=3\r\nHost: HOTE\r\nConnection: keep-alive\r\n\r\n"
+ ],
+ "cookies chemin": [
+  "GET /compte/login HTTP/1.1\r\nAccept: application/json, text/plain, */*\r\nUser-Agent: bruno-runtime/4.4.0\r\nAccept-Encoding: gzip, compress, deflate, br\r\nHost: HOTE\r\nConnection: keep-alive\r\n\r\n",
+  "GET /compte/a HTTP/1.1\r\nAccept: application/json, text/plain, */*\r\nUser-Agent: bruno-runtime/4.4.0\r\nAccept-Encoding: gzip, compress, deflate, br\r\ncookie: racine=1; ici=2; precis=4\r\nHost: HOTE\r\nConnection: keep-alive\r\n\r\n"
+ ],
+ "cookies sécurisé sur ce poste": [
+  "GET /1 HTTP/1.1\r\nAccept: application/json, text/plain, */*\r\nUser-Agent: bruno-runtime/4.4.0\r\nAccept-Encoding: gzip, compress, deflate, br\r\nHost: HOTE\r\nConnection: keep-alive\r\n\r\n",
+  "GET /2 HTTP/1.1\r\nAccept: application/json, text/plain, */*\r\nUser-Agent: bruno-runtime/4.4.0\r\nAccept-Encoding: gzip, compress, deflate, br\r\ncookie: s=1; t=2\r\nHost: HOTE\r\nConnection: keep-alive\r\n\r\n"
+ ],
+ "cookies domaine": [
+  "GET /1 HTTP/1.1\r\nAccept: application/json, text/plain, */*\r\nUser-Agent: bruno-runtime/4.4.0\r\nAccept-Encoding: gzip, compress, deflate, br\r\nHost: HOTE\r\nConnection: keep-alive\r\n\r\n",
+  "GET /2 HTTP/1.1\r\nAccept: application/json, text/plain, */*\r\nUser-Agent: bruno-runtime/4.4.0\r\nAccept-Encoding: gzip, compress, deflate, br\r\ncookie: c=3\r\nHost: HOTE\r\nConnection: keep-alive\r\n\r\n"
+ ],
+ "cookies valeurs": [
+  "GET /1 HTTP/1.1\r\nAccept: application/json, text/plain, */*\r\nUser-Agent: bruno-runtime/4.4.0\r\nAccept-Encoding: gzip, compress, deflate, br\r\nHost: HOTE\r\nConnection: keep-alive\r\n\r\n",
+  "GET /2 HTTP/1.1\r\nAccept: application/json, text/plain, */*\r\nUser-Agent: bruno-runtime/4.4.0\r\nAccept-Encoding: gzip, compress, deflate, br\r\ncookie: a={{v}}; b=\"x y\"; c=d=e; vide=; seul; p=%C3%A9+\r\nHost: HOTE\r\nConnection: keep-alive\r\n\r\n"
+ ],
+ "cookies et en-tête écrit": [
+  "GET /1 HTTP/1.1\r\nAccept: application/json, text/plain, */*\r\nUser-Agent: bruno-runtime/4.4.0\r\nCookie: ecrit=1; a=0\r\nAccept-Encoding: gzip, compress, deflate, br\r\nHost: HOTE\r\nConnection: keep-alive\r\n\r\n",
+  "GET /2 HTTP/1.1\r\nAccept: application/json, text/plain, */*\r\nUser-Agent: bruno-runtime/4.4.0\r\nCookie: a=2\r\nAccept-Encoding: gzip, compress, deflate, br\r\nHost: HOTE\r\nConnection: keep-alive\r\n\r\n"
+ ]
+}

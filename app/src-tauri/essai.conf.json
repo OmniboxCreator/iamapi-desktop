@@ -1,0 +1,8 @@
+{
+  "identifier": "local.iamapi.essai",
+  "app": {
+    "security": {
+      "capabilities": ["main", { "identifier": "essai", "windows": ["main"], "permissions": ["allow-essai-note"] }]
+    }
+  }
+}

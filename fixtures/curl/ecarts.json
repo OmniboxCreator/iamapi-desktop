@@ -1,0 +1,24 @@
+{
+ "une méthode qui attend un corps part avec `Content-Length: 0`, comme le demande la RFC 9110 (8.6) : curl laisse le serveur deviner, et certains refusent (411)": {
+  "POST sans corps": [
+   "+ content-length: 0"
+  ]
+ },
+ "`-L` avec `-X`, après une redirection 301, 302 ou 303 : curl garde la méthode écrite et retire le corps, `net` suit la règle des navigateurs ; la ligne du rapport le dit (`import.curl_redirect`)": {
+  "-L et -X POST": [
+   "+ GET /arrivee HTTP/1.1",
+   "- POST /arrivee HTTP/1.1"
+  ],
+  "-L et -X PUT": [
+   "+ a=1",
+   "+ content-length: 3",
+   "+ content-type: application/x-www-form-urlencoded",
+   "- "
+  ],
+  "extrait de Postman, redirigé": [
+   "+ GET /arrivee HTTP/1.1",
+   "- POST /arrivee HTTP/1.1",
+   "- content-type: application/json"
+  ]
+ }
+}

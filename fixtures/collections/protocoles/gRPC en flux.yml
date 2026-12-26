@@ -1,0 +1,20 @@
+info:
+  name: gRPC en flux
+  type: grpc
+  seq: 3000
+
+grpc:
+  url: unix:///tmp/atelier.sock
+  method: /atelier.Salutation/Converser
+  methodType: bidi-streaming
+  message:
+    - title: Bonjour
+      message: '{"nom": "Zoé"}'
+    - title: Au revoir
+      message: '{"nom": "Ali"}'
+  auth:
+    type: basic
+    username: lectrice
+    password: "{{mot_de_passe}}"
+
+docs: "Réflexion : aucun fichier proto."

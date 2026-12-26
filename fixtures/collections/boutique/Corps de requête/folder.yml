@@ -1,0 +1,7 @@
+info:
+  name: Corps de requête
+  type: folder
+  seq: 2000
+
+request:
+  auth: inherit

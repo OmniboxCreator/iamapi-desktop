@@ -1,0 +1,138 @@
+[package]
+name = "iamapi-core"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+# Un bloc par module.
+[dependencies]
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = { version = "1.0.157", features = ["preserve_order"] }
+sys-locale = "0.3.2"
+
+# -- yaml --
+granit-parser = { version = "3.1.1", default-features = false, features = ["std", "error_messages", "extended_details"] }
+
+# -- store, puis blake2, getrandom, tempfile et uuid ci-dessous --
+# `unstable` : pour `new_root`, sans les tables propres à chaque langue ni erreur possible. D'où le `~`.
+icu_collator = { version = "~2.4.1", features = ["unstable"] }
+# Corbeille. Maintenu par l'auteur de `trash`, qui ne l'est plus ; ne supprime jamais, même sur un partage réseau.
+dua-trash = "0.1.0"
+icu_normalizer = "2.4.0"
+notify = { version = "9.0.1", default-features = false }
+
+# -- vault, puis base64 et tempfile aussi pour net et request --
+argon2 = { version = "0.6.0", default-features = false, features = ["alloc", "zeroize"] }
+base64 = "0.23.1"
+blake2 = "0.11.0"
+chacha20poly1305 = { version = "0.11.0", default-features = false, features = ["alloc", "zeroize"] }
+getrandom = "0.4.4"
+tempfile = "3.27.0"
+uuid = { version = "1.30.0", features = ["serde"] }
+zeroize = { version = "1.9.2", features = ["serde"] }
+
+# -- net, puis url aussi pour request, et aws-lc-rs, hyper et zeroize pour oauth --
+async-compression = { version = "0.4.54", default-features = false, features = ["tokio", "gzip", "zlib", "deflate", "brotli", "zstd"] }
+# Celle de rustls, pour SHA-256 et la comparaison en temps constant.
+aws-lc-rs = { version = "1.20", default-features = false, features = ["aws-lc-sys"] }
+bytes = "1"
+# Seulement son type d'erreur, que hyper ne détaille pas.
+h2 = "0.4.21"
+http = "1.6"
+# `server` : seulement le retour OAuth 2.0, sur la boucle locale.
+hyper = { version = "1.13.1", features = ["client", "http1", "http2", "server"] }
+# Seulement `tokio` (TokioIo) : ni réserve de connexions, ni connecteur.
+hyper-util = { version = "0.1.22", default-features = false, features = ["tokio"] }
+http-body-util = "0.1.5"
+percent-encoding = "2.3.2"
+# Certificats client. Clé PEM chiffrée ; `3des` et `sha1-insecure` : celles d'OpenSSL 1.
+pkcs8 = { version = "0.11.0", features = ["3des", "encryption", "sha1-insecure"] }
+# PFX, puis de quoi lire les anciens (RC2, 3DES) : ce que Windows exporte. Le système n'a rien d'équivalent sous Linux.
+pkcs12 = { version = "0.2.0-rc.0", features = ["kdf"] }
+cbc = { version = "0.2.1", features = ["block-padding"] }
+des = "0.9.0"
+rc2 = "0.9.0"
+sha2 = "0.11.3"
+rustls = { version = "0.23.49", default-features = false, features = ["aws-lc-rs", "std", "tls12"] }
+rustls-platform-verifier = "0.7.1"
+socket2 = "0.6.7"
+# `process` : seulement l'enfant de script.
+tokio = { version = "1.55", features = ["fs", "io-util", "macros", "net", "process", "rt-multi-thread", "sync", "time"] }
+tokio-rustls = { version = "0.26.6", default-features = false, features = ["tls12"] }
+tokio-util = { version = "0.7.20", features = ["io"] }
+url = "2.5.9"
+# `verify-aws` : l'émetteur d'un certificat se reconnaît à sa signature, pas à son nom.
+x509-parser = { version = "0.18.1", features = ["verify-aws"] }
+
+# -- signatures (et `sha1` pour les PFX), avec aws-lc-rs, percent-encoding, time, uuid et zeroize --
+# aws-lc-rs ne signe pas en RSA avec SHA-1, que veut `RSA-SHA1`. Avant 0.10 : RUSTSEC-2023-0071.
+rsa = { version = "0.10.0", default-features = false, features = ["encoding", "getrandom", "pkcs1v15"] }
+sha1 = { version = "0.11", default-features = false, features = ["oid"] }
+
+# -- login, avec aws-lc-rs, base64 et getrandom --
+# aws-lc-rs n'expose pas MD5, que la plupart des serveurs Digest demandent encore.
+md-5 = "0.11.0"
+
+# -- cookies --
+# Liste publique des suffixes, embarquée : aucun téléchargement.
+psl = "2.1.283"
+time = { version = "0.3.55", default-features = false, features = ["std"] }
+
+# -- view, puis vault aussi --
+encoding_rs = "0.8.44"
+memchr = "2.8.4"
+
+# -- script --
+# Corrigé par `.cargo/config.toml`. Ni `loader` (`import()` doit rester sans effet), ni `rust-alloc` (la limite de mémoire
+# n'agirait plus). Version exacte : le bytecode et nos correctifs en dépendent.
+rquickjs = { version = "=0.15.0", default-features = false, features = ["std"] }
+
+# -- vault : trousseau du système --
+[target.'cfg(unix)'.dependencies]
+secret-service = { version = "6.0.0", features = ["crypto-rust"] }
+zbus = { version = "6.8.0", default-features = false, features = ["default-rt"] }
+zruntime = { version = "0.2.5", default-features = false, features = ["helper"] }
+
+# -- store : `syncfs`, un import posé d'un coup sur le disque ; déjà tiré par tempfile --
+# -- script : `process`, les limites de l'enfant --
+[target.'cfg(target_os = "linux")'.dependencies]
+rustix = { version = "1.1.7", default-features = false, features = ["std", "fs", "process"] }
+
+# -- login --
+[target.'cfg(not(windows))'.dependencies]
+# Kerberos : bibliothèque du système, ouverte à l'exécution. Absente, l'application démarre quand même.
+libloading = "0.9.1"
+# NTLM. Sans fonction par défaut : ni reqwest, ni DNS. Elle change de forme à chaque version, d'où le `=`.
+sspi = { version = "=0.24.0", default-features = false }
+
+[target.'cfg(windows)'.dependencies]
+keyring-core = "1.1.0"
+windows-native-keyring-store = { version = "1.1.0", default-features = false }
+# -- files, pour store et vault --
+winapi-util = "0.1.11"
+# -- login : SSPI ; net : réglages et détection du proxy (WinHTTP) ; script : les limites de l'enfant --
+windows-sys = { version = "0.101", features = ["Win32_Foundation", "Win32_Networking_WinHttp", "Win32_Security", "Win32_Security_Authentication_Identity", "Win32_Security_Credentials", "Win32_System_JobObjects", "Win32_System_Rpc", "Win32_System_Threading"] }
+
+[dev-dependencies]
+# -- login : serveur NTLM des essais, écrit d'après MS-NLMP --
+hmac = "0.13.0"
+md4 = "0.11.0"
+rc4 = "0.2.0"
+# -- vars --
+proptest = { version = "1.12", default-features = false, features = ["std"] }
+# -- net --
+# Fait les fichiers PFX des essais : le lecteur, `net::pfx`, n'est pas du même auteur.
+p12-keystore = "0.4.3"
+rcgen = { version = "0.14.12", default-features = false, features = ["aws_lc_rs"] }
+
+# -- script : comme dans l'application, où Tauri active cette fonction, voir `script/json.rs` --
+serde_json = { version = "1.0.157", features = ["raw_value"] }
+
+# -- oauth : l'option SO_EXCLUSIVEADDRUSE, pour jouer un autre programme --
+[target.'cfg(windows)'.dev-dependencies]
+socket2 = { version = "0.6.7", features = ["all"] }

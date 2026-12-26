@@ -1,0 +1,7 @@
+info:
+  name: Paramètres et en-têtes
+  type: folder
+  seq: 4000
+
+request:
+  auth: inherit

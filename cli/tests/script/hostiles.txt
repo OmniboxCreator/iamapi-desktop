@@ -1,0 +1,253 @@
+Un cas par titre « ### nom ». Suivent, après « : », les issues admises : `ok`, ou la fin d'un code `script.*`.
+
+### temps-boucle : timeout
+for (;;) {}
+
+### temps-finally : timeout
+try { for (;;) {} } finally { for (;;) {} }
+
+### temps-catch : timeout
+while (true) { try { for (;;) {} } catch {} }
+
+### temps-microtaches : timeout, memory
+await (function again() { return Promise.resolve().then(again) })()
+
+### temps-sans-await : timeout, memory
+(function again() { Promise.resolve().then(again) })(); console.log('fin du script')
+
+### temps-setInterval : timeout
+setInterval(() => { for (let i = 0; i < 1e6; i++); }, 0); await new Promise(() => {})
+
+### temps-jamais-resolue : stalled
+await new Promise(() => {})
+
+### temps-thenable : timeout
+await { then() { for (;;) {} } }
+
+### temps-toJSON : timeout
+JSON.stringify({ toJSON() { for (;;) {} } })
+
+### temps-journal : timeout
+for (;;) console.log('x'.repeat(100))
+
+### temps-bibliotheque : timeout
+const { expect } = require('chai'); for (;;) expect([1, { a: 2 }]).to.eql([1, { a: 2 }])
+
+### pile-recursion : stack
+function f() { return f() + 1 } f()
+
+### pile-attrapee : timeout
+function f() { try { f() } catch { f() } } f()
+
+### pile-mutuelle-native : stack
+const a = { toString() { return `${b}` } }, b = { toString() { return [a].join() } }; `${a}`
+
+### pile-JSON.parse : stack
+JSON.parse('['.repeat(1e6))
+
+### pile-JSON.stringify : stack, timeout
+let a = []; for (let i = 0; i < 1e6; i++) a = [a]; JSON.stringify(a)
+
+### pile-eval : stack
+eval('('.repeat(1e6))
+
+### pile-regex : exception
+new RegExp('('.repeat(1e6))
+
+### pile-regex-groupes : exception
+new RegExp('(?:'.repeat(1e6))
+
+### pile-toJSON : stack
+const o = { toJSON() { return JSON.stringify(o) } }; JSON.stringify(o)
+
+### pile-tri : stack
+const f = () => [2, 1].sort(f); f()
+
+### pile-proxy : stack
+const p = new Proxy({}, { get(t, k, r) { return r[k] } }); p.x
+
+### pile-liberation-profonde : ok, timeout
+let a = null; for (let i = 0; i < 1e6; i++) a = { a }; a = null; console.log('libere')
+
+### pile-async : stack
+async function f() { await f() } await f()
+
+### memoire-tableau : memory, timeout
+const a = []; for (;;) a.push(new Array(1000).fill(1))
+
+### memoire-chaine : exception
+let s = 'x'; for (;;) s += s
+
+### memoire-repeat : memory, timeout
+'x'.repeat(2 ** 29)
+
+### memoire-tampon : exception
+new ArrayBuffer(2 ** 31)
+
+### memoire-tampon-partage : exception
+new SharedArrayBuffer(2 ** 31)
+
+### memoire-objets : memory, timeout
+const m = new Map(); for (let i = 0; ; i++) m.set({ i }, { i })
+
+### memoire-fermetures : memory, timeout
+const a = []; for (;;) { const big = new Uint8Array(1e5); a.push(() => big) }
+
+### memoire-iterateur : memory, timeout
+[...{ *[Symbol.iterator]() { for (;;) yield 1 } }]
+
+### memoire-insistante : memory, timeout
+const a = []; for (;;) { try { for (;;) a.push('y'.repeat(1e5 + a.length)) } catch {} }
+
+### memoire-promesses : exception
+const a = []; for (;;) a.push(bru.sleep(60000))
+
+### memoire-envois : memory, timeout
+const a = []; for (;;) a.push(bru.sendRequest({ url: 'http://127.0.0.1:1/' }).catch(() => {}))
+
+### regex-test : timeout
+/(a+)+$/.test('a'.repeat(60) + 'b')
+
+### regex-replace-g : timeout
+('a'.repeat(60) + 'b').replace(/(a+)+$/g, '')
+
+### regex-match-g : timeout
+('a'.repeat(60) + 'b').match(/(a+)+$/g)
+
+### regex-split : timeout
+('a'.repeat(60) + 'b').split(/(a+)+$/)
+
+### regex-matchAll : timeout
+[...('a'.repeat(60) + 'b').matchAll(/(a+)+$/g)]
+
+### regex-attrapee : timeout
+for (;;) { try { /(a+)+$/.test('a'.repeat(60) + 'b') } catch {} }
+
+### regex-references : timeout
+/^(?=(a|aa)+$)(a|a?)+\1$/u.test('a'.repeat(80) + '!')
+
+### regex-memoire : memory, timeout
+/^(?:(a)|b|(c))*$/.test('ab'.repeat(3e7))
+
+### regex-compilation : ok
+new RegExp('(?:'.repeat(12) + 'a' + '){1000}'.repeat(12))
+
+### regex-classe-geante : timeout
+for (;;) new RegExp('[' + Array.from({ length: 20000 }, (_, i) => String.fromCodePoint(0x4e00 + i)).join('') + ']', 'iu')
+
+### natif-join-creux : timeout
+new Array(2 ** 32 - 1).join('')
+
+### natif-join-objet : timeout
+Array.prototype.join.call({ length: Number.MAX_SAFE_INTEGER }, '')
+
+### natif-reverse-objet : timeout
+Array.prototype.reverse.call({ length: Number.MAX_SAFE_INTEGER })
+
+### natif-fill-objet : exception
+Array.prototype.fill.call(new Proxy({ length: Number.MAX_SAFE_INTEGER }, { set: Reflect.has }), 0)
+
+### natif-splice-objet : timeout
+Array.prototype.splice.call({ length: Number.MAX_SAFE_INTEGER - 1 }, 0, 0, 1)
+
+### natif-unshift-objet : timeout
+Array.prototype.unshift.call({ length: Number.MAX_SAFE_INTEGER - 1 }, 1)
+
+### natif-copyWithin : timeout
+Array.prototype.copyWithin.call({ length: Number.MAX_SAFE_INTEGER }, 0, 1)
+
+### natif-flat : timeout
+Array.prototype.flat.call({ length: Number.MAX_SAFE_INTEGER, constructor: undefined })
+
+### natif-indexOf : timeout
+Array.prototype.indexOf.call({ length: Number.MAX_SAFE_INTEGER }, 1)
+
+### natif-concat : timeout
+const a = { length: Number.MAX_SAFE_INTEGER, [Symbol.isConcatSpreadable]: true }; [].concat(a)
+
+### natif-sort-creux : timeout
+new Array(2 ** 32 - 1).sort()
+
+### natif-chaine-indexOf : timeout
+'a'.repeat(4e7).indexOf('a'.repeat(2e7) + 'b')
+
+### natif-chaine-replaceAll : timeout
+'a'.repeat(4e7).replaceAll('a'.repeat(2e7) + 'b', '')
+
+### natif-tri-chaines : ok, timeout
+Array.from({ length: 5e5 }, (_, i) => 'k'.repeat(40) + ((i * 7919) % 5e5)).sort()
+
+### natif-tri-type : ok, timeout
+new Float64Array(1e7).map((_, i) => (i * 7919) % 1e7).sort()
+
+### natif-JSON : timeout
+const a = Array.from({ length: 2e5 }, (_, i) => ({ i, t: 'texte' })); for (;;) JSON.parse(JSON.stringify(a))
+
+### natif-bigint-produit : exception
+const x = (1n << 60000000n) - 1n; x * x
+
+### natif-bigint-puissance : exception
+3n ** 50000000n
+
+### natif-bigint-texte : exception
+((1n << 20000000n) - 1n).toString()
+
+### natif-bigint-lecture : exception
+BigInt('9'.repeat(5e6))
+
+### natif-normalize : memory, timeout
+for (;;) 'é'.repeat(1e7).normalize('NFD')
+
+### natif-Atomics.wait : exception
+Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0)
+
+### natif-Date : timeout
+for (;;) new Date('x'.repeat(1e7))
+
+### crash-bind-large : memory, timeout
+const a = [], f = () => {}, args = Array(10000).fill(0); for (;;) a.push(f.bind(null, ...args))
+
+### crash-bind : memory, timeout
+const a = [], f = () => {}; for (;;) a.push(f.bind(null, 1, 2, 3, 4, 5, 6, 7, 8))
+
+### crash-bind-sans-tableau : memory, timeout
+let f = () => {}; for (;;) f = f.bind(null, 1, 2, 3, 4, 5, 6, 7, 8)
+
+### crash-promesses : memory, timeout
+const a = []; for (;;) a.push(Promise.resolve().then(() => 1))
+
+### crash-classes : memory, timeout
+const a = []; for (;;) a.push(class A { #x = 1; static y = 2; get z() { return this.#x } })
+
+### crash-regex : memory, timeout
+const a = []; for (let i = 0; ; i++) a.push(new RegExp('(?<n>a' + i + ')', 'd').exec('a' + i))
+
+### crash-eval : memory, timeout
+const a = []; for (let i = 0; ; i++) a.push(eval(`(function* g${i}(x) { let { a, ...b } = x; yield [a, b, \`t${i}\`] })`))
+
+### crash-tampons : memory, timeout
+const a = []; for (;;) { const t = new Uint8Array(100); a.push(t, new DataView(t.buffer), t.subarray(1)) }
+
+### crash-proxys : memory, timeout
+const a = []; for (;;) a.push(new Proxy(() => {}, {}), Object.freeze({ get x() { return 1 } }), Symbol('s'), new WeakRef({}))
+
+### crash-async : memory, timeout
+const a = []; async function* g() { yield 1 } for (;;) { const i = g(); a.push(i, i.next(), (async () => { await i })()) }
+
+### crash-JSON : memory, timeout
+const t = JSON.stringify(Array.from({ length: 1e4 }, (_, i) => ({ i, k: ['x', { y: i }] }))); const a = []; for (;;) a.push(JSON.parse(t))
+
+### memoire-variables : crashed, timeout
+const s = 'x'.repeat(20 * 2 ** 20); for (let i = 0; ; i++) bru.setVar('v' + i, s)
+
+### pile-variable : exception
+let a = 1; for (let i = 0; i < 1000; i++) a = { a }; bru.setVar('a', a)
+
+### temps-message : timeout
+throw { toString() { for (;;) {} } }
+
+### rejet-imbrique : ok
+Promise.reject({ toString() { Promise.reject({ toString() { Promise.reject(1); return 'b' } }); return 'a' } })
+
+### sabotage-prelude : exception
+Map.prototype.get = Map.prototype.delete = () => {}; Array.prototype.map = Object.entries = null; await bru.sleep(1)

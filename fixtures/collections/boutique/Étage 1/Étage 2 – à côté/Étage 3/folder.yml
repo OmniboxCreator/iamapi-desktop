@@ -1,0 +1,7 @@
+info:
+  name: Étage 3
+  type: folder
+  seq: 1000
+
+request:
+  auth: inherit

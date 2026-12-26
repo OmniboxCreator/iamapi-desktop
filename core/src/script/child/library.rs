@@ -1,0 +1,72 @@
+//! Bibliothèques embarquées, compilées une fois par processus puis rechargées en bytecode dans chaque moteur neuf.
+//!
+//! Pour en ajouter une : son source et sa licence dans `js/<nom>/`, et une ligne dans [`SOURCES`]. Rien d'autre ne change.
+
+use rquickjs::module::WriteOptions;
+use rquickjs::{Ctx, FromJs, Module, Result};
+use std::cell::RefCell;
+use std::collections::HashMap;
+use std::rc::Rc;
+
+/// Avant et après un fichier CommonJS, pour en faire un module. Rien n'y change les numéros de ligne.
+macro_rules! common_js {
+    ($path:literal) => {
+        concat!(
+            "const module={exports:{}},{exports}=module;",
+            include_str!($path),
+            "\nexport default module.exports;"
+        )
+    };
+}
+
+/// Nom donné à `require`, et module dont l'export par défaut est ce que `require` rend.
+const SOURCES: [(&str, &str); 1] = [("chai", common_js!("../js/chai/chai.js"))];
+
+pub(super) const PRELUDE: (&str, &str) = ("prelude", include_str!("../js/prelude.js"));
+pub(super) const PAC: (&str, &str) = ("pac", include_str!("../js/pac.js"));
+
+#[derive(Default)]
+pub(super) struct Libraries(RefCell<HashMap<&'static str, Rc<[u8]>>>);
+
+impl Libraries {
+    /// `None` : bibliothèque inconnue.
+    pub fn find<'js, T: FromJs<'js>>(&self, ctx: &Ctx<'js>, name: &str) -> Option<Result<T>> {
+        let mut sources = SOURCES.iter();
+        let library = sources.find(|(known, _)| *known == name)?;
+        Some(self.load(ctx, *library))
+    }
+
+    pub fn load<'js, T: FromJs<'js>>(
+        &self,
+        ctx: &Ctx<'js>,
+        (name, source): (&'static str, &'static str),
+    ) -> Result<T> {
+        let known = self.0.borrow().get(name).cloned();
+        let bytecode = match known {
+            Some(bytecode) => bytecode,
+            None => {
+                let options = WriteOptions {
+                    strip_source: true,
+                    ..WriteOptions::default()
+                };
+                let bytecode = Module::declare(ctx.clone(), name, source)?.write(options)?;
+                let bytecode = Rc::from(bytecode);
+                self.0.borrow_mut().insert(name, Rc::clone(&bytecode));
+                bytecode
+            }
+        };
+        let (module, loaded) = declared(ctx, &bytecode)?.eval()?;
+        loaded.finish::<()>()?;
+        module.get("default")
+    }
+}
+
+/// SAFETY : ces octets viennent de `Module::write` dans ce même processus, donc de ce même QuickJS, et aucun script ne peut les toucher.
+/// Ils ne sont jamais lus d'un fichier ni reçus du parent.
+#[expect(
+    unsafe_code,
+    reason = "seule façon de charger du bytecode, cinq fois plus vite que le source"
+)]
+fn declared<'js>(ctx: &Ctx<'js>, bytecode: &[u8]) -> Result<Module<'js>> {
+    unsafe { Module::load(ctx.clone(), bytecode) }
+}

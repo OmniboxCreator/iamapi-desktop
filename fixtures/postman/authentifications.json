@@ -1,0 +1,748 @@
+{
+ "info": {
+  "name": "Authentifications",
+  "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+ },
+ "item": [
+  {
+   "name": "Aucune",
+   "request": {
+    "method": "GET",
+    "header": [],
+    "url": "http://HOTE/prive",
+    "auth": {
+     "type": "noauth"
+    }
+   }
+  },
+  {
+   "name": "Basic",
+   "request": {
+    "method": "GET",
+    "header": [],
+    "url": "http://HOTE/prive",
+    "auth": {
+     "type": "basic",
+     "basic": [
+      {
+       "key": "username",
+       "value": "ada",
+       "type": "string"
+      },
+      {
+       "key": "password",
+       "value": "{{mdp}}",
+       "type": "string"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "Bearer",
+   "request": {
+    "method": "GET",
+    "header": [],
+    "url": "http://HOTE/prive",
+    "auth": {
+     "type": "bearer",
+     "bearer": [
+      {
+       "key": "token",
+       "value": "{{jeton}}",
+       "type": "string"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "Clé en en-tête",
+   "request": {
+    "method": "GET",
+    "header": [],
+    "url": "http://HOTE/prive",
+    "auth": {
+     "type": "apikey",
+     "apikey": [
+      {
+       "key": "key",
+       "value": "X-Cle",
+       "type": "string"
+      },
+      {
+       "key": "value",
+       "value": "{{cle}}",
+       "type": "string"
+      },
+      {
+       "key": "in",
+       "value": "header",
+       "type": "string"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "Clé dans l'adresse",
+   "request": {
+    "method": "GET",
+    "header": [],
+    "url": "http://HOTE/prive",
+    "auth": {
+     "type": "apikey",
+     "apikey": [
+      {
+       "key": "key",
+       "value": "cle",
+       "type": "string"
+      },
+      {
+       "key": "value",
+       "value": "{{cle}}",
+       "type": "string"
+      },
+      {
+       "key": "in",
+       "value": "query",
+       "type": "string"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "Clé sans place",
+   "request": {
+    "method": "GET",
+    "header": [],
+    "url": "http://HOTE/prive",
+    "auth": {
+     "type": "apikey",
+     "apikey": [
+      {
+       "key": "key",
+       "value": "X-Cle",
+       "type": "string"
+      },
+      {
+       "key": "value",
+       "value": "{{cle}}",
+       "type": "string"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "Digest",
+   "request": {
+    "method": "GET",
+    "header": [],
+    "url": "http://HOTE/prive",
+    "auth": {
+     "type": "digest",
+     "digest": [
+      {
+       "key": "username",
+       "value": "ada",
+       "type": "string"
+      },
+      {
+       "key": "password",
+       "value": "{{mdp}}",
+       "type": "string"
+      },
+      {
+       "key": "algorithm",
+       "value": "MD5",
+       "type": "string"
+      },
+      {
+       "key": "realm",
+       "value": "atelier",
+       "type": "string"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "NTLM",
+   "request": {
+    "method": "GET",
+    "header": [],
+    "url": "http://HOTE/prive",
+    "auth": {
+     "type": "ntlm",
+     "ntlm": [
+      {
+       "key": "username",
+       "value": "ada",
+       "type": "string"
+      },
+      {
+       "key": "password",
+       "value": "{{mdp}}",
+       "type": "string"
+      },
+      {
+       "key": "domain",
+       "value": "ATELIER",
+       "type": "string"
+      },
+      {
+       "key": "workstation",
+       "value": "",
+       "type": "string"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "AWS",
+   "request": {
+    "method": "GET",
+    "header": [],
+    "url": "http://HOTE/prive",
+    "auth": {
+     "type": "awsv4",
+     "awsv4": [
+      {
+       "key": "accessKey",
+       "value": "{{aws_id}}",
+       "type": "string"
+      },
+      {
+       "key": "secretKey",
+       "value": "{{aws_secret}}",
+       "type": "string"
+      },
+      {
+       "key": "region",
+       "value": "eu-west-3",
+       "type": "string"
+      },
+      {
+       "key": "service",
+       "value": "execute-api",
+       "type": "string"
+      },
+      {
+       "key": "sessionToken",
+       "value": "{{aws_session}}",
+       "type": "string"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "OAuth 1",
+   "request": {
+    "method": "GET",
+    "header": [],
+    "url": "http://HOTE/prive",
+    "auth": {
+     "type": "oauth1",
+     "oauth1": [
+      {
+       "key": "consumerKey",
+       "value": "boutique",
+       "type": "string"
+      },
+      {
+       "key": "consumerSecret",
+       "value": "{{o1}}",
+       "type": "string"
+      },
+      {
+       "key": "token",
+       "value": "{{t}}",
+       "type": "string"
+      },
+      {
+       "key": "tokenSecret",
+       "value": "{{ts}}",
+       "type": "string"
+      },
+      {
+       "key": "signatureMethod",
+       "value": "HMAC-SHA256",
+       "type": "string"
+      },
+      {
+       "key": "version",
+       "value": "1.0",
+       "type": "string"
+      },
+      {
+       "key": "addParamsToHeader",
+       "value": true,
+       "type": "string"
+      },
+      {
+       "key": "includeBodyHash",
+       "value": true,
+       "type": "string"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "OAuth 2, identifiants du client",
+   "request": {
+    "method": "GET",
+    "header": [],
+    "url": "http://HOTE/prive",
+    "auth": {
+     "type": "oauth2",
+     "oauth2": [
+      {
+       "key": "grant_type",
+       "value": "client_credentials",
+       "type": "string"
+      },
+      {
+       "key": "accessTokenUrl",
+       "value": "http://HOTE/jeton",
+       "type": "string"
+      },
+      {
+       "key": "clientId",
+       "value": "boutique",
+       "type": "string"
+      },
+      {
+       "key": "clientSecret",
+       "value": "{{o2}}",
+       "type": "string"
+      },
+      {
+       "key": "scope",
+       "value": "lire écrire",
+       "type": "string"
+      },
+      {
+       "key": "client_authentication",
+       "value": "header",
+       "type": "string"
+      },
+      {
+       "key": "addTokenTo",
+       "value": "header",
+       "type": "string"
+      },
+      {
+       "key": "headerPrefix",
+       "value": "Bearer",
+       "type": "string"
+      },
+      {
+       "key": "tokenName",
+       "value": "essai",
+       "type": "string"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "OAuth 2, mot de passe",
+   "request": {
+    "method": "GET",
+    "header": [],
+    "url": "http://HOTE/prive",
+    "auth": {
+     "type": "oauth2",
+     "oauth2": [
+      {
+       "key": "grant_type",
+       "value": "password_credentials",
+       "type": "string"
+      },
+      {
+       "key": "accessTokenUrl",
+       "value": "http://HOTE/jeton",
+       "type": "string"
+      },
+      {
+       "key": "clientId",
+       "value": "boutique",
+       "type": "string"
+      },
+      {
+       "key": "clientSecret",
+       "value": "{{o2}}",
+       "type": "string"
+      },
+      {
+       "key": "username",
+       "value": "ada",
+       "type": "string"
+      },
+      {
+       "key": "password",
+       "value": "{{mdp}}",
+       "type": "string"
+      },
+      {
+       "key": "client_authentication",
+       "value": "body",
+       "type": "string"
+      },
+      {
+       "key": "addTokenTo",
+       "value": "queryParams",
+       "type": "string"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "OAuth 2, code",
+   "request": {
+    "method": "GET",
+    "header": [],
+    "url": "http://HOTE/prive",
+    "auth": {
+     "type": "oauth2",
+     "oauth2": [
+      {
+       "key": "grant_type",
+       "value": "authorization_code",
+       "type": "string"
+      },
+      {
+       "key": "authUrl",
+       "value": "http://HOTE/autoriser",
+       "type": "string"
+      },
+      {
+       "key": "accessTokenUrl",
+       "value": "http://HOTE/jeton",
+       "type": "string"
+      },
+      {
+       "key": "redirect_uri",
+       "value": "http://127.0.0.1:8990/retour",
+       "type": "string"
+      },
+      {
+       "key": "clientId",
+       "value": "boutique",
+       "type": "string"
+      },
+      {
+       "key": "clientSecret",
+       "value": "{{o2}}",
+       "type": "string"
+      },
+      {
+       "key": "scope",
+       "value": "lire",
+       "type": "string"
+      },
+      {
+       "key": "state",
+       "value": "abc",
+       "type": "string"
+      },
+      {
+       "key": "useBrowser",
+       "value": false,
+       "type": "string"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "OAuth 2, code avec PKCE",
+   "request": {
+    "method": "GET",
+    "header": [],
+    "url": "http://HOTE/prive",
+    "auth": {
+     "type": "oauth2",
+     "oauth2": [
+      {
+       "key": "grant_type",
+       "value": "authorization_code_with_pkce",
+       "type": "string"
+      },
+      {
+       "key": "authUrl",
+       "value": "http://HOTE/autoriser",
+       "type": "string"
+      },
+      {
+       "key": "accessTokenUrl",
+       "value": "http://HOTE/jeton",
+       "type": "string"
+      },
+      {
+       "key": "redirect_uri",
+       "value": "http://127.0.0.1:8990/retour",
+       "type": "string"
+      },
+      {
+       "key": "clientId",
+       "value": "boutique",
+       "type": "string"
+      },
+      {
+       "key": "challengeAlgorithm",
+       "value": "S256",
+       "type": "string"
+      },
+      {
+       "key": "refreshTokenUrl",
+       "value": "http://HOTE/renouveler",
+       "type": "string"
+      },
+      {
+       "key": "authRequestParams",
+       "value": [
+        {
+         "key": "langue",
+         "value": "fr",
+         "enabled": true,
+         "send_as": "request_url"
+        },
+        {
+         "key": "off",
+         "value": "1",
+         "enabled": false
+        }
+       ],
+       "type": "string"
+      },
+      {
+       "key": "tokenRequestParams",
+       "value": [
+        {
+         "key": "audience",
+         "value": "catalogue",
+         "enabled": true,
+         "send_as": "request_body"
+        }
+       ],
+       "type": "string"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "OAuth 2, implicite",
+   "request": {
+    "method": "GET",
+    "header": [],
+    "url": "http://HOTE/prive",
+    "auth": {
+     "type": "oauth2",
+     "oauth2": [
+      {
+       "key": "grant_type",
+       "value": "implicit",
+       "type": "string"
+      },
+      {
+       "key": "authUrl",
+       "value": "http://HOTE/autoriser",
+       "type": "string"
+      },
+      {
+       "key": "redirect_uri",
+       "value": "http://127.0.0.1:8990/retour",
+       "type": "string"
+      },
+      {
+       "key": "clientId",
+       "value": "boutique",
+       "type": "string"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "OAuth 2, jeton collé",
+   "request": {
+    "method": "GET",
+    "header": [],
+    "url": "http://HOTE/prive",
+    "auth": {
+     "type": "oauth2",
+     "oauth2": [
+      {
+       "key": "accessToken",
+       "value": "{{jeton}}",
+       "type": "string"
+      },
+      {
+       "key": "addTokenTo",
+       "value": "header",
+       "type": "string"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "Hawk",
+   "request": {
+    "method": "GET",
+    "header": [],
+    "url": "http://HOTE/prive",
+    "auth": {
+     "type": "hawk",
+     "hawk": [
+      {
+       "key": "authId",
+       "value": "x",
+       "type": "string"
+      },
+      {
+       "key": "authKey",
+       "value": "{{h}}",
+       "type": "string"
+      },
+      {
+       "key": "algorithm",
+       "value": "sha256",
+       "type": "string"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "JWT",
+   "request": {
+    "method": "GET",
+    "header": [],
+    "url": "http://HOTE/prive",
+    "auth": {
+     "type": "jwt",
+     "jwt": [
+      {
+       "key": "algorithm",
+       "value": "HS256",
+       "type": "string"
+      },
+      {
+       "key": "secret",
+       "value": "{{j}}",
+       "type": "string"
+      },
+      {
+       "key": "payload",
+       "value": "{}",
+       "type": "string"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "ASAP",
+   "request": {
+    "method": "GET",
+    "header": [],
+    "url": "http://HOTE/prive",
+    "auth": {
+     "type": "asap",
+     "asap": [
+      {
+       "key": "kid",
+       "value": "1",
+       "type": "string"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "EdgeGrid",
+   "request": {
+    "method": "GET",
+    "header": [],
+    "url": "http://HOTE/prive",
+    "auth": {
+     "type": "edgegrid",
+     "edgegrid": [
+      {
+       "key": "accessToken",
+       "value": "{{e}}",
+       "type": "string"
+      },
+      {
+       "key": "clientToken",
+       "value": "{{ct}}",
+       "type": "string"
+      },
+      {
+       "key": "clientSecret",
+       "value": "{{cs}}",
+       "type": "string"
+      },
+      {
+       "key": "baseURL",
+       "value": "{{base}}",
+       "type": "string"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "Inconnue",
+   "request": {
+    "method": "GET",
+    "header": [],
+    "url": "http://HOTE/prive",
+    "auth": {
+     "type": "demain",
+     "demain": [
+      {
+       "key": "x",
+       "value": "1",
+       "type": "string"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "Sans type",
+   "request": {
+    "method": "GET",
+    "header": [],
+    "url": "http://HOTE/prive",
+    "auth": {
+     "basic": [
+      {
+       "key": "username",
+       "value": "x",
+       "type": "string"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "Héritée",
+   "request": {
+    "method": "GET",
+    "header": [],
+    "url": "http://HOTE/prive"
+   }
+  }
+ ]
+}

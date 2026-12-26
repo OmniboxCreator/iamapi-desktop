@@ -1,0 +1,31 @@
+[package]
+name = "iamapi-cli"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "iamapi"
+path = "src/main.rs"
+
+[dependencies]
+iamapi-core = { path = "../core" }
+# `shellexecute-on-windows` : sans elle, l'adresse passerait toujours par PowerShell.
+open = { version = "5.4.5", features = ["shellexecute-on-windows"] }
+rpassword = "7.5.5"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+tempfile = "3.27.0"
+tokio = { version = "1.55", features = ["macros", "rt", "signal", "sync"] }
+url = "2.5.9"
+
+[dev-dependencies]
+rcgen = { version = "0.14.12", default-features = false, features = ["aws_lc_rs"] }
+rustls = { version = "0.23.49", default-features = false, features = ["aws-lc-rs", "std", "tls12"] }
+# -- external : abandonner une lecture depuis un autre fil --
+tokio = { version = "1.55", features = ["rt-multi-thread"] }
+
+[lints]
+workspace = true

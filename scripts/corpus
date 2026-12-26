@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# Télécharge les 60 fichiers OpenCollection du dépôt Bruno (MIT) listés dans corpus.txt, à un commit fixe.
+#   scripts/w . scripts/corpus
+# Ils servent aux tests de « yaml » et restent hors du dépôt : target/ est ignoré par Git et par scripts/w.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+commit=e5a66078bf2a4f6c3a973d9ab2b0d9fb8f9cd757
+dossier=target/corpus-bruno
+[[ -d $dossier ]] && { echo "déjà présent : $PWD/$dossier"; exit 0; }
+# Un dossier provisoire par lancement : deux contrôles lancés ensemble se vidaient le leur, et 10 fichiers sur 60 passaient pour bons.
+mkdir -p target; partiel=$(mktemp -d "$dossier.XXXXXX"); trap 'rm -rf "$partiel"' EXIT
+while read -r chemin; do
+  printf 'url = "https://raw.githubusercontent.com/usebruno/bruno/%s/%s"\noutput = "%s/%s"\n' "$commit" "$chemin" "$partiel" "${chemin//\//_}"
+done < scripts/corpus.txt | curl --fail --silent --show-error --parallel --config -
+nombre=$(ls "$partiel" | wc -l); (( nombre == $(wc -l < scripts/corpus.txt) )) || { echo "corpus incomplet : $nombre fichiers" >&2; exit 1; }
+mv -T "$partiel" "$dossier" 2> /dev/null || [[ -d $dossier ]]   # l'autre lancement a fini le premier
+echo "$(ls "$dossier" | wc -l) fichiers dans $PWD/$dossier"

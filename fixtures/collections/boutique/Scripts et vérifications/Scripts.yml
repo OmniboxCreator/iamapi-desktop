@@ -1,0 +1,38 @@
+info:
+  name: Scripts
+  type: http
+  seq: 1000
+
+http:
+  method: POST
+  url: "{{host}}/scripts"
+  body:
+    type: json
+    data: "{}"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        const debut = Date.now();
+        bru.setVar("debut", debut);
+
+        if (!bru.getVar("jeton")) {
+        	req.setHeader("X-Sans-Jeton", "oui");
+        }
+    - type: after-response
+      code: bru.setVar("identifiant", res.body.id);
+    - type: tests
+      code: |-
+        test("le livre est créé", function () {
+          expect(res.getStatus()).to.equal(201);
+          expect(res.getBody().titre).to.contain("Écume");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

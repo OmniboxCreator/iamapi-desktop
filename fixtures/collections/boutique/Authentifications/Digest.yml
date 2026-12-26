@@ -1,0 +1,19 @@
+info:
+  name: Digest
+  type: http
+  seq: 7000
+
+http:
+  method: GET
+  url: "{{host}}/prive"
+  auth:
+    type: digest
+    username: lectrice
+    password: "{{mot_de_passe}}"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

@@ -1,0 +1,15 @@
+info:
+  name: WebSocket à message unique
+  type: websocket
+  seq: 2000
+
+websocket:
+  url: ws://127.0.0.1:8080/fil
+  message:
+    type: json
+    data: '{"action": "suivre"}'
+  auth: inherit
+
+settings:
+  timeout: 1000
+  keepAliveInterval: 0

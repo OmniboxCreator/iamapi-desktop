@@ -1,0 +1,16 @@
+info:
+  name: En haut
+  type: http
+  seq: 2000
+
+http:
+  method: GET
+  url: "{{host}}/haut"
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

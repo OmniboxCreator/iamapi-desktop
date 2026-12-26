@@ -1,0 +1,288 @@
+[
+ {
+  "nom": "cle query on",
+  "http": {
+   "method": "GET",
+   "url": "http://HOTE/x?a=%20b+c&&X-Cle=1&d&X-Cle=2&e=(~)",
+   "auth": {
+    "type": "apikey",
+    "key": "X-Cle",
+    "value": "v a&é+%",
+    "placement": "query"
+   },
+   "settings": {
+    "encodeUrl": true,
+    "timeout": 0,
+    "followRedirects": true,
+    "maxRedirects": 5
+   }
+  }
+ },
+ {
+  "nom": "cle query sans query on",
+  "http": {
+   "method": "GET",
+   "url": "http://HOTE/x",
+   "auth": {
+    "type": "apikey",
+    "key": "a b",
+    "value": "v a&é+%",
+    "placement": "query"
+   },
+   "settings": {
+    "encodeUrl": true,
+    "timeout": 0,
+    "followRedirects": true,
+    "maxRedirects": 5
+   }
+  }
+ },
+ {
+  "nom": "cle query fragment on",
+  "http": {
+   "method": "GET",
+   "url": "http://HOTE/x#f",
+   "auth": {
+    "type": "apikey",
+    "key": "X-Cle",
+    "value": "v a&é+%",
+    "placement": "query"
+   },
+   "settings": {
+    "encodeUrl": true,
+    "timeout": 0,
+    "followRedirects": true,
+    "maxRedirects": 5
+   }
+  }
+ },
+ {
+  "nom": "cle query off",
+  "http": {
+   "method": "GET",
+   "url": "http://HOTE/x?a=%20b+c&&X-Cle=1&d&X-Cle=2&e=(~)",
+   "auth": {
+    "type": "apikey",
+    "key": "X-Cle",
+    "value": "v a&é+%",
+    "placement": "query"
+   },
+   "settings": {
+    "encodeUrl": false,
+    "timeout": 0,
+    "followRedirects": true,
+    "maxRedirects": 5
+   }
+  }
+ },
+ {
+  "nom": "cle query sans query off",
+  "http": {
+   "method": "GET",
+   "url": "http://HOTE/x",
+   "auth": {
+    "type": "apikey",
+    "key": "a b",
+    "value": "v a&é+%",
+    "placement": "query"
+   },
+   "settings": {
+    "encodeUrl": false,
+    "timeout": 0,
+    "followRedirects": true,
+    "maxRedirects": 5
+   }
+  }
+ },
+ {
+  "nom": "cle query fragment off",
+  "http": {
+   "method": "GET",
+   "url": "http://HOTE/x#f",
+   "auth": {
+    "type": "apikey",
+    "key": "X-Cle",
+    "value": "v a&é+%",
+    "placement": "query"
+   },
+   "settings": {
+    "encodeUrl": false,
+    "timeout": 0,
+    "followRedirects": true,
+    "maxRedirects": 5
+   }
+  }
+ },
+ {
+  "nom": "cle query valeur vide",
+  "http": {
+   "method": "GET",
+   "url": "http://HOTE/x?a",
+   "auth": {
+    "type": "apikey",
+    "key": "X-Cle",
+    "value": "",
+    "placement": "query"
+   },
+   "settings": {
+    "encodeUrl": false,
+    "timeout": 0,
+    "followRedirects": true,
+    "maxRedirects": 5
+   }
+  }
+ },
+ {
+  "nom": "cle query sans schema",
+  "http": {
+   "method": "GET",
+   "url": "HOTE/x?a",
+   "auth": {
+    "type": "apikey",
+    "key": "X-Cle",
+    "value": "v a&é+%",
+    "placement": "query"
+   },
+   "settings": {
+    "encodeUrl": false,
+    "timeout": 0,
+    "followRedirects": true,
+    "maxRedirects": 5
+   }
+  }
+ },
+ {
+  "nom": "cle en-tete vide",
+  "http": {
+   "method": "GET",
+   "url": "{{base}}/x",
+   "auth": {
+    "type": "apikey",
+    "key": "X-Cle",
+    "value": "",
+    "placement": "header"
+   }
+  }
+ },
+ {
+  "nom": "json substitue",
+  "http": {
+   "method": "POST",
+   "url": "{{base}}/x",
+   "body": {
+    "type": "json",
+    "data": "{\"a\": \"{{v}}\",\n \"o\": {{o}}, \"abs\": \"{{abs}}\"}"
+   }
+  },
+  "vars": {
+   "v": "x\"y\nz",
+   "o": "[1, 2.0]"
+  }
+ },
+ {
+  "nom": "en-tete saut de ligne final",
+  "http": {
+   "method": "GET",
+   "url": "{{base}}/x",
+   "headers": [
+    {
+     "name": "X-A",
+     "value": "{{t}}"
+    }
+   ]
+  },
+  "vars": {
+   "t": "jeton\n"
+  }
+ },
+ {
+  "nom": "en-tete saut de ligne",
+  "http": {
+   "method": "GET",
+   "url": "{{base}}/x",
+   "headers": [
+    {
+     "name": "X-A",
+     "value": "{{t}}"
+    }
+   ]
+  },
+  "vars": {
+   "t": "a\r\nX-P: 1"
+  }
+ },
+ {
+  "nom": "url saut de ligne off",
+  "http": {
+   "method": "GET",
+   "url": "http://HOTE/x?a={{t}}b",
+   "settings": {
+    "encodeUrl": false,
+    "timeout": 0,
+    "followRedirects": true,
+    "maxRedirects": 5
+   }
+  },
+  "vars": {
+   "t": "1\r\n"
+  }
+ },
+ {
+  "nom": "url saut de ligne on",
+  "http": {
+   "method": "GET",
+   "url": "http://HOTE/x?a={{t}}b",
+   "settings": {
+    "encodeUrl": true,
+    "timeout": 0,
+    "followRedirects": true,
+    "maxRedirects": 5
+   }
+  },
+  "vars": {
+   "t": "1\r\n"
+  }
+ },
+ {
+  "nom": "url diese off",
+  "http": {
+   "method": "GET",
+   "url": "http://HOTE/x?a={{t}}&b",
+   "settings": {
+    "encodeUrl": false,
+    "timeout": 0,
+    "followRedirects": true,
+    "maxRedirects": 5
+   }
+  },
+  "vars": {
+   "t": "1#2"
+  }
+ },
+ {
+  "nom": "url espaces autour",
+  "http": {
+   "method": "GET",
+   "url": " http://HOTE/x ",
+   "settings": {
+    "encodeUrl": false,
+    "timeout": 0,
+    "followRedirects": true,
+    "maxRedirects": 5
+   }
+  }
+ },
+ {
+  "nom": "hote IDN",
+  "http": {
+   "method": "GET",
+   "url": "http://HOTE/x",
+   "headers": [
+    {
+     "name": "Host",
+     "value": "a.test"
+    }
+   ]
+  }
+ }
+]

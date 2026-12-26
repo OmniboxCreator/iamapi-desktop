@@ -1,0 +1,15 @@
+target/
+node_modules/
+dist/
+.omc/
+.claude/
+*.log
+
+.aws/
+.codex/
+.agents/
+.env
+.env.*
+*.pem
+*.p12
+*.pfx

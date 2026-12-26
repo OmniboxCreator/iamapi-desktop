@@ -1,0 +1,29 @@
+{
+ "info": {"name": "Ab\u00eem\u00e9e", "name": "Abîmée", "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"},
+ "auth": {"type": "bearer", "bearer": "oups"},
+ "variable": [null, 3, {"value": "sans nom"}, {"key": "ok", "value": {"a": [1, 2]}}, {}],
+ "event": [{"listen": "test"}, null, {"listen": "demain", "script": {"exec": "x()"}}],
+ "item": [
+  null, 42, "texte", [], {}, {"name": "Rien"},
+  {"name": "Requête nulle", "request": null},
+  {"name": "Requête en nombre", "request": 7},
+  {"name": "Dossier illisible", "item": {"a": 1}},
+  {"name": "Dossier et requête", "item": [], "request": "http://HOTE/x"},
+  {"name": {"a": 1}, "request": {"method": 7, "url": 9}},
+  {"name": "Sans adresse", "request": {"method": "GET"}},
+  {"name": "Adresse nulle", "request": {"url": null, "header": null, "body": null}},
+  {"name": "Listes illisibles", "request": {"method": "POST", "url": {"raw": "http://HOTE/a", "query": 3, "variable": "x"}, "header": 5, "body": {"mode": "formdata", "formdata": [1, null, {"key": "a"}]}}},
+  {"name": "Corps inconnu", "request": {"method": "POST", "url": "http://HOTE/a", "body": {"mode": "demain", "demain": "x"}}},
+  {"name": "Corps sans mode", "request": {"method": "POST", "url": "http://HOTE/a", "body": {"raw": "x"}}},
+  {"name": "Champs inconnus", "request": {"method": "GET", "url": "http://HOTE/a", "proxy": {"host": "proxy.test"}, "certificate": {"name": "x"}, "demain": 1, "_postman_x": 2, "vide": null}},
+  {"name": "Adresse contredite", "request": {"method": "GET", "url": {"raw": "http://HOTE/a?x=1", "host": ["autre.test"], "path": ["b"], "query": [{"key": "x", "value": "2"}, {"key": "y", "value": "3", "disabled": true}]}}},
+  {"name": "Paramètre désactivé dans raw", "request": {"method": "GET", "url": {"raw": "http://HOTE/a?x=1&y=2", "host": ["HOTE"], "path": ["a"], "protocol": "http", "query": [{"key": "x", "value": "1"}, {"key": "y", "value": "2", "disabled": true}]}}},
+  {"name": "Nombres énormes", "request": {"method": "GET", "url": "http://HOTE/a", "header": [{"key": "X-N", "value": 123456789012345678901234567890}, {"key": 1e300, "value": -0.0}]}},
+  {"name": "Méthode étrange", "request": {"method": "FAIRE QUELQUE CHOSE", "url": "http://HOTE/a"}},
+  {"name": "Autre protocole", "request": {"method": "GET", "url": "ws://HOTE/a"}},
+  {"name": "Exemples illisibles", "request": "http://HOTE/a", "response": [null, {"name": "ok"}, {"name": "GraphQL", "originalRequest": {"method": "POST", "url": "x", "body": {"mode": "graphql", "graphql": {"query": "{a}"}}}}]},
+  {"name": "Exemples en objet", "request": "http://HOTE/a", "response": {"a": 1}},
+  {"name": "Réglages illisibles", "request": "http://HOTE/a", "protocolProfileBehavior": ["x"]},
+  {"name": "Identifiants en double", "request": {"method": "GET", "url": "http://ada:x@HOTE/a", "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{t}}"}]}}}
+ ]
+}

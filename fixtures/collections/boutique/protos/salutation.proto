@@ -1,0 +1,11 @@
+syntax = "proto3";
+
+package atelier;
+
+service Salutation {
+  rpc Saluer (Demande) returns (Reponse);
+  rpc Converser (stream Demande) returns (stream Reponse);
+}
+
+message Demande { string nom = 1; }
+message Reponse { string texte = 1; }

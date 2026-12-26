@@ -1,0 +1,34 @@
+info:
+  name: Mot de passe
+  type: http
+  seq: 2000
+
+http:
+  method: GET
+  url: "{{host}}/prive"
+  auth:
+    type: oauth2
+    flow: resource_owner_password_credentials
+    accessTokenUrl: "{{sso}}/jeton"
+    credentials:
+      clientId: boutique
+      clientSecret: "{{oauth2_secret}}"
+      placement: body
+    resourceOwner:
+      username: lectrice
+      password: "{{mot_de_passe}}"
+    scope: lire
+    tokenConfig:
+      placement:
+        query: access_token
+      source: id_token
+    settings:
+      autoFetchToken: false
+      autoRefreshToken: true
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

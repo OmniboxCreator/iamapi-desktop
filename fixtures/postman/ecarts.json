@@ -1,0 +1,244 @@
+{
+ "fichiers": {
+  "variable désignée par `id`, comme dans les anciennes collections : Bruno perd son nom": {
+   "ancienne: ": [
+    "+ /request/variables/0/name: \"hote\"",
+    "- /request/variables/0/name: \"\""
+   ]
+  },
+  "requête réduite à une adresse, ou sans méthode : Bruno la laisse de côté sans le dire": {
+   "ancienne: Adresse seule": [
+    "+ absente de l'import de Bruno"
+   ],
+   "ancienne: Sans méthode": [
+    "+ absente de l'import de Bruno"
+   ]
+  },
+  "segment d'adresse écrit en objet : Bruno en fait « [object Object] »": {
+   "ancienne: Chemin en objets": [
+    "+ /http/url: \"http://HOTE/v1/liste\"",
+    "- /http/url: \"http://HOTE/[object Object]/liste\""
+   ]
+  },
+  "champs vides, que Bruno écrit": {
+   "authentifications: AWS": [
+    "- /http/auth/profileName: \"\""
+   ],
+   "authentifications: EdgeGrid": [
+    "- /http/auth/headersToSign: \"\"",
+    "- /http/auth/nonce: \"\"",
+    "- /http/auth/timestamp: \"\""
+   ]
+  },
+  "OAuth 2.0 : `autoFetchToken` et `autoRefreshToken` gardent leur valeur par défaut": {
+   "authentifications: OAuth 2, code": [
+    "- /http/auth/settings/autoFetchToken: true",
+    "- /http/auth/settings/autoRefreshToken: false"
+   ],
+   "authentifications: OAuth 2, code avec PKCE": [
+    "- /http/auth/settings/autoFetchToken: true",
+    "- /http/auth/settings/autoRefreshToken: false"
+   ],
+   "authentifications: OAuth 2, identifiants du client": [
+    "- /http/auth/settings/autoRefreshToken: false"
+   ],
+   "authentifications: OAuth 2, implicite": [
+    "- /http/auth/settings/autoFetchToken: true"
+   ],
+   "authentifications: OAuth 2, jeton collé": [
+    "- /http/auth/settings/autoRefreshToken: false"
+   ],
+   "authentifications: OAuth 2, mot de passe": [
+    "- /http/auth/settings/autoRefreshToken: false"
+   ]
+  },
+  "OAuth 2.0 : méthode PKCE écrite, Bruno la laisse au défaut, qui est la même": {
+   "authentifications: OAuth 2, code avec PKCE": [
+    "+ /http/auth/pkce/method: \"S256\"",
+    "- /http/auth/pkce: {}"
+   ]
+  },
+  "OAuth 2.0 : un paramètre désactivé n'est pas repris, Bruno l'activerait": {
+   "authentifications: OAuth 2, code avec PKCE": [
+    "- /http/auth/additionalParameters/authorizationRequest/1/name: \"off\"",
+    "- /http/auth/additionalParameters/authorizationRequest/1/placement: \"header\"",
+    "- /http/auth/additionalParameters/authorizationRequest/1/value: \"1\""
+   ]
+  },
+  "OAuth 2.0 : `tokenName`, un simple nom d'affichage": {
+   "authentifications: OAuth 2, identifiants du client": [
+    "- /http/auth/tokenConfig/id: \"essai\""
+   ]
+  },
+  "OAuth 2.0 : place des identifiants, sans effet dans ce parcours": {
+   "authentifications: OAuth 2, implicite": [
+    "+ /http/auth/credentials/placement: \"basic_auth_header\""
+   ]
+  },
+  "jeton collé, sans serveur pour en redemander un : c'est un jeton `bearer`, Bruno en fait un OAuth 2.0 sans adresse": {
+   "authentifications: OAuth 2, jeton collé": [
+    "+ /http/auth/token: \"{{jeton}}\"",
+    "+ /http/auth/type: \"bearer\"",
+    "- /http/auth/credentials/placement: \"basic_auth_header\"",
+    "- /http/auth/flow: \"client_credentials\"",
+    "- /http/auth/tokenConfig/placement/header: \"Bearer\"",
+    "- /http/auth/tokenConfig/source: \"access_token\"",
+    "- /http/auth/type: \"oauth2\""
+   ]
+  },
+  "scripts : signalés, pas repris (voir `convert::postman`)": {
+   "boutique: ": [
+    "- /request/scripts/0/code: \"bru.setVar(\\\"t\\\", Date.now());\"",
+    "- /request/scripts/0/type: \"before-request\""
+   ],
+   "boutique: Articles / Lister": [
+    "- /runtime/scripts/0/code: \"test(\\\"répond\\\", () => expect(res.getStatus()).to.equal(200));\"",
+    "- /runtime/scripts/0/type: \"after-response\""
+   ]
+  },
+  "exemple sans corps : Bruno lui écrit un texte vide": {
+   "boutique: Articles / Lister": [
+    "- /examples/1/response/body/data: \"\"",
+    "- /examples/1/response/body/type: \"text\""
+   ]
+  },
+  "type d'un fichier : laissé à l'envoi, Bruno le déduit du nom": {
+   "boutique: Corps / Binaire": [
+    "+ /http/body/data/0/contentType: \"\"",
+    "- /http/body/data/0/contentType: \"application/pdf\""
+   ]
+  },
+  "corps que Postman n'envoie pas (désactivé, ou GET) : signalé, pas repris ; Bruno l'enverrait": {
+   "boutique: Corps / Corps désactivé": [
+    "- /http/body/data: \"{\\\"a\\\":1}\"",
+    "- /http/body/type: \"json\""
+   ],
+   "boutique: Corps / GET avec un corps": [
+    "- /http/body/data: \"{\\\"a\\\":1}\"",
+    "- /http/body/type: \"json\""
+   ]
+  },
+  "corps vide : absent, comme dans ce que Postman envoie": {
+   "boutique: Corps / Corps vide": [
+    "- /http/body/data: \"\"",
+    "- /http/body/type: \"text\""
+   ]
+  },
+  "langage HTML : Postman annonce `text/html`, Bruno `text/plain`": {
+   "boutique: Corps / HTML": [
+    "+ /http/headers/0/name: \"Content-Type\"",
+    "+ /http/headers/0/value: \"text/html\""
+   ]
+  },
+  "paramètres d'une adresse écrite en texte : relus de cette adresse, Bruno les oublie": {
+   "boutique: Dynamique": [
+    "+ /http/params/0/name: \"u\"",
+    "+ /http/params/0/type: \"query\"",
+    "+ /http/params/0/value: \"{{$guid}}\""
+   ],
+   "boutique: Réglages / Réglages": [
+    "+ /http/params/0/name: \"q\"",
+    "+ /http/params/0/type: \"query\"",
+    "+ /http/params/0/value: \"a b\""
+   ]
+  },
+  "réglage hérité d'un dossier : recopié dans la requête, Bruno l'oublie": {
+   "boutique: Réglages / Réglages": [
+    "+ /settings/followRedirects: false"
+   ]
+  },
+  "environnement : secrets sortis du fichier, nom de fichier que Windows accepte": {
+   "environnement": [
+    "+ /name: \"Recette- EU\"",
+    "+ /variables/10/name: \"password\"",
+    "+ /variables/10/secret: true",
+    "+ /variables/2/secret: true",
+    "+ /variables/9/value: \"https://ada:{{password}}@a.test/{{n}}\"",
+    "- /name: \"Recette: EU\"",
+    "- /variables/2/value: \"SENT-env-2\"",
+    "- /variables/9/value: \"https://ada:SENT-env-3@a.test/{{n}}\""
+   ]
+  }
+ },
+ "octets": {
+  "clé d'API dans l'adresse, quand l'hôte ou la clé vient d'une variable : `bru` l'oublie ou l'encode deux fois": {
+   "ancienne/Clé/Dans l'adresse.yml": [
+    "+ GET /cle?cle=v-cle_api HTTP/1.1",
+    "- GET /cle HTTP/1.1"
+   ],
+   "authentifications/Clé dans l'adresse.yml": [
+    "+ GET /prive?cle=v-cle HTTP/1.1",
+    "- GET /prive?cle=%257B%257Bcle%257D%257D HTTP/1.1"
+   ]
+  },
+  "parcours par le navigateur : fermé dans cet essai ; `bru` envoie la requête sans jeton": {
+   "authentifications/OAuth 2, code avec PKCE.yml": [
+    "+ refusée : oauth.token_needed"
+   ],
+   "authentifications/OAuth 2, code.yml": [
+    "+ refusée : oauth.token_needed"
+   ],
+   "authentifications/OAuth 2, implicite.yml": [
+    "+ refusée : oauth.token_needed"
+   ]
+  },
+  "demande de jeton : même formulaire, encodé comme par un navigateur (docs/05)": {
+   "authentifications/OAuth 2, identifiants du client.yml": [
+    "+ content-length: 52",
+    "+ grant_type=client_credentials&scope=lire+%C3%A9crire",
+    "- content-length: 54",
+    "- grant_type=client_credentials&scope=lire%20%C3%A9crire"
+   ]
+  },
+  "fichier d'un autre poste : à choisir de nouveau": {
+   "boutique/Corps/Binaire.yml": [
+    "+ refusée : request.file_missing"
+   ],
+   "boutique/Corps/Fichiers.yml": [
+    "+ refusée : request.file_missing"
+   ]
+  },
+  "dossier sans authentification : `bru` saute ce dossier et envoie celle de la collection ; l'application Bruno, non (docs/05)": {
+   "boutique/Corps/Corps désactivé.yml": [
+    "- authorization: Bearer v-jeton"
+   ],
+   "boutique/Corps/Corps vide.yml": [
+    "- authorization: Bearer v-jeton"
+   ],
+   "boutique/Corps/Formulaire.yml": [
+    "- authorization: Bearer v-jeton"
+   ],
+   "boutique/Corps/GET avec un corps envoyé.yml": [
+    "- authorization: Bearer v-jeton"
+   ],
+   "boutique/Corps/GET avec un corps.yml": [
+    "- authorization: Bearer v-jeton"
+   ],
+   "boutique/Corps/HTML.yml": [
+    "- authorization: Bearer v-jeton"
+   ],
+   "boutique/Corps/Multipart.yml": [
+    "- authorization: Bearer v-jeton"
+   ],
+   "boutique/Corps/Sans langage, type écrit.yml": [
+    "- authorization: Bearer v-jeton"
+   ],
+   "boutique/Corps/Sans langage.yml": [
+    "- authorization: Bearer v-jeton"
+   ],
+   "boutique/Corps/XML.yml": [
+    "- authorization: Bearer v-jeton"
+   ]
+  },
+  "GraphQL : phase 7": {
+   "boutique/Corps/GraphQL.yml": [
+    "+ refusée : request.kind"
+   ]
+  },
+  "variable dynamique : phase 4": {
+   "boutique/Dynamique.yml": [
+    "+ refusée : request.missing_variables"
+   ]
+  }
+ }
+}

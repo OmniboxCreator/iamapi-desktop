@@ -1,0 +1,6 @@
+# cargo audit : exceptions, nommées une par une.
+[advisories]
+ignore = [
+  # `pin-utils`, non maintenu, sans faille connue : tiré par `sspi` pour macOS seulement, il n'est jamais compilé ici.
+  "RUSTSEC-2026-0441",
+]

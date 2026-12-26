@@ -1,0 +1,26 @@
+info:
+  name: JSON
+  type: http
+  seq: 1000
+
+http:
+  method: POST
+  url: "{{host}}/corps"
+  body:
+    type: json
+    data: |-
+      {
+        "titre": "L'Écume du désert",
+        "prix": 12.5,
+        "auteur": "{{auteur}}",
+        "mots": ["dune", "été"],
+        "stock": null
+      }
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

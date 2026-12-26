@@ -1,0 +1,102 @@
+### kv2
+200
+{"request_id":"9ba07d59-6639-a71d-a688-012a8f466893","lease_id":"","renewable":false,"lease_duration":0,"data":{"data":{"cle":"valeur-2","port":"5432"},"metadata":{"created_time":"2026-12-26T05:08:21.398722333Z","custom_metadata":null,"deletion_time":"","destroyed":false,"version":1}},"wrap_info":null,"warnings":null,"auth":null,"mount_type":"kv"}
+### kv2 nombres
+200
+{"request_id":"e8f95b00-5e37-54e9-8604-f600f89977d3","lease_id":"","renewable":false,"lease_duration":0,"data":{"data":{"grand":123456789012345680000,"objet":{"a":[1,true,null]},"texte":"é\"x"},"metadata":{"created_time":"2026-12-26T05:08:21.410519091Z","custom_metadata":null,"deletion_time":"","destroyed":false,"version":1}},"wrap_info":null,"warnings":null,"auth":null,"mount_type":"kv"}
+### kv2 points
+200
+{"request_id":"757950c5-ed02-a12b-9512-81d6212b570d","lease_id":"","renewable":false,"lease_duration":0,"data":{"data":{"api.key":"valeur-point","spring":{"profil":"valeur-profil"},"spring.datasource.password":"valeur-spring"},"metadata":{"created_time":"2026-12-26T05:08:21.443550268Z","custom_metadata":null,"deletion_time":"","destroyed":false,"version":1}},"wrap_info":null,"warnings":null,"auth":null,"mount_type":"kv"}
+### kv2 version 1
+200
+{"request_id":"31efc730-3b39-3b48-cc65-ed3aad235f62","lease_id":"","renewable":false,"lease_duration":0,"data":{"data":{"cle":"valeur-v1"},"metadata":{"created_time":"2026-12-26T05:08:21.454409355Z","custom_metadata":null,"deletion_time":"","destroyed":false,"version":1}},"wrap_info":null,"warnings":null,"auth":null,"mount_type":"kv"}
+### kv2 absent
+404
+{"errors":[]}
+### kv2 efface
+404
+{"request_id":"c8d9c7fb-fd02-ffa2-3b99-e05b3677c57c","lease_id":"","renewable":false,"lease_duration":0,"data":{"data":null,"metadata":{"created_time":"2026-12-26T05:08:21.421337609Z","custom_metadata":null,"deletion_time":"2026-12-26T05:08:21.432265597Z","destroyed":false,"version":1}},"wrap_info":null,"warnings":null,"auth":null,"mount_type":""}
+### kv2 sans data
+404
+{"request_id":"a49f6833-9c41-5abe-02de-4a4c0e014a9c","lease_id":"","renewable":false,"lease_duration":0,"data":null,"wrap_info":null,"warnings":["Invalid path for a versioned K/V secrets engine. See the API docs for the appropriate API endpoints to use. If using the Vault CLI, use 'vault kv get' for this operation."],"auth":null,"mount_type":""}
+### kv1
+200
+{"request_id":"e75eb0b4-3d8f-e85f-9ee4-689c62a18031","lease_id":"","renewable":false,"lease_duration":2764800,"data":{"cle":"valeur-1"},"wrap_info":null,"warnings":null,"auth":null,"mount_type":"kv"}
+### kv1 avec data
+200
+{"request_id":"8dbcde7e-3b58-95cd-f0a9-206e044896a2","lease_id":"","renewable":false,"lease_duration":2764800,"data":{"autre":"a","data":{"cle":"valeur-dedans"}},"wrap_info":null,"warnings":null,"auth":null,"mount_type":"kv"}
+### bail
+200
+{"request_id":"b6441871-76fe-def4-ccd8-101634677198","lease_id":"bail/boutique/imuQnbCykHxsB7rHTzAchzJ2","renewable":false,"lease_duration":2764800,"data":{"cle":"valeur-bail"},"wrap_info":null,"warnings":null,"auth":null,"mount_type":"kv"}
+### moteur absent
+404
+{"errors":["no handler for route \"nulle/part\". route entry not found."]}
+### transit
+200
+{"request_id":"a24d2434-fb13-8baa-4c8d-89e445d18685","lease_id":"","renewable":false,"lease_duration":0,"data":{"keys":{"1":"aYWAPfGoEV7TBpmISzbN543TNC8zoo8IRTEUrCxzd/w="},"name":"k","type":"aes256-gcm96"},"wrap_info":null,"warnings":null,"auth":null,"mount_type":"transit"}
+### montage kv2
+200
+{"request_id":"66c39872-bc55-37b9-f298-a9ea251be327","lease_id":"","renewable":false,"lease_duration":0,"data":{"accessor":"kv_0e14072b","config":{"default_lease_ttl":2764800,"force_no_cache":false,"max_lease_ttl":2764800},"deprecation_status":"supported","description":"key/value secret storage","external_entropy_access":false,"local":false,"options":{"version":"2"},"path":"secret/","plugin_version":"","running_plugin_version":"v0.27.0+builtin","running_sha256":"","seal_wrap":false,"type":"kv","uuid":"67a11100-57cd-add6-b51c-256feaadeedf"},"wrap_info":null,"warnings":null,"auth":null,"mount_type":""}
+### montage kv2 profond
+200
+{"request_id":"3d8d291f-00cc-3ed8-83b5-dac3be5ae2b4","lease_id":"","renewable":false,"lease_duration":0,"data":{"accessor":"kv_21bc8dd0","config":{"default_lease_ttl":2764800,"force_no_cache":false,"max_lease_ttl":2764800},"deprecation_status":"supported","description":"","external_entropy_access":false,"local":false,"options":{"version":"2"},"path":"equipe/kv/","plugin_version":"","running_plugin_version":"v0.27.0+builtin","running_sha256":"","seal_wrap":false,"type":"kv","uuid":"712529a2-1cbf-1ac7-50d7-b551b283b790"},"wrap_info":null,"warnings":null,"auth":null,"mount_type":""}
+### montage kv1
+200
+{"request_id":"796f5f02-c2f5-5604-e050-a1e13c152c37","lease_id":"","renewable":false,"lease_duration":0,"data":{"accessor":"kv_7a3e7754","config":{"default_lease_ttl":2764800,"force_no_cache":false,"max_lease_ttl":2764800},"deprecation_status":"supported","description":"","external_entropy_access":false,"local":false,"options":{"version":"1"},"path":"kv1/","plugin_version":"","running_plugin_version":"v0.27.0+builtin","running_sha256":"","seal_wrap":false,"type":"kv","uuid":"f655c05f-fe8d-71ca-0417-c71ee7474c6d"},"wrap_info":null,"warnings":null,"auth":null,"mount_type":""}
+### montage bail
+200
+{"request_id":"2be922b4-4f89-c1c3-153a-67e9dfdb2b1d","lease_id":"","renewable":false,"lease_duration":0,"data":{"accessor":"kv_e15f9c31","config":{"default_lease_ttl":2764800,"force_no_cache":false,"max_lease_ttl":2764800},"deprecation_status":"supported","description":"","external_entropy_access":false,"local":false,"options":{"leased_passthrough":"true","version":"1"},"path":"bail/","plugin_version":"","running_plugin_version":"v0.27.0+builtin","running_sha256":"","seal_wrap":false,"type":"kv","uuid":"2daff5c8-44fa-07e8-1d72-80fb544ede12"},"wrap_info":null,"warnings":null,"auth":null,"mount_type":""}
+### montage transit
+200
+{"request_id":"47679527-7907-eea9-3b2f-50f13cb75e4d","lease_id":"","renewable":false,"lease_duration":0,"data":{"accessor":"transit_96da3a37","config":{"default_lease_ttl":2764800,"force_no_cache":false,"max_lease_ttl":2764800},"deprecation_status":"supported","description":"","external_entropy_access":false,"local":false,"options":{},"path":"transit/","plugin_version":"","running_plugin_version":"v2.2.3+builtin.vault","running_sha256":"","seal_wrap":false,"type":"transit","uuid":"2d81892a-b35f-8c09-896d-8adbe4a6fd82"},"wrap_info":null,"warnings":null,"auth":null,"mount_type":""}
+### montage jetons
+200
+{"request_id":"d2764d78-9063-7a4e-1064-f3a7df2cea51","lease_id":"","renewable":false,"lease_duration":0,"data":{"accessor":"auth_token_820ddf11","config":{"default_lease_ttl":2764800,"force_no_cache":false,"max_lease_ttl":2764800,"token_type":"default-service"},"description":"token based credentials","external_entropy_access":false,"local":false,"options":null,"path":"token/","plugin_version":"","running_plugin_version":"v2.2.3+builtin.vault","running_sha256":"","seal_wrap":false,"type":"token","uuid":"8adf97fd-d019-e0cc-44cb-3bbecad8a326"},"wrap_info":null,"warnings":null,"auth":null,"mount_type":""}
+### montage refuse
+403
+{"errors":["preflight capability check returned 403, please ensure client's policies grant access to path \"equipe/kv/boutique/\""]}
+### jeton inconnu
+403
+{"errors":["2 errors occurred:\n\t* permission denied\n\t* invalid token\n\n"]}
+### droit refuse
+403
+{"errors":["1 error occurred:\n\t* permission denied\n\n"]}
+### soi
+200
+{"request_id":"7ca99e1d-8574-f594-c934-55ed72554c8b","lease_id":"","renewable":false,"lease_duration":0,"data":{"accessor":"AOBRW1frYtdfpPJN21QCe0wg","creation_time":1798261702,"creation_ttl":600,"display_name":"token","entity_id":"","expire_time":"2026-12-26T06:18:22.857238526+01:00","explicit_max_ttl":0,"id":"hvs.jeton","issue_time":"2026-12-26T06:08:22.857240741+01:00","meta":null,"num_uses":0,"orphan":false,"path":"auth/token/create","policies":["default","lecture"],"renewable":true,"ttl":599,"type":"service"},"wrap_info":null,"warnings":null,"auth":null,"mount_type":"token"}
+### soi, sans fin
+200
+{"request_id":"0bbb9638-fd2a-b496-796e-73ed8f2aab5f","lease_id":"","renewable":false,"lease_duration":0,"data":{"accessor":"DyaJwbaSoAsYfl6fnnNgSJir","creation_time":1798261701,"creation_ttl":0,"display_name":"token","entity_id":"","expire_time":null,"explicit_max_ttl":0,"id":"racine","issue_time":"2026-12-26T06:08:21.286588112+01:00","meta":null,"num_uses":0,"orphan":true,"path":"auth/token/create","policies":["root"],"renewable":false,"ttl":0,"type":"service"},"wrap_info":null,"warnings":null,"auth":null,"mount_type":"token"}
+### soi refuse
+403
+{"errors":["1 error occurred:\n\t* permission denied\n\n"]}
+### renouvele
+200
+{"request_id":"d22d84cf-a92e-2cea-e483-5e0e424fffbb","lease_id":"","renewable":false,"lease_duration":0,"data":null,"wrap_info":null,"warnings":null,"auth":{"client_token":"hvs.jeton","accessor":"AOBRW1frYtdfpPJN21QCe0wg","policies":["default","lecture"],"token_policies":["default","lecture"],"metadata":null,"lease_duration":600,"renewable":true,"entity_id":"","token_type":"service","orphan":false,"mfa_requirement":null,"num_uses":0},"mount_type":"token"}
+### renouvellement refuse
+403
+{"errors":["1 error occurred:\n\t* permission denied\n\n"]}
+### approle
+200
+{"request_id":"7c546a6f-cc9b-4cd1-a732-36d80408929a","lease_id":"","renewable":false,"lease_duration":0,"data":null,"wrap_info":null,"warnings":null,"auth":{"client_token":"hvs.jeton","accessor":"dCScu0Wz9NlcrD8qvFLIllN3","policies":["default","lecture"],"token_policies":["default","lecture"],"metadata":{"role_name":"app"},"lease_duration":3,"renewable":true,"entity_id":"3c423664-a8c2-5c02-7a9a-5c2cac7a5891","token_type":"service","orphan":true,"mfa_requirement":null,"num_uses":0},"mount_type":""}
+### approle refuse
+400
+{"errors":["invalid role or secret ID"]}
+### userpass
+200
+{"request_id":"deb1413b-ce47-b57e-c010-5d34448c9505","lease_id":"","renewable":false,"lease_duration":0,"data":null,"wrap_info":null,"warnings":null,"auth":{"client_token":"hvs.jeton","accessor":"gqmnUDxj5lyeta88IIwmq5Tu","policies":["default","lecture"],"token_policies":["default","lecture"],"metadata":{"username":"ada"},"lease_duration":2764800,"renewable":true,"entity_id":"503a2e4d-19fe-5d0e-da7d-09334c10b935","token_type":"service","orphan":true,"mfa_requirement":null,"num_uses":0},"mount_type":""}
+### userpass refuse
+400
+{"errors":["invalid username or password"]}
+### methode absente
+403
+{"errors":["permission denied"]}
+### remontee
+307 http://127.0.0.1:18200/v1/auth/token/lookup-self
+<a href="/v1/auth/token/lookup-self">Temporary Redirect</a>.
+### scelle
+503
+{"errors":["Vault is sealed"]}
+### en attente
+307 https://localhost:18300/v1/auth/userpass/login/ada
+

@@ -1,0 +1,429 @@
+//! Ce que l'utilisateur permet à une collection, qu'un collègue a pu écrire : joindre un fichier d'ailleurs, passer par un proxy,
+//! envoyer un secret à un serveur. La question est posée par le système, jamais par la webview, et l'accord ne vaut que pour ce qu'elle cite.
+
+use crate::api::*;
+use crate::collections::{Space, still};
+use crate::documents::find;
+use crate::gestures::real;
+use crate::reading::{Cited, Outgoing, Part, Place, Reading};
+use crate::sending::refuse_proxy;
+use crate::shell::Shell;
+use iamapi_core::error::{Code, Result as CoreResult};
+use iamapi_core::model::{OpenCollection, Request};
+use iamapi_core::net::{covers, session_wanted};
+use iamapi_core::request::{self, Chain, Defaults, ManualProxy, Proxy, Signing};
+use iamapi_core::request::{AllowedProfile, profile_wanted};
+use iamapi_core::run::Delivery;
+use iamapi_core::vars::Scopes;
+use serde_json::json;
+use std::collections::{BTreeMap, HashMap};
+use std::path::{Path, PathBuf};
+use url::Host;
+
+impl Shell {
+    /// Chaque fichier choisi est permis, lui seul : le choisir dans le dialogue du système est déjà un accord.
+    pub fn files_pick(&self, doc: DocId, many: bool) -> Result<Vec<String>, Failure> {
+        let space = self.place(&doc)?;
+        let picked = self.host.pick_files(&self.say("ui.files.pick"), many);
+        let root = space.root.clone().unwrap_or_default();
+        let mut written = Vec::new();
+        for file in picked {
+            match check_file(&file, &root) {
+                Err(error) if error.code == Code::RequestFileOutside => {
+                    self.allow_file(&space, &doc, real(&file), false)?;
+                }
+                checked => checked?,
+            }
+            written.push(relative(&file, &root));
+        }
+        Ok(written)
+    }
+
+    pub fn files_allow(&self, doc: DocId, revision: u32) -> Result<bool, Failure> {
+        let space = self.place(&doc)?;
+        let refusal = match self.outgoing(&space, &doc, &Cited::at(revision), Part::Whole) {
+            // Déjà permis : un second clic, par exemple.
+            Ok(_) => return Ok(true),
+            Err(refusal) => refusal,
+        };
+        let is_certificate = refusal.code == Code::RequestCertificateOutside.as_str();
+        let is_outside = is_certificate || refusal.code == Code::RequestFileOutside.as_str();
+        let path = refusal.params.get("path").filter(|_| is_outside);
+        // Tiré d'un secret, ce chemin n'est pas cité : on n'accepte pas ce qu'on ne voit pas.
+        let Some(path) = path.filter(|path| !path.contains("{{")) else {
+            return Err(refusal);
+        };
+        // Rien n'est tenu pendant la question, ni touché avant sa réponse : ce peut être un partage réseau.
+        let question = if is_certificate {
+            "ui.certificate.question"
+        } else {
+            "ui.files.question"
+        };
+        if !self.agree(&space, &doc, question, &[("path", path)])? {
+            return Ok(false);
+        }
+        // Celui que la question citait, à la lettre : le relire suivrait un lien mis pendant la réponse.
+        self.allow_file(&space, &doc, path.into(), is_certificate)?;
+        Ok(true)
+    }
+
+    pub fn proxy_allow(&self, doc: DocId, revision: u32) -> Result<bool, Failure> {
+        let space = self.place(&doc)?;
+        // Le même pour une demande de jeton, que ni l'adresse ni le corps n'empêchent.
+        let outgoing = self.outgoing(&space, &doc, &Cited::at(revision), Part::Auth)?;
+        let Err(refusal) = refuse_proxy(&outgoing) else {
+            return Ok(true);
+        };
+        let Proxy::Manual(proxy) = &outgoing.prepared.resolved.proxy else {
+            return Ok(true);
+        };
+        let name = shown_proxy(proxy);
+        // Une variable manque à son nom. Ailleurs, elle ne change pas ce que l'on accepte.
+        if name.contains("{{") {
+            outgoing.refuse_missing()?;
+        }
+        if refusal.params.get("proxy") != Some(&name) {
+            return Err(refusal);
+        }
+        if !self.agree(&space, &doc, "ui.proxy.question", &[("proxy", &name)])? {
+            return Ok(false);
+        }
+        let mut inside = space.lock();
+        let allowed = &mut inside.choices.allowed_proxies;
+        if !allowed.contains(&name) {
+            allowed.push(name);
+        }
+        self.keep_collection(&space, &inside);
+        drop(inside);
+        self.tell_agreement(&space, false);
+        Ok(true)
+    }
+
+    pub fn files_forget(
+        &self,
+        collection: CollectionId,
+        file: u32,
+        certificate: bool,
+    ) -> Result<(), Failure> {
+        let space = self.space(&collection)?;
+        let mut inside = self.ready(&space)?;
+        let files = if certificate {
+            &mut inside.choices.allowed_certificates
+        } else {
+            &mut inside.choices.allowed_files
+        };
+        if (file as usize) < files.len() {
+            files.remove(file as usize);
+        }
+        self.keep_collection(&space, &inside);
+        drop(inside);
+        self.tell_agreement(&space, true);
+        Ok(())
+    }
+
+    /// Un secret ne part que vers un serveur accepté pour lui (D-SEC-07) : un `git pull` change l'adresse, pas le coffre. La question
+    /// est posée ici, pendant l'envoi, et le coffre retient l'accord.
+    ///
+    /// Posée à chaque envoi, elle se validerait sans être lue. Passent donc sans elle : le tout premier serveur d'une collection, et
+    /// un secret encore jamais parti, s'il va à un serveur qu'elle emploie déjà. Une valeur que l'utilisateur vient de taper suit
+    /// les accords de la place où elle sera rangée ; sans place encore, elle n'en a aucun. Hors d'une collection, il a écrit l'adresse
+    /// comme le secret.
+    pub(crate) fn agree_servers(
+        &self,
+        space: &Space,
+        doc: &DocId,
+        outgoing: &mut Outgoing,
+    ) -> Result<(), Failure> {
+        let deliveries = outgoing.context.deliveries(&outgoing.prepared);
+        if space.root.is_none() || deliveries.is_empty() {
+            return Ok(());
+        }
+        let Some(owner) = self.reader(space)? else {
+            return Ok(());
+        };
+        let known = self.vault(|vault| vault.servers(&owner))?;
+        let mut known: HashMap<Place, Vec<String>> = known.into_iter().collect();
+        let reading = Reading::new(self, space, doc);
+        let place = |one: &Delivery, known: &HashMap<Place, _>| {
+            reading.place(&one.scope, &one.name, |place| known.contains_key(place))
+        };
+        let placed = deliveries.iter();
+        let placed = placed.filter_map(|one| Some((place(one, &known)?, one.server.clone())));
+        let (new, asked) = unaccepted(placed.collect(), &known);
+        for (server, names) in asked {
+            let shown = outgoing.prepared.redactor().redact(&server).into_owned();
+            let about = [("server", &*shown), ("secrets", &*names)];
+            if !self.agree(space, doc, "ui.server.question", &about)? {
+                return Err(Failure::ui("ui.server_refused").with("server", shown));
+            }
+        }
+        if !new.is_empty() {
+            self.vault(|vault| vault.accept(&owner, &new))?;
+        }
+        for (place, server) in new {
+            known.entry(place).or_default().push(server);
+        }
+        let accepted = |one: Option<&Delivery>| {
+            let place = place(one?, &known)?;
+            known.get(&place).cloned()
+        };
+        let Outgoing {
+            context, prepared, ..
+        } = outgoing;
+        context.let_secrets_follow(prepared, |one| accepted(one).unwrap_or_default());
+        Ok(())
+    }
+
+    /// La session ouverte sur ce poste ne va qu'aux adresses acceptées : la collection choisit l'adresse. Demandé à l'envoi,
+    /// avant tout contact, puis retenu.
+    pub(crate) fn agree_session(
+        &self,
+        space: &Space,
+        doc: &DocId,
+        outgoing: &mut Outgoing,
+    ) -> Result<(), Failure> {
+        while let Some(origin) = session_wanted(&outgoing.prepared.resolved) {
+            // Un port tiré d'un secret ne se montre ni ne s'enregistre : l'envoi le refusera, masqué.
+            if outgoing.prepared.redactor().redact(&origin) != origin {
+                break;
+            }
+            if !self.agree(space, doc, "ui.session.question", &[("origin", &origin)])? {
+                return Err(Failure::ui("ui.session_refused").with("origin", origin));
+            }
+            self.allow_session(space, doc, &origin)?;
+            let resolved = &mut outgoing.prepared.resolved;
+            // La demande de jeton garde sa propre copie des réglages.
+            if let Some(grant) = &mut resolved.grant {
+                grant.settings.allowed_sessions.push(origin.clone());
+            }
+            resolved.settings.allowed_sessions.push(origin);
+        }
+        Ok(())
+    }
+
+    /// Les clés d'un profil AWS du poste ne signent que pour les serveurs acceptés : la collection choisit l'adresse.
+    pub(crate) fn agree_profile(
+        &self,
+        space: &Space,
+        doc: &DocId,
+        outgoing: &mut Outgoing,
+    ) -> Result<(), Failure> {
+        while let Some(wanted) = profile_wanted(&outgoing.prepared.resolved) {
+            // Comme pour la session : un port tiré d'un secret ne se montre pas, l'envoi le refusera.
+            if outgoing.prepared.redactor().redact(&wanted.host) != wanted.host {
+                break;
+            }
+            let about = [("profile", &*wanted.name), ("host", &*wanted.host)];
+            if !self.agree(space, doc, "ui.profile.question", &about)? {
+                return Err(Failure::ui("ui.profile_refused")
+                    .with("profile", wanted.name)
+                    .with("host", wanted.host));
+            }
+            self.allow_profile(space, doc, &wanted)?;
+            if let Some(Signing::AwsV4 { allowed, .. }) = &mut outgoing.prepared.resolved.signing {
+                allowed.push(wanted);
+            }
+        }
+        Ok(())
+    }
+
+    fn allow_profile(
+        &self,
+        space: &Space,
+        doc: &DocId,
+        wanted: &AllowedProfile,
+    ) -> Result<(), Failure> {
+        let _unmoved = still(&space.moving);
+        let mut inside = self.ready(space)?;
+        let kept: &mut Vec<(String, String)> = match space.root {
+            Some(_) => &mut inside.choices.allowed_profiles,
+            None => &mut self.opened(&mut inside, doc)?.allowed_profiles,
+        };
+        let one = (wanted.name.clone(), wanted.host.clone());
+        if !kept.contains(&one) {
+            kept.push(one);
+        }
+        self.keep_collection(space, &inside);
+        Ok(())
+    }
+
+    /// Rangé comme un fichier permis : par la collection, sinon par le seul document.
+    fn allow_session(&self, space: &Space, doc: &DocId, origin: &str) -> Result<(), Failure> {
+        let _unmoved = still(&space.moving);
+        let mut inside = self.ready(space)?;
+        let kept: &mut Vec<String> = match space.root {
+            Some(_) => &mut inside.choices.allowed_sessions,
+            None => &mut self.opened(&mut inside, doc)?.allowed_sessions,
+        };
+        if !kept.iter().any(|one| one == origin) {
+            kept.push(origin.to_owned());
+        }
+        self.keep_collection(space, &inside);
+        Ok(())
+    }
+
+    /// Question du système. `about` : ce sur quoi porte l'accord.
+    fn agree(
+        &self,
+        space: &Space,
+        doc: &DocId,
+        question: &str,
+        about: &[(&'static str, &str)],
+    ) -> Result<bool, Failure> {
+        let name = {
+            let mut inside = self.ready(space)?;
+            match space.root {
+                Some(_) => find(&inside, "").map(|(_, name)| name),
+                None => Some(self.opened(&mut inside, doc)?.name.clone()),
+            }
+        };
+        let name = name.unwrap_or_default();
+        let name = ("name", &*name);
+        let about = about.iter().chain([&name]);
+        let params: BTreeMap<_, _> = about.map(|(key, text)| (*key, legible(text))).collect();
+        let question = self.say_with(question, &params);
+        let [yes, no] = ["ui.agree", "ui.action.cancel"].map(|key| self.say(key));
+        Ok(self.host.confirm(&question, &yes, &no))
+    }
+
+    /// Une collection garde ses accords ; un document qui n'en a pas garde les siens, en mémoire. `file` : chemin réel, liens suivis.
+    fn allow_file(
+        &self,
+        space: &Space,
+        doc: &DocId,
+        file: PathBuf,
+        is_certificate: bool,
+    ) -> Result<(), Failure> {
+        let _unmoved = still(&space.moving);
+        let mut inside = self.ready(space)?;
+        let (files, certificates) = match space.root {
+            Some(_) => {
+                let choices = &mut inside.choices;
+                (
+                    &mut choices.allowed_files,
+                    &mut choices.allowed_certificates,
+                )
+            }
+            None => {
+                let doc = self.opened(&mut inside, doc)?;
+                (&mut doc.allowed_files, &mut doc.allowed_certificates)
+            }
+        };
+        let files = if is_certificate { certificates } else { files };
+        if !files.contains(&file) {
+            files.push(file);
+        }
+        self.keep_collection(space, &inside);
+        drop(inside);
+        self.tell_agreement(space, true);
+        Ok(())
+    }
+
+    pub(crate) fn tell_agreement(&self, space: &Space, is_shown: bool) {
+        let Some(id) = space.id.clone() else { return };
+        if is_shown {
+            let collection = space.describe(&space.lock());
+            self.emit(AppEvent::CollectionChanged { collection });
+        }
+        self.emit(AppEvent::VariablesChanged { collection: id });
+    }
+}
+
+/// Un secret, et un serveur où il peut partir.
+type Agreed = (Place, String);
+
+/// Ce que le coffre retiendra une fois l'accord donné, et chaque question à poser : un serveur, et les noms de secrets. Tous y sont, en
+/// plusieurs questions s'il le faut : une liste coupée en cacherait un derrière dix autres.
+fn unaccepted(
+    placed: Vec<Agreed>,
+    known: &HashMap<Place, Vec<String>>,
+) -> (Vec<Agreed>, Vec<(String, String)>) {
+    const SHOWN: usize = 10;
+    let is_first = known.values().all(Vec::is_empty);
+    let is_in = |servers: &[String], server: &str| servers.iter().any(|one| covers(one, server));
+    let is_employed = |server: &str| known.values().any(|servers| is_in(servers, server));
+    let (mut new, mut asked) = (Vec::new(), BTreeMap::<String, Vec<String>>::new());
+    for (place, server) in placed {
+        let own = known.get(&place).map(Vec::as_slice).unwrap_or_default();
+        if is_in(own, &server) {
+            continue;
+        }
+        if !own.is_empty() || !is_first && !is_employed(&server) {
+            asked
+                .entry(server.clone())
+                .or_default()
+                .push(place.1.clone());
+        }
+        new.push((place, server));
+    }
+    let questions = asked.iter().flat_map(|(server, names)| {
+        let parts = names.chunks(SHOWN);
+        parts.map(|names| (server.clone(), names.join(", ")))
+    });
+    (new, questions.collect())
+}
+
+/// `hôte:port`, tel qu'il sera joint : en minuscules et en punycode. C'est le nom sous lequel un proxy se montre, se demande et se
+/// retient. Illisible, il reste tel quel : `net` le refusera.
+pub fn shown_proxy(proxy: &ManualProxy) -> String {
+    let ManualProxy { host, port, .. } = proxy;
+    let joined = host
+        .parse()
+        .map(Host::Ipv6)
+        .or_else(|_| Host::parse(host))
+        .map(|joined| joined.to_string());
+    let is_written = host.contains("{{");
+    match joined.ok().filter(|_| !is_written) {
+        Some(joined) => format!("{joined}:{port}"),
+        None => format!("{host}:{port}"),
+    }
+}
+
+/// Ce que `request` dirait de ce fichier, joint seul.
+fn check_file(file: &Path, root: &Path) -> CoreResult<()> {
+    let entry = json!({ "filePath": file.to_string_lossy(), "selected": true });
+    let body = json!({ "type": "file", "data": [entry] });
+    let request =
+        json!({ "info": { "type": "http" }, "http": { "url": "http://localhost", "body": body } });
+    let chain = Chain {
+        collection: &OpenCollection::default(),
+        folders: &[],
+        request: &Request::from_value(&request).value,
+    };
+    let defaults = Defaults {
+        root: root.to_owned(),
+        allowed_files: Vec::new(),
+        allowed_certificates: Vec::new(),
+        allowed_sessions: Vec::new(),
+        timeout: None,
+        follow_redirects: false,
+        max_redirects: 0,
+        verify_tls: true,
+        proxy: Proxy::Off,
+    };
+    request::resolve(&chain, &Scopes::default(), &defaults).map(drop)
+}
+
+/// Chemin à écrire dans la requête : depuis le dossier de la collection s'il y est, pour qu'il vaille chez un collègue.
+fn relative(file: &Path, root: &Path) -> String {
+    let has_root = !root.as_os_str().is_empty();
+    let inside = file.strip_prefix(root).map(Path::to_owned);
+    let inside = inside.or_else(|_| real(file).strip_prefix(real(root)).map(Path::to_owned));
+    match inside.ok().filter(|_| has_root) {
+        Some(inside) => {
+            let names = inside.components().map(|name| name.as_os_str());
+            let names: Vec<_> = names.map(|name| name.to_string_lossy()).collect();
+            names.join("/")
+        }
+        None => file.to_string_lossy().into_owned(),
+    }
+}
+
+/// Un nom écrit par n'importe qui ne doit ni couper la question, ni y retourner le sens de lecture.
+fn legible(text: &str) -> String {
+    let is_hidden = |c: char| {
+        let is_direction = matches!(c, '\u{200e}' | '\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}');
+        c.is_control() || is_direction
+    };
+    text.replace(is_hidden, "\u{fffd}")
+}

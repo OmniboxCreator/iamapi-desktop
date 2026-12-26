@@ -1,0 +1,35 @@
+info:
+  name: Code sans PKCE
+  type: http
+  seq: 4000
+
+http:
+  method: GET
+  url: "{{host}}/prive"
+  auth:
+    type: oauth2
+    flow: authorization_code
+    authorizationUrl: "{{sso}}/autoriser"
+    accessTokenUrl: "{{sso}}/jeton"
+    callbackUrl: http://127.0.0.1:8990/retour
+    credentials:
+      clientId: boutique
+      clientSecret: "{{oauth2_secret}}"
+      placement: basic_auth_header
+    pkce:
+      disabled: true
+    tokenConfig:
+      id: principal
+      placement:
+        header: Bearer
+      source: access_token
+    settings:
+      autoFetchToken: true
+      autoRefreshToken: false
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

@@ -1,0 +1,6 @@
+node_modules/
+dist/
+dist-fake/
+sorties/
+target/
+src-tauri/gen/

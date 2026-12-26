@@ -1,0 +1,23 @@
+info:
+  name: Texte
+  type: http
+  seq: 3000
+
+http:
+  method: POST
+  url: "{{host}}/corps"
+  body:
+    type: text
+    data: |
+      Première ligne
+
+        ligne en retrait
+      fin avec saut de ligne
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

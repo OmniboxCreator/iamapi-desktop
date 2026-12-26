@@ -1,0 +1,5 @@
+{
+  "productName": "IamApi (démonstration)",
+  "identifier": "local.iamapi.demo",
+  "build": { "beforeBuildCommand": "npm run build:fake", "frontendDist": "../dist-fake" }
+}

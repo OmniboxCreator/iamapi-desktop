@@ -1,0 +1,26 @@
+info:
+  name: Binaire
+  type: http
+  seq: 9000
+
+http:
+  method: PUT
+  url: "{{host}}/corps"
+  body:
+    type: file
+    data:
+      - filePath: fichiers/pixel.png
+        contentType: image/png
+        selected: true
+      - filePath: fichiers/notice.txt
+        contentType: text/plain
+        selected: false
+        description: Variante texte
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

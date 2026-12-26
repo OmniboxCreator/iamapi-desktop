@@ -1,0 +1,131 @@
+/* Système graphique « Console » : docs/maquette/index.html, dont viennent toutes ces valeurs. */
+
+/* ---------- 1. Mesures et couleurs ---------- */
+:root {
+  --ui: 'Segoe UI Variable Text', 'Segoe UI', 'Ubuntu Sans', Ubuntu, Cantarell, 'Noto Sans', system-ui, sans-serif;
+  --mono: 'Cascadia Code', 'Cascadia Mono', 'Ubuntu Sans Mono', 'Ubuntu Mono', 'DejaVu Sans Mono', Consolas, monospace;
+  --t1: 11px; --t2: 12px; --t3: 13px; --t4: 15px; --t5: 20px;
+  --s1: 2px; --s2: 4px; --s3: 8px; --s4: 12px; --s5: 16px; --s6: 24px;
+  --r1: 3px; --r2: 5px; --r3: 8px;
+  --line-height: 20px; --row: 26px; --bar: 36px;
+  --quick: 120ms;
+}
+[data-theme='dark'] {
+  color-scheme: dark;
+  --bg0: #070F11; --bg1: #0B1719; --bg2: #0E1C1F; --bg3: #14272B; --bg4: #1D373C;
+  --rule: #1C3338; --edge: #2E5057; --edge-strong: #62858A;
+  --text: #E6F0EE; --text2: #ABC1C1; --text3: #8AA4A5;
+  --focus: #A9B8FF; --selection: rgba(120, 190, 215, .32);
+  --good: #7FD99A; --bad: #FF9DB0; --bad-tint: #33161F; --warn: #F2BC8C;
+  --get: #8CC9A8; --post: #DDB98C; --put: #93B9E4; --delete: #E8A2A2;
+  --key: #9CCBDD; --string: #C7D8A0; --number: #F0B98A; --word: #D7B0DC; --punctuation: #8AA2A4;
+  --network: #4F9BA8; --waiting: #F0B98A;
+  --veil: rgba(2, 7, 8, .66); --shadow: 0 6px 20px rgba(0, 0, 0, .45);
+}
+[data-theme='light'] {
+  color-scheme: light;
+  --bg0: #D3E0DF; --bg1: #E9F0EF; --bg2: #FCFEFD; --bg3: #F2F7F6; --bg4: #D5E4E2;
+  --rule: #C3D3D1; --edge: #94AEAB; --edge-strong: #5F7A78;
+  --text: #0D2123; --text2: #36504F; --text3: #486160;
+  --focus: #2B4FC7; --selection: rgba(40, 120, 160, .24);
+  --good: #17653A; --bad: #A3123F; --bad-tint: #FBE3E9; --warn: #824600;
+  --get: #1F6643; --post: #7A4C0D; --put: #255594; --delete: #962B37;
+  --key: #34507A; --string: #45631A; --number: #8F4408; --word: #763680; --punctuation: #4E6365;
+  --network: #5B7E88; --waiting: #BF6510;
+  --veil: rgba(13, 33, 35, .42); --shadow: 0 6px 20px rgba(13, 33, 35, .2);
+}
+/* --env, --env-ink, --env-text, --env-line et --env-tint viennent de lib/color.ts. */
+
+/* ---------- 2. Base ---------- */
+* { box-sizing: border-box; margin: 0; scrollbar-width: thin; scrollbar-color: var(--edge-strong) transparent }
+html, body, #app { height: 100% }
+body { background: var(--bg0); color: var(--text); font: var(--t3)/1.4 var(--ui); overflow: hidden; -webkit-font-smoothing: antialiased }
+button, input, textarea, select { font: inherit; color: inherit; letter-spacing: inherit }
+button { background: none; border: 0; padding: 0; cursor: pointer; white-space: nowrap }
+/* `aria-disabled` : éteint, mais il garde le focus. */
+button:disabled, button[aria-disabled='true'] { cursor: default; opacity: .55 }
+h1, h2, h3 { font-weight: 600; line-height: 1.3 }
+ol, ul { padding: 0; list-style: none }
+b { font-weight: inherit }
+header, .tools, [role='tablist'] { user-select: none }
+:focus { outline: none }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; border-radius: var(--r1) }
+/* Une seule couleur de texte : ponctuation et variables n'auraient plus assez de contraste sur la sélection. */
+::selection { background: var(--selection); color: var(--text) }
+/* Coupé, un texte le montre ; sous le calque coloré d'un champ, le sien est transparent. */
+input { text-overflow: ellipsis }
+::placeholder { color: var(--text3); opacity: 1 }
+kbd { display: inline-flex; align-items: center; justify-content: center; min-width: 16px; height: 16px; padding: 0 4px; border: 1px solid var(--edge-strong); border-radius: var(--r1); font: 500 var(--t1)/1 var(--ui); color: var(--text2) }
+kbd + kbd { margin-left: 2px }
+
+/* ---------- 3. Employé par plusieurs composants ---------- */
+.sr { position: absolute; top: 0; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
+.mono { font-family: var(--mono); font-variant-ligatures: none }
+.push { margin-left: auto }
+.good { color: var(--good) }
+.bad { color: var(--bad) }
+.warn { color: var(--warn) }
+.dot { width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--text) }
+
+.variable { color: var(--env-text); background: var(--env-tint); border-radius: 2px; box-shadow: 0 0 0 1px var(--env-tint) }
+.variable.missing { color: var(--bad); background: var(--bad-tint); box-shadow: none; text-decoration: underline wavy var(--bad) 1px; text-underline-offset: 3px }
+
+/* Barre d'outils d'un volet, sous ses onglets. */
+.tools { display: flex; align-items: center; flex: none; height: 34px; gap: var(--s2); padding: 0 var(--s3); color: var(--text2); border-bottom: 1px solid var(--rule) }
+.tools > span:first-child { margin-left: 6px }
+.scroll { flex: 1; min-height: 0; overflow: auto; position: relative }
+
+.box { display: flex; align-items: center; height: 30px; border: 1px solid var(--edge-strong); border-radius: var(--r2); background: var(--bg2) }
+.box:focus-within { border-color: var(--focus); box-shadow: 0 0 0 1px var(--focus) }
+.box input { flex: 1; min-width: 0; height: 100%; padding: 0 10px; background: none; border: 0 }
+.box input:focus-visible { outline: none }
+
+/* Problèmes d'un volet qu'aucune de ses lignes ne porte. Vide, il ne prend pas de place. */
+.issues:has(p) { flex: none; padding: 4px 14px 10px; border-bottom: 1px solid var(--rule) }
+
+.note { display: flex; gap: 6px; margin-top: 6px; color: var(--text2); font-size: var(--t2) }
+.note.bad { color: var(--bad) }
+.empty { padding: var(--s5) 16px; max-width: 560px; color: var(--text2); display: grid; gap: 10px; justify-items: start }
+.empty h2 { font-size: var(--t4); color: var(--text) }
+
+input[type='checkbox'] { appearance: none; display: grid; place-items: center; flex: none; width: 16px; height: 16px; border: 1px solid var(--edge-strong); border-radius: var(--r1); background: var(--bg2); cursor: pointer }
+input[type='checkbox']:checked { background: var(--text2); border-color: var(--text2) }
+input[type='checkbox']:checked::after { content: ''; width: 9px; height: 5px; margin-top: -2px; border: solid var(--bg2); border-width: 0 0 2px 2px; transform: rotate(-45deg) }
+input[type='checkbox']:focus-visible { outline-offset: 2px }
+
+table { width: 100%; border-collapse: collapse; font-size: var(--t3) }
+th { height: 26px; padding: 0 10px; text-align: left; font-weight: 500; font-size: var(--t2); color: var(--text3); border-bottom: 1px solid var(--rule) }
+td { height: 30px; padding: 0 10px; border-bottom: 1px solid var(--rule); vertical-align: middle }
+.reading td { overflow-wrap: break-word; padding-top: 5px; padding-bottom: 5px }
+.reading td:nth-child(2) { overflow-wrap: anywhere }
+.reading td:first-child { color: var(--key); white-space: nowrap; width: 1%; padding-left: 14px }
+.reading th:first-child { padding-left: 14px }
+
+/* Réglages : un intitulé, sa valeur, et ce qu'il faut en savoir. */
+.settings { display: grid; grid-template-columns: minmax(130px, 190px) minmax(0, 460px); gap: var(--s5) }
+.settings dt { padding-top: 5px; color: var(--text2) }
+.settings .line { display: flex; align-items: center; flex-wrap: wrap; gap: 4px var(--s3) }
+.settings .line .box { width: 120px }
+.settings .unit { color: var(--text2) }
+.settings .note { margin-top: 4px }
+.settings .warning { color: var(--text) }
+.settings .warning svg { color: var(--warn) }
+@container (max-width: 470px) { .settings { grid-template-columns: minmax(0, 1fr); gap: 4px } .settings dd { margin-bottom: var(--s4) } }
+
+/* Barre de recherche, d'un éditeur ou de la réponse. */
+.finder { display: flex; align-items: center; gap: var(--s2); flex: none; height: 38px; padding: 0 var(--s3) 0 14px; background: var(--bg3); border-bottom: 1px solid var(--rule) }
+.finder .box { flex: 1; min-width: 80px; max-width: 320px; height: 26px }
+.finder .count { min-width: 72px; margin-right: auto; padding: 0 var(--s3); color: var(--text2); font-size: var(--t2); white-space: nowrap }
+
+/* Largeur d'un volet, pas de la fenêtre. */
+.pane { container-type: inline-size; position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--bg2); overflow: hidden }
+
+/* Contraste élevé de Windows : fonds et ombres disparaissent, le choix et le focus se dessinent au trait. */
+@media (forced-colors: active) {
+  [aria-selected='true'], [aria-current], [aria-pressed='true'], .here { outline: 2px solid Highlight; outline-offset: -2px }
+  :focus-visible, .box:focus-within, .entry:focus-within, [role='separator']:focus-visible { outline: 3px solid CanvasText !important; outline-offset: -1px }
+  [role='separator'] { background: CanvasText }
+  .dot, .rail i, .track i { background: CanvasText; forced-color-adjust: none }
+}
+
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important } }

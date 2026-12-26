@@ -1,0 +1,31 @@
+info:
+  name: En-têtes
+  type: http
+  seq: 3000
+
+http:
+  method: GET
+  url: "{{host}}/entetes"
+  headers:
+    - name: Accept
+      value: application/json
+    - name: Accept-Language
+      value: fr, en;q=0.8
+      description: Langues acceptées
+    - name: X-Ancien
+      value: "1"
+      disabled: true
+    - name: X-Vide
+      value: ""
+    - name: X-Double
+      value: un
+    - name: X-Double
+      value: deux
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

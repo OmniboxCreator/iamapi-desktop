@@ -1,0 +1,7 @@
+info:
+  name: Exemples et réglages
+  type: folder
+  seq: 7000
+
+request:
+  auth: inherit

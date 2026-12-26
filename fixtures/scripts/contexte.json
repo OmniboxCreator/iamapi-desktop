@@ -1,0 +1,34 @@
+{
+  "collection": "Boutique",
+  "environment": "Recette",
+  "variables": {
+    "Runtime": { "essais": 2, "partiel": true },
+    "Request": { "source": "entrepôt-a", "destination": "entrepôt-b" },
+    "Folder": { "societe": "Acme", "societeId": "acme-7" },
+    "Environment": { "base": "https://{{hote}}/v2", "environnement": "recette", "cle": "cle-de-recette", "limite": 50 },
+    "Collection": { "hote": "api.exemple.test", "version": "2" },
+    "Global": { "region": "eu-west-1" }
+  },
+  "request": {
+    "name": "Créer un client",
+    "method": "POST",
+    "url": "{{base}}/clients/:id?page=1&tri=nom",
+    "headers": [["Content-Type", "application/json"], ["X-Trace", "{{trace}}"], ["X-Interne", "oui"]],
+    "path_params": [["id", "42"]],
+    "body": "{\"nom\":\"Ada\",\"age\":36}",
+    "timeout": 5000
+  },
+  "response": {
+    "status": 201,
+    "reason": "Created",
+    "url": "http://127.0.0.1/clients/42",
+    "headers": [["content-type", "application/json; charset=utf-8"], ["x-request-id", "txn_7f3c2e"], ["x-rate-limit-remaining", "42"], ["set-cookie", "s=1; Path=/"], ["set-cookie", "t=2"]],
+    "body": "{\"id\":42,\"nom\":\"Ada\",\"roles\":[\"admin\",\"dev\"],\"data\":{\"token\":\"tok_abc\",\"user\":null},\"status\":\"pending\",\"prix\":12.5}",
+    "duration": 245
+  },
+  "serveur": {
+    "/jeton": { "status": 200, "headers": { "content-type": "application/json" }, "body": "{\"access_token\":\"neuf\",\"expires_in\":3600}" },
+    "/texte": { "status": 200, "headers": { "content-type": "text/plain" }, "body": "pong" },
+    "/absent": { "status": 404, "headers": { "content-type": "application/json" }, "body": "{\"erreur\":\"inconnu\"}" }
+  }
+}

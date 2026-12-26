@@ -1,0 +1,13 @@
+{
+ "version": 1,
+ "collections": [
+  {
+   "id": "3",
+   "name": "x",
+   "requests": []
+  }
+ ],
+ "environments": [],
+ "headerPresets": [],
+ "globals": []
+}

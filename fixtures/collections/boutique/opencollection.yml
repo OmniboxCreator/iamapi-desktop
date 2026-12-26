@@ -1,0 +1,97 @@
+opencollection: 1.0.0
+
+info:
+  name: Boutique de l'Atelier
+  version: "2.1"
+config:
+  protobuf:
+    protoFiles:
+      - type: file
+        path: protos/salutation.proto
+    importPaths:
+      - path: protos
+      - path: anciens-protos
+        disabled: true
+  proxy:
+    inherit: false
+    config:
+      protocol: http
+      hostname: proxy.exemple.test
+      port: 3128
+      auth:
+        username: lectrice
+        password: "{{proxy_secret}}"
+        disabled: true
+      bypassProxy: localhost, *.interne.test
+    disabled: true
+  clientCertificates:
+    - domain: api.exemple.test
+      type: pem
+      certificateFilePath: fichiers/client.crt
+      privateKeyFilePath: fichiers/client.key
+      passphrase: "{{phrase}}"
+    - domain: "*.interne.test"
+      type: pkcs12
+      pkcs12FilePath: fichiers/client.pfx
+      passphrase: "{{phrase}}"
+      disabled: true
+
+request:
+  headers:
+    - name: X-Client
+      value: atelier
+    - name: X-Essai
+      value: "1"
+      disabled: true
+  auth:
+    type: bearer
+    token: "{{jeton}}"
+  variables:
+    - name: auteur
+      value: Collection
+    - name: taille_page
+      value:
+        type: number
+        data: "20"
+  actions:
+    - type: set-variable
+      phase: after-response
+      selector:
+        expression: res.headers.date
+        method: jsonq
+      variable:
+        name: vu_le
+        scope: runtime
+  scripts:
+    - type: before-request
+      code: req.setHeader("X-Trace", bru.guid?.() ?? "1");
+    - type: after-response
+      code: console.log(res.getStatus());
+    - type: tests
+      code: |-
+        test("répond", () => {
+          expect(res.getStatus()).to.be.below(500);
+        });
+
+docs:
+  content: |
+    # Boutique
+
+    Collection **inventée** pour les essais d'IamApi.
+  type: text/markdown
+bundled: false
+extensions:
+  bruno:
+    ignore:
+      - node_modules
+      - .git
+      - fichiers
+    presets:
+      request:
+        type: http
+        url: "{{host}}"
+      defaultEnvironment: Développement
+    scripts:
+      additionalContextRoots:
+        - communs
+      flow: sandwich

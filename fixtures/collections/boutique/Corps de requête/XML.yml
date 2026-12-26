@@ -1,0 +1,23 @@
+info:
+  name: XML
+  type: http
+  seq: 5000
+
+http:
+  method: POST
+  url: "{{host}}/corps"
+  body:
+    type: xml
+    data: |-
+      <?xml version="1.0" encoding="UTF-8"?>
+      <livre id="42">
+      	<titre>Été &amp; hiver</titre>
+      </livre>
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

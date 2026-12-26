@@ -1,0 +1,846 @@
+{
+ "apres-lire.js": {
+  "console": [
+   [
+    "log",
+    "201 201 Created Created"
+   ],
+   [
+    "log",
+    "application/json; charset=utf-8 txn_7f3c2e true"
+   ],
+   [
+    "log",
+    "{\"content-type\":\"application/json; charset=utf-8\",\"x-request-id\":\"txn_7f3c2e\",\"x-rate-limit-remaining\":\"42\",\"set-cookie\":[\"s=1; Path=/\",\"t=2\"]}"
+   ],
+   [
+    "log",
+    "Ada tok_abc 12.5"
+   ],
+   [
+    "log",
+    "245 245 http://127.0.0.1/clients/42"
+   ]
+  ],
+  "tests": [],
+  "variables": {
+   "Runtime": {
+    "essais": 2,
+    "partiel": true,
+    "clientId": 42,
+    "retries": 1
+   },
+   "Environment": {
+    "base": "https://{{hote}}/v2",
+    "environnement": "recette",
+    "cle": "cle-de-recette",
+    "limite": 50,
+    "access_token": "txn_7f3c2e"
+   },
+   "Collection": {
+    "hote": "api.exemple.test",
+    "version": "2"
+   },
+   "Global": {
+    "region": "eu-west-1"
+   }
+  },
+  "request": {
+   "method": "POST",
+   "url": "{{base}}/clients/:id?page=1&tri=nom",
+   "headers": {
+    "Content-Type": "application/json",
+    "X-Trace": "{{trace}}",
+    "X-Interne": "oui"
+   },
+   "body": "{\"nom\":\"Ada\",\"age\":36}",
+   "timeout": 5000,
+   "maxRedirects": null
+  },
+  "body": {
+   "id": 42,
+   "nom": "Ada",
+   "roles": [
+    "admin",
+    "dev"
+   ],
+   "data": {
+    "token": "tok_abc",
+    "user": null
+   },
+   "status": "pending",
+   "prix": 12.5
+  }
+ },
+ "apres-remplacer.js": {
+  "console": [],
+  "tests": [
+   [
+    "corps remplacé",
+    null
+   ]
+  ],
+  "variables": {
+   "Runtime": {
+    "essais": 2,
+    "partiel": true
+   },
+   "Environment": {
+    "base": "https://{{hote}}/v2",
+    "environnement": "recette",
+    "cle": "cle-de-recette",
+    "limite": 50
+   },
+   "Collection": {
+    "hote": "api.exemple.test",
+    "version": "2"
+   },
+   "Global": {
+    "region": "eu-west-1"
+   }
+  },
+  "request": {
+   "method": "POST",
+   "url": "{{base}}/clients/:id?page=1&tri=nom",
+   "headers": {
+    "Content-Type": "application/json",
+    "X-Trace": "{{trace}}",
+    "X-Interne": "oui"
+   },
+   "body": "{\"nom\":\"Ada\",\"age\":36}",
+   "timeout": 5000,
+   "maxRedirects": null
+  },
+  "body": {
+   "statut": "pending",
+   "utilisateur": null
+  }
+ },
+ "apres-tests-faux.js": {
+  "console": [],
+  "tests": [
+   [
+    "égalité",
+    "expected 201 to equal 200"
+   ],
+   [
+    "objets",
+    "expected { token: 'tok_abc', user: null } to deeply equal { token: 'autre', user: null }"
+   ],
+   [
+    "liste",
+    "expected [ 'admin', 'dev' ] to include 'lecteur'"
+   ],
+   [
+    "propriété",
+    "expected { id: 42, nom: 'Ada', …(4) } to have property 'email'"
+   ],
+   [
+    "type",
+    "expected 42 to be a string"
+   ],
+   [
+    "texte",
+    "expected 'Ada' to match /^B/"
+   ],
+   [
+    "message choisi",
+    "prix du client: expected 12.5 to be below 10"
+   ],
+   [
+    "assert",
+    "identifiant: expected 42 to equal '42'"
+   ],
+   [
+    "négation",
+    "expected 'Ada' to not equal 'Ada'"
+   ],
+   [
+    "erreur",
+    "cannot read property 'champ' of undefined"
+   ],
+   [
+    "json",
+    "expected 'texte' to be JSON"
+   ]
+  ],
+  "variables": {
+   "Runtime": {
+    "essais": 2,
+    "partiel": true
+   },
+   "Environment": {
+    "base": "https://{{hote}}/v2",
+    "environnement": "recette",
+    "cle": "cle-de-recette",
+    "limite": 50
+   },
+   "Collection": {
+    "hote": "api.exemple.test",
+    "version": "2"
+   },
+   "Global": {
+    "region": "eu-west-1"
+   }
+  },
+  "request": {
+   "method": "POST",
+   "url": "{{base}}/clients/:id?page=1&tri=nom",
+   "headers": {
+    "Content-Type": "application/json",
+    "X-Trace": "{{trace}}",
+    "X-Interne": "oui"
+   },
+   "body": "{\"nom\":\"Ada\",\"age\":36}",
+   "timeout": 5000,
+   "maxRedirects": null
+  },
+  "body": {
+   "id": 42,
+   "nom": "Ada",
+   "roles": [
+    "admin",
+    "dev"
+   ],
+   "data": {
+    "token": "tok_abc",
+    "user": null
+   },
+   "status": "pending",
+   "prix": 12.5
+  }
+ },
+ "apres-tests.js": {
+  "console": [],
+  "tests": [
+   [
+    "statut 201",
+    null
+   ],
+   [
+    "type JSON",
+    null
+   ],
+   [
+    "corps",
+    null
+   ],
+   [
+    "rapide",
+    null
+   ],
+   [
+    "asynchrone",
+    null
+   ]
+  ],
+  "variables": {
+   "Runtime": {
+    "essais": 2,
+    "partiel": true
+   },
+   "Environment": {
+    "base": "https://{{hote}}/v2",
+    "environnement": "recette",
+    "cle": "cle-de-recette",
+    "limite": 50
+   },
+   "Collection": {
+    "hote": "api.exemple.test",
+    "version": "2"
+   },
+   "Global": {
+    "region": "eu-west-1"
+   }
+  },
+  "request": {
+   "method": "POST",
+   "url": "{{base}}/clients/:id?page=1&tri=nom",
+   "headers": {
+    "Content-Type": "application/json",
+    "X-Trace": "{{trace}}",
+    "X-Interne": "oui"
+   },
+   "body": "{\"nom\":\"Ada\",\"age\":36}",
+   "timeout": 5000,
+   "maxRedirects": null
+  },
+  "body": {
+   "id": 42,
+   "nom": "Ada",
+   "roles": [
+    "admin",
+    "dev"
+   ],
+   "data": {
+    "token": "tok_abc",
+    "user": null
+   },
+   "status": "pending",
+   "prix": 12.5
+  }
+ },
+ "avant-corps-brut.js": {
+  "console": [
+   [
+    "log",
+    "string nom=Ada"
+   ]
+  ],
+  "tests": [],
+  "variables": {
+   "Runtime": {
+    "essais": 2,
+    "partiel": true
+   },
+   "Environment": {
+    "base": "https://{{hote}}/v2",
+    "environnement": "recette",
+    "cle": "cle-de-recette",
+    "limite": 50
+   },
+   "Collection": {
+    "hote": "api.exemple.test",
+    "version": "2"
+   },
+   "Global": {
+    "region": "eu-west-1"
+   }
+  },
+  "request": {
+   "method": "POST",
+   "url": "{{base}}/clients/:id?page=1&tri=nom",
+   "headers": {
+    "Content-Type": "text/plain"
+   },
+   "body": "nom=Ada",
+   "timeout": 5000,
+   "maxRedirects": null
+  },
+  "body": {
+   "id": 42,
+   "nom": "Ada",
+   "roles": [
+    "admin",
+    "dev"
+   ],
+   "data": {
+    "token": "tok_abc",
+    "user": null
+   },
+   "status": "pending",
+   "prix": 12.5
+  }
+ },
+ "avant-corps.js": {
+  "console": [
+   [
+    "log",
+    "Nom : Ada"
+   ],
+   [
+    "log",
+    "Brut : {\"nom\":\"Ada\",\"age\":36}"
+   ],
+   [
+    "log",
+    "Nouveau : {\"nom\":\"Ada\",\"age\":36,\"societe\":\"Acme\",\"demandeLe\":\"1970-01-01T00:00:00.000Z\"}"
+   ]
+  ],
+  "tests": [],
+  "variables": {
+   "Runtime": {
+    "essais": 2,
+    "partiel": true
+   },
+   "Environment": {
+    "base": "https://{{hote}}/v2",
+    "environnement": "recette",
+    "cle": "cle-de-recette",
+    "limite": 50
+   },
+   "Collection": {
+    "hote": "api.exemple.test",
+    "version": "2"
+   },
+   "Global": {
+    "region": "eu-west-1"
+   }
+  },
+  "request": {
+   "method": "POST",
+   "url": "{{base}}/clients/:id?page=1&tri=nom",
+   "headers": {
+    "Content-Type": "application/json",
+    "X-Trace": "{{trace}}",
+    "X-Interne": "oui"
+   },
+   "body": "{\"nom\":\"Ada\",\"age\":36,\"societe\":\"Acme\",\"demandeLe\":\"1970-01-01T00:00:00.000Z\"}",
+   "timeout": 5000,
+   "maxRedirects": null
+  },
+  "body": {
+   "id": 42,
+   "nom": "Ada",
+   "roles": [
+    "admin",
+    "dev"
+   ],
+   "data": {
+    "token": "tok_abc",
+    "user": null
+   },
+   "status": "pending",
+   "prix": 12.5
+  }
+ },
+ "avant-gabarit.js": {
+  "console": [
+   [
+    "log",
+    "https://api.exemple.test/v2/clients/2"
+   ],
+   [
+    "log",
+    "{\"lien\":\"https://api.exemple.test/v2\",\"nombre\":1,\"liste\":[\"eu-west-1\"]}"
+   ],
+   [
+    "log",
+    "{{inconnue}} reste écrite"
+   ],
+   [
+    "log",
+    "après la pause true"
+   ],
+   [
+    "log",
+    "minuterie"
+   ]
+  ],
+  "tests": [],
+  "variables": {
+   "Runtime": {
+    "essais": 2,
+    "partiel": true
+   },
+   "Environment": {
+    "base": "https://{{hote}}/v2",
+    "environnement": "recette",
+    "cle": "cle-de-recette",
+    "limite": 50
+   },
+   "Collection": {
+    "hote": "api.exemple.test",
+    "version": "2"
+   },
+   "Global": {
+    "region": "eu-west-1"
+   }
+  },
+  "request": {
+   "method": "POST",
+   "url": "{{base}}/clients/:id?page=1&tri=nom",
+   "headers": {
+    "Content-Type": "application/json",
+    "X-Trace": "{{trace}}",
+    "X-Interne": "oui"
+   },
+   "body": "{\"nom\":\"Ada\",\"age\":36}",
+   "timeout": 5000,
+   "maxRedirects": null
+  },
+  "body": {
+   "id": 42,
+   "nom": "Ada",
+   "roles": [
+    "admin",
+    "dev"
+   ],
+   "data": {
+    "token": "tok_abc",
+    "user": null
+   },
+   "status": "pending",
+   "prix": 12.5
+  }
+ },
+ "avant-jeton.js": {
+  "console": [
+   [
+    "log",
+    "200 OK {\"access_token\":\"neuf\",\"expires_in\":3600}"
+   ]
+  ],
+  "tests": [],
+  "variables": {
+   "Runtime": {
+    "essais": 2,
+    "partiel": true,
+    "expire": 3600
+   },
+   "Environment": {
+    "base": "https://{{hote}}/v2",
+    "environnement": "recette",
+    "cle": "cle-de-recette",
+    "limite": 50,
+    "jeton": "neuf"
+   },
+   "Collection": {
+    "hote": "api.exemple.test",
+    "version": "2"
+   },
+   "Global": {
+    "region": "eu-west-1"
+   }
+  },
+  "request": {
+   "method": "POST",
+   "url": "{{base}}/clients/:id?page=1&tri=nom",
+   "headers": {
+    "Content-Type": "application/json",
+    "X-Trace": "{{trace}}",
+    "X-Interne": "oui",
+    "Authorization": "Bearer neuf"
+   },
+   "body": "{\"nom\":\"Ada\",\"age\":36}",
+   "timeout": 5000,
+   "maxRedirects": null
+  },
+  "body": {
+   "id": 42,
+   "nom": "Ada",
+   "roles": [
+    "admin",
+    "dev"
+   ],
+   "data": {
+    "token": "tok_abc",
+    "user": null
+   },
+   "status": "pending",
+   "prix": 12.5
+  }
+ },
+ "avant-module.js": {
+  "console": [
+   [
+    "log",
+    "1970-01-01T00:00:00.000Z true"
+   ]
+  ],
+  "tests": [],
+  "variables": {
+   "Runtime": {
+    "essais": 2,
+    "partiel": true
+   },
+   "Environment": {
+    "base": "https://{{hote}}/v2",
+    "environnement": "recette",
+    "cle": "cle-de-recette",
+    "limite": 50,
+    "jour": "1970-01-01T00:00:00.000Z"
+   },
+   "Collection": {
+    "hote": "api.exemple.test",
+    "version": "2"
+   },
+   "Global": {
+    "region": "eu-west-1"
+   }
+  },
+  "request": {
+   "method": "POST",
+   "url": "{{base}}/clients/:id?page=1&tri=nom",
+   "headers": {
+    "Content-Type": "application/json",
+    "X-Trace": "{{trace}}",
+    "X-Interne": "oui",
+    "Authorization": "Bearer cle-de-recette"
+   },
+   "body": "{\"nom\":\"Ada\",\"age\":36}",
+   "timeout": 5000,
+   "maxRedirects": null
+  },
+  "body": {
+   "id": 42,
+   "nom": "Ada",
+   "roles": [
+    "admin",
+    "dev"
+   ],
+   "data": {
+    "token": "tok_abc",
+    "user": null
+   },
+   "status": "pending",
+   "prix": 12.5
+  }
+ },
+ "avant-rappel.js": {
+  "console": [
+   [
+    "log",
+    "Réponse : pong"
+   ],
+   [
+    "log",
+    "Refus : AxiosError Request failed with status code 404 404 null"
+   ],
+   [
+    "log",
+    "Attrapée : Request failed with status code 404"
+   ],
+   [
+    "log",
+    "[200,200]"
+   ]
+  ],
+  "tests": [],
+  "variables": {
+   "Runtime": {
+    "essais": 2,
+    "partiel": true
+   },
+   "Environment": {
+    "base": "https://{{hote}}/v2",
+    "environnement": "recette",
+    "cle": "cle-de-recette",
+    "limite": 50
+   },
+   "Collection": {
+    "hote": "api.exemple.test",
+    "version": "2"
+   },
+   "Global": {
+    "region": "eu-west-1"
+   }
+  },
+  "request": {
+   "method": "POST",
+   "url": "{{base}}/clients/:id?page=1&tri=nom",
+   "headers": {
+    "Content-Type": "application/json",
+    "X-Trace": "{{trace}}",
+    "X-Interne": "oui"
+   },
+   "body": "{\"nom\":\"Ada\",\"age\":36}",
+   "timeout": 5000,
+   "maxRedirects": null
+  },
+  "body": {
+   "id": 42,
+   "nom": "Ada",
+   "roles": [
+    "admin",
+    "dev"
+   ],
+   "data": {
+    "token": "tok_abc",
+    "user": null
+   },
+   "status": "pending",
+   "prix": 12.5
+  }
+ },
+ "avant-requete.js": {
+  "console": [
+   [
+    "log",
+    "Adresse : {{base}}/clients/:id?page=1&tri=nom"
+   ],
+   [
+    "log",
+    "Chemin et paramètres : /clients/42 page=1&tri=nom"
+   ],
+   [
+    "log",
+    "Méthode et nom : POST Créer un client"
+   ],
+   [
+    "log",
+    "En-têtes : {\"Content-Type\":\"application/json\",\"X-Trace\":\"{{trace}}\",\"Authorization\":\"Bearer cle-de-recette\",\"X-Societe\":\"acme-7\",\"X-Correlation\":\"entrepôt-a/entrepôt-b\"}"
+   ],
+   [
+    "log",
+    "Délai : 5000"
+   ]
+  ],
+  "tests": [],
+  "variables": {
+   "Runtime": {
+    "essais": 2,
+    "partiel": true
+   },
+   "Environment": {
+    "base": "https://{{hote}}/v2",
+    "environnement": "recette",
+    "cle": "cle-de-recette",
+    "limite": 50
+   },
+   "Collection": {
+    "hote": "api.exemple.test",
+    "version": "2"
+   },
+   "Global": {
+    "region": "eu-west-1"
+   }
+  },
+  "request": {
+   "method": "PATCH",
+   "url": "https://recette.exemple.test/clients",
+   "headers": {
+    "Content-Type": "application/json",
+    "X-Trace": "{{trace}}",
+    "Authorization": "Bearer cle-de-recette",
+    "X-Societe": "acme-7",
+    "X-Correlation": "entrepôt-a/entrepôt-b"
+   },
+   "body": "{\"nom\":\"Ada\",\"age\":36}",
+   "timeout": 10000,
+   "maxRedirects": 0
+  },
+  "body": {
+   "id": 42,
+   "nom": "Ada",
+   "roles": [
+    "admin",
+    "dev"
+   ],
+   "data": {
+    "token": "tok_abc",
+    "user": null
+   },
+   "status": "pending",
+   "prix": 12.5
+  }
+ },
+ "avant-tout-supprimer.js": {
+  "console": [
+   [
+    "log",
+    "{} {} {} {}"
+   ]
+  ],
+  "tests": [],
+  "variables": {
+   "Runtime": {},
+   "Environment": {},
+   "Collection": {},
+   "Global": {}
+  },
+  "request": {
+   "method": "POST",
+   "url": "{{base}}/clients/:id?page=1&tri=nom",
+   "headers": {
+    "Content-Type": "application/json",
+    "X-Trace": "{{trace}}",
+    "X-Interne": "oui"
+   },
+   "body": "{\"nom\":\"Ada\",\"age\":36}",
+   "timeout": 5000,
+   "maxRedirects": null
+  },
+  "body": {
+   "id": 42,
+   "nom": "Ada",
+   "roles": [
+    "admin",
+    "dev"
+   ],
+   "data": {
+    "token": "tok_abc",
+    "user": null
+   },
+   "status": "pending",
+   "prix": 12.5
+  }
+ },
+ "avant-variables.js": {
+  "console": [
+   [
+    "log",
+    "Environnement : Recette | collection : Boutique"
+   ],
+   [
+    "log",
+    "https://api.exemple.test/v2 50 true"
+   ],
+   [
+    "log",
+    "true false true true"
+   ],
+   [
+    "log",
+    "Toutes : {\"base\":\"https://{{hote}}/v2\",\"cle\":\"cle-de-recette\",\"limite\":100,\"access_token\":\"eyJ0eXAi\"}"
+   ],
+   [
+    "log",
+    "3 2"
+   ],
+   [
+    "log",
+    "{\"essais\":3,\"panier\":{\"articles\":[1,2],\"total\":9.9}}"
+   ],
+   [
+    "log",
+    "3 false {\"version\":\"3\"}"
+   ],
+   [
+    "log",
+    "eu-west-3 false"
+   ]
+  ],
+  "tests": [],
+  "variables": {
+   "Runtime": {
+    "essais": 3,
+    "panier": {
+     "articles": [
+      1,
+      2
+     ],
+     "total": 9.9
+    }
+   },
+   "Environment": {
+    "base": "https://{{hote}}/v2",
+    "cle": "cle-de-recette",
+    "limite": 100,
+    "access_token": "eyJ0eXAi"
+   },
+   "Collection": {
+    "version": "3"
+   },
+   "Global": {
+    "region": "eu-west-3"
+   }
+  },
+  "request": {
+   "method": "POST",
+   "url": "{{base}}/clients/:id?page=1&tri=nom",
+   "headers": {
+    "Content-Type": "application/json",
+    "X-Trace": "{{trace}}",
+    "X-Interne": "oui"
+   },
+   "body": "{\"nom\":\"Ada\",\"age\":36}",
+   "timeout": 5000,
+   "maxRedirects": null
+  },
+  "body": {
+   "id": 42,
+   "nom": "Ada",
+   "roles": [
+    "admin",
+    "dev"
+   ],
+   "data": {
+    "token": "tok_abc",
+    "user": null
+   },
+   "status": "pending",
+   "prix": 12.5
+  }
+ }
+}

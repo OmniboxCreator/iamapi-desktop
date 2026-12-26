@@ -1,0 +1,16 @@
+info:
+  name: Verbe OPTIONS
+  type: http
+  seq: 7000
+
+http:
+  method: OPTIONS
+  url: "{{host}}/articles/42"
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

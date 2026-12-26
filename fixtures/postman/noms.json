@@ -1,0 +1,1046 @@
+{
+ "info": {
+  "name": "Noms / délicats",
+  "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+ },
+ "item": [
+  {
+   "name": "Lister",
+   "request": {
+    "method": "GET",
+    "url": "http://HOTE/0"
+   }
+  },
+  {
+   "name": "Lister",
+   "request": {
+    "method": "GET",
+    "url": "http://HOTE/1"
+   }
+  },
+  {
+   "name": "lister",
+   "request": {
+    "method": "GET",
+    "url": "http://HOTE/2"
+   }
+  },
+  {
+   "name": "LISTER ",
+   "request": {
+    "method": "GET",
+    "url": "http://HOTE/3"
+   }
+  },
+  {
+   "name": "Été",
+   "request": {
+    "method": "GET",
+    "url": "http://HOTE/4"
+   }
+  },
+  {
+   "name": "Été",
+   "request": {
+    "method": "GET",
+    "url": "http://HOTE/5"
+   }
+  },
+  {
+   "name": "",
+   "request": {
+    "method": "GET",
+    "url": "http://HOTE/6"
+   }
+  },
+  {
+   "name": "   ",
+   "request": {
+    "method": "GET",
+    "url": "http://HOTE/7"
+   }
+  },
+  {
+   "request": {
+    "method": "GET",
+    "url": "http://HOTE/8"
+   }
+  },
+  {
+   "name": "a/b",
+   "request": {
+    "method": "GET",
+    "url": "http://HOTE/9"
+   }
+  },
+  {
+   "name": "a\\b",
+   "request": {
+    "method": "GET",
+    "url": "http://HOTE/10"
+   }
+  },
+  {
+   "name": "..",
+   "request": {
+    "method": "GET",
+    "url": "http://HOTE/11"
+   }
+  },
+  {
+   "name": ".",
+   "request": {
+    "method": "GET",
+    "url": "http://HOTE/12"
+   }
+  },
+  {
+   "name": ".git",
+   "request": {
+    "method": "GET",
+    "url": "http://HOTE/13"
+   }
+  },
+  {
+   "name": ".env",
+   "request": {
+    "method": "GET",
+    "url": "http://HOTE/14"
+   }
+  },
+  {
+   "name": "CON",
+   "request": {
+    "method": "GET",
+    "url": "http://HOTE/15"
+   }
+  },
+  {
+   "name": "con",
+   "request": {
+    "method": "GET",
+    "url": "http://HOTE/16"
+   }
+  },
+  {
+   "name": "nul.txt",
+   "request": {
+    "method": "GET",
+    "url": "http://HOTE/17"
+   }
+  },
+  {
+   "name": "fin.",
+   "request": {
+    "method": "GET",
+    "url": "http://HOTE/18"
+   }
+  },
+  {
+   "name": "fin. ",
+   "request": {
+    "method": "GET",
+    "url": "http://HOTE/19"
+   }
+  },
+  {
+   "name": "a:b*c?\"<>|",
+   "request": {
+    "method": "GET",
+    "url": "http://HOTE/20"
+   }
+  },
+  {
+   "name": "folder",
+   "request": {
+    "method": "GET",
+    "url": "http://HOTE/21"
+   }
+  },
+  {
+   "name": "collection",
+   "request": {
+    "method": "GET",
+    "url": "http://HOTE/22"
+   }
+  },
+  {
+   "name": "opencollection",
+   "request": {
+    "method": "GET",
+    "url": "http://HOTE/23"
+   }
+  },
+  {
+   "name": "environments",
+   "request": {
+    "method": "GET",
+    "url": "http://HOTE/24"
+   }
+  },
+  {
+   "name": "Environments",
+   "request": {
+    "method": "GET",
+    "url": "http://HOTE/25"
+   }
+  },
+  {
+   "name": "node_modules",
+   "request": {
+    "method": "GET",
+    "url": "http://HOTE/26"
+   }
+  },
+  {
+   "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "request": {
+    "method": "GET",
+    "url": "http://HOTE/27"
+   }
+  },
+  {
+   "name": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé",
+   "request": {
+    "method": "GET",
+    "url": "http://HOTE/28"
+   }
+  },
+  {
+   "name": "🚀 Fusée",
+   "request": {
+    "method": "GET",
+    "url": "http://HOTE/29"
+   }
+  },
+  {
+   "name": "日本語",
+   "request": {
+    "method": "GET",
+    "url": "http://HOTE/30"
+   }
+  },
+  {
+   "name": "عربي",
+   "request": {
+    "method": "GET",
+    "url": "http://HOTE/31"
+   }
+  },
+  {
+   "name": "‮fdp.exe",
+   "request": {
+    "method": "GET",
+    "url": "http://HOTE/32"
+   }
+  },
+  {
+   "name": "deux\nlignes",
+   "request": {
+    "method": "GET",
+    "url": "http://HOTE/33"
+   }
+  },
+  {
+   "name": "\t",
+   "request": {
+    "method": "GET",
+    "url": "http://HOTE/34"
+   }
+  },
+  {
+   "name": "{{base}}",
+   "request": {
+    "method": "GET",
+    "url": "http://HOTE/35"
+   }
+  },
+  {
+   "name": "-- option",
+   "request": {
+    "method": "GET",
+    "url": "http://HOTE/36"
+   }
+  },
+  {
+   "name": "Lister (2)",
+   "request": {
+    "method": "GET",
+    "url": "http://HOTE/37"
+   }
+  },
+  {
+   "name": "iamapi",
+   "request": {
+    "method": "GET",
+    "url": "http://HOTE/38"
+   }
+  },
+  {
+   "name": 42,
+   "request": {
+    "method": "GET",
+    "url": "http://HOTE/39"
+   }
+  },
+  {
+   "name": "Lister",
+   "item": [
+    {
+     "name": "Une",
+     "request": {
+      "method": "GET",
+      "url": "http://HOTE/d0"
+     }
+    },
+    {
+     "name": "Une",
+     "request": {
+      "method": "POST",
+      "url": "http://HOTE/d0"
+     }
+    }
+   ]
+  },
+  {
+   "name": "Lister",
+   "item": [
+    {
+     "name": "Une",
+     "request": {
+      "method": "GET",
+      "url": "http://HOTE/d1"
+     }
+    },
+    {
+     "name": "Une",
+     "request": {
+      "method": "POST",
+      "url": "http://HOTE/d1"
+     }
+    }
+   ]
+  },
+  {
+   "name": "lister",
+   "item": [
+    {
+     "name": "Une",
+     "request": {
+      "method": "GET",
+      "url": "http://HOTE/d2"
+     }
+    },
+    {
+     "name": "Une",
+     "request": {
+      "method": "POST",
+      "url": "http://HOTE/d2"
+     }
+    }
+   ]
+  },
+  {
+   "name": "LISTER ",
+   "item": [
+    {
+     "name": "Une",
+     "request": {
+      "method": "GET",
+      "url": "http://HOTE/d3"
+     }
+    },
+    {
+     "name": "Une",
+     "request": {
+      "method": "POST",
+      "url": "http://HOTE/d3"
+     }
+    }
+   ]
+  },
+  {
+   "name": "Été",
+   "item": [
+    {
+     "name": "Une",
+     "request": {
+      "method": "GET",
+      "url": "http://HOTE/d4"
+     }
+    },
+    {
+     "name": "Une",
+     "request": {
+      "method": "POST",
+      "url": "http://HOTE/d4"
+     }
+    }
+   ]
+  },
+  {
+   "name": "Été",
+   "item": [
+    {
+     "name": "Une",
+     "request": {
+      "method": "GET",
+      "url": "http://HOTE/d5"
+     }
+    },
+    {
+     "name": "Une",
+     "request": {
+      "method": "POST",
+      "url": "http://HOTE/d5"
+     }
+    }
+   ]
+  },
+  {
+   "name": "",
+   "item": [
+    {
+     "name": "Une",
+     "request": {
+      "method": "GET",
+      "url": "http://HOTE/d6"
+     }
+    },
+    {
+     "name": "Une",
+     "request": {
+      "method": "POST",
+      "url": "http://HOTE/d6"
+     }
+    }
+   ]
+  },
+  {
+   "name": "   ",
+   "item": [
+    {
+     "name": "Une",
+     "request": {
+      "method": "GET",
+      "url": "http://HOTE/d7"
+     }
+    },
+    {
+     "name": "Une",
+     "request": {
+      "method": "POST",
+      "url": "http://HOTE/d7"
+     }
+    }
+   ]
+  },
+  {
+   "item": [
+    {
+     "name": "Une",
+     "request": {
+      "method": "GET",
+      "url": "http://HOTE/d8"
+     }
+    },
+    {
+     "name": "Une",
+     "request": {
+      "method": "POST",
+      "url": "http://HOTE/d8"
+     }
+    }
+   ]
+  },
+  {
+   "name": "a/b",
+   "item": [
+    {
+     "name": "Une",
+     "request": {
+      "method": "GET",
+      "url": "http://HOTE/d9"
+     }
+    },
+    {
+     "name": "Une",
+     "request": {
+      "method": "POST",
+      "url": "http://HOTE/d9"
+     }
+    }
+   ]
+  },
+  {
+   "name": "a\\b",
+   "item": [
+    {
+     "name": "Une",
+     "request": {
+      "method": "GET",
+      "url": "http://HOTE/d10"
+     }
+    },
+    {
+     "name": "Une",
+     "request": {
+      "method": "POST",
+      "url": "http://HOTE/d10"
+     }
+    }
+   ]
+  },
+  {
+   "name": "..",
+   "item": [
+    {
+     "name": "Une",
+     "request": {
+      "method": "GET",
+      "url": "http://HOTE/d11"
+     }
+    },
+    {
+     "name": "Une",
+     "request": {
+      "method": "POST",
+      "url": "http://HOTE/d11"
+     }
+    }
+   ]
+  },
+  {
+   "name": ".",
+   "item": [
+    {
+     "name": "Une",
+     "request": {
+      "method": "GET",
+      "url": "http://HOTE/d12"
+     }
+    },
+    {
+     "name": "Une",
+     "request": {
+      "method": "POST",
+      "url": "http://HOTE/d12"
+     }
+    }
+   ]
+  },
+  {
+   "name": ".git",
+   "item": [
+    {
+     "name": "Une",
+     "request": {
+      "method": "GET",
+      "url": "http://HOTE/d13"
+     }
+    },
+    {
+     "name": "Une",
+     "request": {
+      "method": "POST",
+      "url": "http://HOTE/d13"
+     }
+    }
+   ]
+  },
+  {
+   "name": ".env",
+   "item": [
+    {
+     "name": "Une",
+     "request": {
+      "method": "GET",
+      "url": "http://HOTE/d14"
+     }
+    },
+    {
+     "name": "Une",
+     "request": {
+      "method": "POST",
+      "url": "http://HOTE/d14"
+     }
+    }
+   ]
+  },
+  {
+   "name": "CON",
+   "item": [
+    {
+     "name": "Une",
+     "request": {
+      "method": "GET",
+      "url": "http://HOTE/d15"
+     }
+    },
+    {
+     "name": "Une",
+     "request": {
+      "method": "POST",
+      "url": "http://HOTE/d15"
+     }
+    }
+   ]
+  },
+  {
+   "name": "con",
+   "item": [
+    {
+     "name": "Une",
+     "request": {
+      "method": "GET",
+      "url": "http://HOTE/d16"
+     }
+    },
+    {
+     "name": "Une",
+     "request": {
+      "method": "POST",
+      "url": "http://HOTE/d16"
+     }
+    }
+   ]
+  },
+  {
+   "name": "nul.txt",
+   "item": [
+    {
+     "name": "Une",
+     "request": {
+      "method": "GET",
+      "url": "http://HOTE/d17"
+     }
+    },
+    {
+     "name": "Une",
+     "request": {
+      "method": "POST",
+      "url": "http://HOTE/d17"
+     }
+    }
+   ]
+  },
+  {
+   "name": "fin.",
+   "item": [
+    {
+     "name": "Une",
+     "request": {
+      "method": "GET",
+      "url": "http://HOTE/d18"
+     }
+    },
+    {
+     "name": "Une",
+     "request": {
+      "method": "POST",
+      "url": "http://HOTE/d18"
+     }
+    }
+   ]
+  },
+  {
+   "name": "fin. ",
+   "item": [
+    {
+     "name": "Une",
+     "request": {
+      "method": "GET",
+      "url": "http://HOTE/d19"
+     }
+    },
+    {
+     "name": "Une",
+     "request": {
+      "method": "POST",
+      "url": "http://HOTE/d19"
+     }
+    }
+   ]
+  },
+  {
+   "name": "a:b*c?\"<>|",
+   "item": [
+    {
+     "name": "Une",
+     "request": {
+      "method": "GET",
+      "url": "http://HOTE/d20"
+     }
+    },
+    {
+     "name": "Une",
+     "request": {
+      "method": "POST",
+      "url": "http://HOTE/d20"
+     }
+    }
+   ]
+  },
+  {
+   "name": "folder",
+   "item": [
+    {
+     "name": "Une",
+     "request": {
+      "method": "GET",
+      "url": "http://HOTE/d21"
+     }
+    },
+    {
+     "name": "Une",
+     "request": {
+      "method": "POST",
+      "url": "http://HOTE/d21"
+     }
+    }
+   ]
+  },
+  {
+   "name": "collection",
+   "item": [
+    {
+     "name": "Une",
+     "request": {
+      "method": "GET",
+      "url": "http://HOTE/d22"
+     }
+    },
+    {
+     "name": "Une",
+     "request": {
+      "method": "POST",
+      "url": "http://HOTE/d22"
+     }
+    }
+   ]
+  },
+  {
+   "name": "opencollection",
+   "item": [
+    {
+     "name": "Une",
+     "request": {
+      "method": "GET",
+      "url": "http://HOTE/d23"
+     }
+    },
+    {
+     "name": "Une",
+     "request": {
+      "method": "POST",
+      "url": "http://HOTE/d23"
+     }
+    }
+   ]
+  },
+  {
+   "name": "environments",
+   "item": [
+    {
+     "name": "Une",
+     "request": {
+      "method": "GET",
+      "url": "http://HOTE/d24"
+     }
+    },
+    {
+     "name": "Une",
+     "request": {
+      "method": "POST",
+      "url": "http://HOTE/d24"
+     }
+    }
+   ]
+  },
+  {
+   "name": "Environments",
+   "item": [
+    {
+     "name": "Une",
+     "request": {
+      "method": "GET",
+      "url": "http://HOTE/d25"
+     }
+    },
+    {
+     "name": "Une",
+     "request": {
+      "method": "POST",
+      "url": "http://HOTE/d25"
+     }
+    }
+   ]
+  },
+  {
+   "name": "node_modules",
+   "item": [
+    {
+     "name": "Une",
+     "request": {
+      "method": "GET",
+      "url": "http://HOTE/d26"
+     }
+    },
+    {
+     "name": "Une",
+     "request": {
+      "method": "POST",
+      "url": "http://HOTE/d26"
+     }
+    }
+   ]
+  },
+  {
+   "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "item": [
+    {
+     "name": "Une",
+     "request": {
+      "method": "GET",
+      "url": "http://HOTE/d27"
+     }
+    },
+    {
+     "name": "Une",
+     "request": {
+      "method": "POST",
+      "url": "http://HOTE/d27"
+     }
+    }
+   ]
+  },
+  {
+   "name": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé",
+   "item": [
+    {
+     "name": "Une",
+     "request": {
+      "method": "GET",
+      "url": "http://HOTE/d28"
+     }
+    },
+    {
+     "name": "Une",
+     "request": {
+      "method": "POST",
+      "url": "http://HOTE/d28"
+     }
+    }
+   ]
+  },
+  {
+   "name": "🚀 Fusée",
+   "item": [
+    {
+     "name": "Une",
+     "request": {
+      "method": "GET",
+      "url": "http://HOTE/d29"
+     }
+    },
+    {
+     "name": "Une",
+     "request": {
+      "method": "POST",
+      "url": "http://HOTE/d29"
+     }
+    }
+   ]
+  },
+  {
+   "name": "日本語",
+   "item": [
+    {
+     "name": "Une",
+     "request": {
+      "method": "GET",
+      "url": "http://HOTE/d30"
+     }
+    },
+    {
+     "name": "Une",
+     "request": {
+      "method": "POST",
+      "url": "http://HOTE/d30"
+     }
+    }
+   ]
+  },
+  {
+   "name": "عربي",
+   "item": [
+    {
+     "name": "Une",
+     "request": {
+      "method": "GET",
+      "url": "http://HOTE/d31"
+     }
+    },
+    {
+     "name": "Une",
+     "request": {
+      "method": "POST",
+      "url": "http://HOTE/d31"
+     }
+    }
+   ]
+  },
+  {
+   "name": "‮fdp.exe",
+   "item": [
+    {
+     "name": "Une",
+     "request": {
+      "method": "GET",
+      "url": "http://HOTE/d32"
+     }
+    },
+    {
+     "name": "Une",
+     "request": {
+      "method": "POST",
+      "url": "http://HOTE/d32"
+     }
+    }
+   ]
+  },
+  {
+   "name": "deux\nlignes",
+   "item": [
+    {
+     "name": "Une",
+     "request": {
+      "method": "GET",
+      "url": "http://HOTE/d33"
+     }
+    },
+    {
+     "name": "Une",
+     "request": {
+      "method": "POST",
+      "url": "http://HOTE/d33"
+     }
+    }
+   ]
+  },
+  {
+   "name": "\t",
+   "item": [
+    {
+     "name": "Une",
+     "request": {
+      "method": "GET",
+      "url": "http://HOTE/d34"
+     }
+    },
+    {
+     "name": "Une",
+     "request": {
+      "method": "POST",
+      "url": "http://HOTE/d34"
+     }
+    }
+   ]
+  },
+  {
+   "name": "{{base}}",
+   "item": [
+    {
+     "name": "Une",
+     "request": {
+      "method": "GET",
+      "url": "http://HOTE/d35"
+     }
+    },
+    {
+     "name": "Une",
+     "request": {
+      "method": "POST",
+      "url": "http://HOTE/d35"
+     }
+    }
+   ]
+  },
+  {
+   "name": "-- option",
+   "item": [
+    {
+     "name": "Une",
+     "request": {
+      "method": "GET",
+      "url": "http://HOTE/d36"
+     }
+    },
+    {
+     "name": "Une",
+     "request": {
+      "method": "POST",
+      "url": "http://HOTE/d36"
+     }
+    }
+   ]
+  },
+  {
+   "name": "Lister (2)",
+   "item": [
+    {
+     "name": "Une",
+     "request": {
+      "method": "GET",
+      "url": "http://HOTE/d37"
+     }
+    },
+    {
+     "name": "Une",
+     "request": {
+      "method": "POST",
+      "url": "http://HOTE/d37"
+     }
+    }
+   ]
+  },
+  {
+   "name": "iamapi",
+   "item": [
+    {
+     "name": "Une",
+     "request": {
+      "method": "GET",
+      "url": "http://HOTE/d38"
+     }
+    },
+    {
+     "name": "Une",
+     "request": {
+      "method": "POST",
+      "url": "http://HOTE/d38"
+     }
+    }
+   ]
+  },
+  {
+   "name": 42,
+   "item": [
+    {
+     "name": "Une",
+     "request": {
+      "method": "GET",
+      "url": "http://HOTE/d39"
+     }
+    },
+    {
+     "name": "Une",
+     "request": {
+      "method": "POST",
+      "url": "http://HOTE/d39"
+     }
+    }
+   ]
+  }
+ ]
+}

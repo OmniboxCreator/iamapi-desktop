@@ -1,0 +1,7 @@
+info:
+  name: Étage 2 – à côté
+  type: folder
+  seq: 1000
+
+request:
+  auth: inherit

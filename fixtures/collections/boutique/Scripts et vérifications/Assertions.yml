@@ -1,0 +1,96 @@
+info:
+  name: Assertions
+  type: http
+  seq: 2000
+
+http:
+  method: GET
+  url: "{{host}}/articles/42"
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+    - expression: res.body.neq
+      operator: neq
+      value: "404"
+    - expression: res.body.gt
+      operator: gt
+      value: "1"
+    - expression: res.body.gte
+      operator: gte
+      value: "1"
+    - expression: res.body.lt
+      operator: lt
+      value: "500"
+    - expression: res.body.lte
+      operator: lte
+      value: "500"
+    - expression: res.body.in
+      operator: in
+      value: 200, 201
+    - expression: res.body.notIn
+      operator: notIn
+      value: 400, 500
+    - expression: res.body.contains
+      operator: contains
+      value: livre
+    - expression: res.body.notContains
+      operator: notContains
+      value: erreur
+    - expression: res.body.length
+      operator: length
+      value: "3"
+    - expression: res.body.matches
+      operator: matches
+      value: ^L.*
+    - expression: res.body.notMatches
+      operator: notMatches
+      value: ^X
+    - expression: res.body.startsWith
+      operator: startsWith
+      value: L'
+    - expression: res.body.endsWith
+      operator: endsWith
+      value: désert
+    - expression: res.body.between
+      operator: between
+      value: 200, 299
+    - expression: res.body.isEmpty
+      operator: isEmpty
+    - expression: res.body.isNotEmpty
+      operator: isNotEmpty
+    - expression: res.body.isNull
+      operator: isNull
+    - expression: res.body.isUndefined
+      operator: isUndefined
+    - expression: res.body.isDefined
+      operator: isDefined
+    - expression: res.body.isTruthy
+      operator: isTruthy
+    - expression: res.body.isFalsy
+      operator: isFalsy
+    - expression: res.body.isJson
+      operator: isJson
+    - expression: res.body.isNumber
+      operator: isNumber
+    - expression: res.body.isString
+      operator: isString
+    - expression: res.body.isBoolean
+      operator: isBoolean
+    - expression: res.body.isArray
+      operator: isArray
+    - expression: res.responseTime
+      operator: lt
+      value: "2000"
+      description: Moins de 2 s
+      disabled: true
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

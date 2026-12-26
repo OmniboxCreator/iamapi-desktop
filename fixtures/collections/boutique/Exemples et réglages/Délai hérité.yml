@@ -1,0 +1,16 @@
+info:
+  name: Délai hérité
+  type: http
+  seq: 3000
+
+http:
+  method: GET
+  url: "{{host}}/lent"
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: inherit
+  followRedirects: true
+  maxRedirects: 10
+  forwardAuthorizationHeader: false

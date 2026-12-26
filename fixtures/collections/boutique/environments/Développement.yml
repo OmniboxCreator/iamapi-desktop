@@ -1,0 +1,28 @@
+name: Développement
+color: "#2E8B57"
+variables:
+  - name: host
+    value: http://127.0.0.1:8080
+    description: Serveur local
+  - name: sso
+    value: http://127.0.0.1:8081
+    description: ""
+  - name: id
+    value:
+      type: number
+      data: "42"
+    description: ""
+  - name: verbeux
+    value:
+      type: boolean
+      data: "false"
+    description: ""
+  - name: ancien_host
+    value: http://127.0.0.1:9
+    disabled: true
+    description: ""
+  - secret: true
+    name: jeton
+  - secret: true
+    name: mot_de_passe
+    description: Compte lectrice

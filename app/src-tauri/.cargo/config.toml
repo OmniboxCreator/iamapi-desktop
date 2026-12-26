@@ -1,0 +1,4 @@
+# CRT entièrement liée dans l'exe. Exige « staticVCRuntime: false » dans tauri.conf.json : par défaut tauri-build
+# exclut libucrt de l'édition de liens, et +crt-static exclut ucrt ; ensemble, plus aucune CRT n'est liée.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]

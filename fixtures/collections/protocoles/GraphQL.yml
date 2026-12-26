@@ -1,0 +1,52 @@
+info:
+  name: GraphQL
+  type: graphql
+  seq: 1000
+  tags:
+    - graphql
+
+graphql:
+  method: POST
+  url: "{{host}}/graphql?trace=1"
+  headers:
+    - name: X-Client
+      value: atelier
+  params:
+    - name: trace
+      value: "1"
+      type: query
+  body:
+    query: |-
+      query Livre($id: ID!) {
+        livre(id: $id) {
+          titre
+        }
+      }
+    variables: |-
+      {
+        "id": "42"
+      }
+  auth:
+    type: bearer
+    token: "{{jeton}}"
+
+runtime:
+  variables:
+    - name: id
+      value: "42"
+  scripts:
+    - type: tests
+      code: test("sans erreur", () => expect(res.body.errors).to.equal(undefined));
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: Lecture d'un livre.

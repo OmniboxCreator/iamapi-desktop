@@ -1,0 +1,78 @@
+[package]
+name = "iamapi-app"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99"
+license = "MIT"
+publish = false
+
+# Hors de l'espace de travail de la racine, qui l'exclut : `cargo … --workspace` n'y compile pas la webview.
+[workspace]
+
+[[bin]]
+name = "iamapi"
+path = "src/main.rs"
+
+[build-dependencies]
+tauri-build = "=2.8.1"
+
+[dependencies]
+iamapi-core = { path = "../../core" }
+tauri = "=2.13.1"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = { version = "1.0.157", features = ["preserve_order", "unbounded_depth"] }
+# SQLite est compilé avec l'application : aucune bibliothèque du système à attendre.
+rusqlite = { version = "0.44.0", features = ["bundled"] }
+blake2 = "0.11.0"
+uuid = { version = "1.30.0", features = ["v4"] }
+percent-encoding = "2.3.2"
+# Celui de Tauri et du cœur : annuler un envoi, et lui laisser l'exécuteur.
+tokio = { version = "1.55", features = ["macros", "rt", "sync"] }
+url = "2.5.9"
+# Navigateur du système, comme la commande. `shellexecute-on-windows` : sans elle, l'adresse passerait toujours par PowerShell.
+open = { version = "5.4.5", features = ["shellexecute-on-windows"] }
+# Dialogues du système, comme le greffon officiel de Tauri, sans lui : rien n'est à exposer à la webview.
+rfd = { version = "0.18.0", default-features = false, features = ["common-controls-v6", "gtk3"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+# Celle de Tauri : le presse-papiers de la fenêtre vaut sous X11 comme sous Wayland.
+gtk = "0.19"
+
+[target.'cfg(windows)'.dependencies]
+# Texte seul. Sait interdire l'historique et la synchronisation en ligne.
+arboard = { version = "3.7.0", default-features = false }
+# Menu de WebView2 : Tauri ne donne pas accès à ce réglage, et le poser nous-mêmes serait `unsafe`.
+tauri-plugin-prevent-default = { version = "6.0.2", features = ["platform-windows"] }
+# Numéro d'un dossier, que `std` ne donne pas encore. Déjà dans l'arbre des dépendances.
+winapi-util = "0.1.11"
+
+[dev-dependencies]
+base64 = "0.23.1"
+tempfile = "3.27.0"
+ts-rs = "12.0.1"
+# Serveur de test au certificat refusé, comme pour le cœur et la commande.
+rcgen = { version = "0.14.12", default-features = false, features = ["aws_lc_rs"] }
+rustls = { version = "0.23.49", default-features = false, features = ["aws-lc-rs", "std", "tls12"] }
+
+# Mêmes règles que la racine.
+[lints.rust]
+unsafe_code = "deny"
+unused_must_use = "deny"
+unexpected_cfgs = { level = "deny", check-cfg = ["cfg(demo)", "cfg(essai)"] }
+
+[lints.clippy]
+all = { level = "deny", priority = -1 }
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+todo = "deny"
+unimplemented = "deny"
+dbg_macro = "deny"
+print_stdout = "deny"
+print_stderr = "deny"
+too_many_lines = "deny"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = "debuginfo"

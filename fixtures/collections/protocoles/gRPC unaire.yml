@@ -1,0 +1,34 @@
+info:
+  name: gRPC unaire
+  type: grpc
+  seq: 2000
+
+grpc:
+  url: grpc://127.0.0.1:50051
+  method: /atelier.Salutation/Saluer
+  methodType: unary
+  protoFilePath: protos/salutation.proto
+  metadata:
+    - name: x-client
+      value: atelier
+    - name: x-ancien
+      value: "1"
+      disabled: true
+  message:
+    - title: message 1
+      message: |-
+        {
+          "nom": "Zoé"
+        }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: grpc:before-call-start
+      code: bru.setVar("appel", 1);
+    - type: grpc:after-call-end
+      code: console.log('fin');
+  assertions:
+    - expression: res.statusCode
+      operator: eq
+      value: "0"

@@ -1,0 +1,2332 @@
+[
+ {
+  "nom": "url contre params on",
+  "http": {
+   "method": "GET",
+   "url": "{{base}}/a?x=1&z=3",
+   "params": [
+    {
+     "name": "x",
+     "value": "1",
+     "type": "query"
+    },
+    {
+     "name": "y",
+     "value": "2",
+     "type": "query",
+     "disabled": true
+    },
+    {
+     "name": "w",
+     "value": "9",
+     "type": "query"
+    }
+   ],
+   "settings": {
+    "encodeUrl": true,
+    "timeout": 0,
+    "followRedirects": true,
+    "maxRedirects": 5
+   }
+  }
+ },
+ {
+  "nom": "doublons on",
+  "http": {
+   "method": "GET",
+   "url": "{{base}}/a?a=1&a=2&&b&c=",
+   "params": [
+    {
+     "name": "a",
+     "value": "1",
+     "type": "query"
+    }
+   ],
+   "settings": {
+    "encodeUrl": true,
+    "timeout": 0,
+    "followRedirects": true,
+    "maxRedirects": 5
+   }
+  }
+ },
+ {
+  "nom": "octets on",
+  "http": {
+   "method": "GET",
+   "url": "{{base}}/a/../b//c/%2F%20+:@;,=/d?e=%20%2F+:&&f=g/h",
+   "settings": {
+    "encodeUrl": true,
+    "timeout": 0,
+    "followRedirects": true,
+    "maxRedirects": 5
+   }
+  }
+ },
+ {
+  "nom": "espaces et accents on",
+  "http": {
+   "method": "GET",
+   "url": "{{base}}/a b/é?c=d e&f=\"<>|^`{}[]'\\é&g=%zz",
+   "settings": {
+    "encodeUrl": true,
+    "timeout": 0,
+    "followRedirects": true,
+    "maxRedirects": 5
+   }
+  }
+ },
+ {
+  "nom": "fragment on",
+  "http": {
+   "method": "GET",
+   "url": "{{base}}/a?b=1#frag?x=2",
+   "settings": {
+    "encodeUrl": true,
+    "timeout": 0,
+    "followRedirects": true,
+    "maxRedirects": 5
+   }
+  }
+ },
+ {
+  "nom": "chemin on",
+  "http": {
+   "method": "GET",
+   "url": "{{base}}/u/:id/:_x/:9/:id.json/x:id/:vide/:off/:absent?q=:id",
+   "params": [
+    {
+     "name": "id",
+     "value": "{{n}}",
+     "type": "path"
+    },
+    {
+     "name": "_x",
+     "value": "é b",
+     "type": "path"
+    },
+    {
+     "name": "9",
+     "value": "neuf",
+     "type": "path"
+    },
+    {
+     "name": "vide",
+     "value": "",
+     "type": "path"
+    },
+    {
+     "name": "off",
+     "value": "non",
+     "type": "path",
+     "disabled": true
+    }
+   ],
+   "settings": {
+    "encodeUrl": true,
+    "timeout": 0,
+    "followRedirects": true,
+    "maxRedirects": 5
+   }
+  },
+  "vars": {
+   "n": "4/2"
+  }
+ },
+ {
+  "nom": "chemin odata on",
+  "http": {
+   "method": "GET",
+   "url": "{{base}}/Produits(:id)/Lignes(a=:id,b=':b')",
+   "params": [
+    {
+     "name": "id",
+     "value": "7",
+     "type": "path"
+    },
+    {
+     "name": "b",
+     "value": "z",
+     "type": "path"
+    }
+   ],
+   "settings": {
+    "encodeUrl": true,
+    "timeout": 0,
+    "followRedirects": true,
+    "maxRedirects": 5
+   }
+  }
+ },
+ {
+  "nom": "chemin special on",
+  "http": {
+   "method": "GET",
+   "url": "{{base}}/u/:a/:b?z=1",
+   "params": [
+    {
+     "name": "a",
+     "value": "p?q=1",
+     "type": "path"
+    },
+    {
+     "name": "b",
+     "value": "r#s",
+     "type": "path"
+    }
+   ],
+   "settings": {
+    "encodeUrl": true,
+    "timeout": 0,
+    "followRedirects": true,
+    "maxRedirects": 5
+   }
+  }
+ },
+ {
+  "nom": "chemin et octets on",
+  "http": {
+   "method": "GET",
+   "url": "{{base}}/a/../b//c/%2F/:id/?e=%20 &&",
+   "params": [
+    {
+     "name": "id",
+     "value": "7",
+     "type": "path"
+    }
+   ],
+   "settings": {
+    "encodeUrl": true,
+    "timeout": 0,
+    "followRedirects": true,
+    "maxRedirects": 5
+   }
+  }
+ },
+ {
+  "nom": "url contre params off",
+  "http": {
+   "method": "GET",
+   "url": "{{base}}/a?x=1&z=3",
+   "params": [
+    {
+     "name": "x",
+     "value": "1",
+     "type": "query"
+    },
+    {
+     "name": "y",
+     "value": "2",
+     "type": "query",
+     "disabled": true
+    },
+    {
+     "name": "w",
+     "value": "9",
+     "type": "query"
+    }
+   ],
+   "settings": {
+    "encodeUrl": false,
+    "timeout": 0,
+    "followRedirects": true,
+    "maxRedirects": 5
+   }
+  }
+ },
+ {
+  "nom": "doublons off",
+  "http": {
+   "method": "GET",
+   "url": "{{base}}/a?a=1&a=2&&b&c=",
+   "params": [
+    {
+     "name": "a",
+     "value": "1",
+     "type": "query"
+    }
+   ],
+   "settings": {
+    "encodeUrl": false,
+    "timeout": 0,
+    "followRedirects": true,
+    "maxRedirects": 5
+   }
+  }
+ },
+ {
+  "nom": "octets off",
+  "http": {
+   "method": "GET",
+   "url": "{{base}}/a/../b//c/%2F%20+:@;,=/d?e=%20%2F+:&&f=g/h",
+   "settings": {
+    "encodeUrl": false,
+    "timeout": 0,
+    "followRedirects": true,
+    "maxRedirects": 5
+   }
+  }
+ },
+ {
+  "nom": "espaces et accents off",
+  "http": {
+   "method": "GET",
+   "url": "{{base}}/a b/é?c=d e&f=\"<>|^`{}[]'\\é&g=%zz",
+   "settings": {
+    "encodeUrl": false,
+    "timeout": 0,
+    "followRedirects": true,
+    "maxRedirects": 5
+   }
+  }
+ },
+ {
+  "nom": "fragment off",
+  "http": {
+   "method": "GET",
+   "url": "{{base}}/a?b=1#frag?x=2",
+   "settings": {
+    "encodeUrl": false,
+    "timeout": 0,
+    "followRedirects": true,
+    "maxRedirects": 5
+   }
+  }
+ },
+ {
+  "nom": "chemin off",
+  "http": {
+   "method": "GET",
+   "url": "{{base}}/u/:id/:_x/:9/:id.json/x:id/:vide/:off/:absent?q=:id",
+   "params": [
+    {
+     "name": "id",
+     "value": "{{n}}",
+     "type": "path"
+    },
+    {
+     "name": "_x",
+     "value": "é b",
+     "type": "path"
+    },
+    {
+     "name": "9",
+     "value": "neuf",
+     "type": "path"
+    },
+    {
+     "name": "vide",
+     "value": "",
+     "type": "path"
+    },
+    {
+     "name": "off",
+     "value": "non",
+     "type": "path",
+     "disabled": true
+    }
+   ],
+   "settings": {
+    "encodeUrl": false,
+    "timeout": 0,
+    "followRedirects": true,
+    "maxRedirects": 5
+   }
+  },
+  "vars": {
+   "n": "4/2"
+  }
+ },
+ {
+  "nom": "chemin odata off",
+  "http": {
+   "method": "GET",
+   "url": "{{base}}/Produits(:id)/Lignes(a=:id,b=':b')",
+   "params": [
+    {
+     "name": "id",
+     "value": "7",
+     "type": "path"
+    },
+    {
+     "name": "b",
+     "value": "z",
+     "type": "path"
+    }
+   ],
+   "settings": {
+    "encodeUrl": false,
+    "timeout": 0,
+    "followRedirects": true,
+    "maxRedirects": 5
+   }
+  }
+ },
+ {
+  "nom": "chemin special off",
+  "http": {
+   "method": "GET",
+   "url": "{{base}}/u/:a/:b?z=1",
+   "params": [
+    {
+     "name": "a",
+     "value": "p?q=1",
+     "type": "path"
+    },
+    {
+     "name": "b",
+     "value": "r#s",
+     "type": "path"
+    }
+   ],
+   "settings": {
+    "encodeUrl": false,
+    "timeout": 0,
+    "followRedirects": true,
+    "maxRedirects": 5
+   }
+  }
+ },
+ {
+  "nom": "chemin et octets off",
+  "http": {
+   "method": "GET",
+   "url": "{{base}}/a/../b//c/%2F/:id/?e=%20 &&",
+   "params": [
+    {
+     "name": "id",
+     "value": "7",
+     "type": "path"
+    }
+   ],
+   "settings": {
+    "encodeUrl": false,
+    "timeout": 0,
+    "followRedirects": true,
+    "maxRedirects": 5
+   }
+  }
+ },
+ {
+  "nom": "url contre params sans",
+  "http": {
+   "method": "GET",
+   "url": "{{base}}/a?x=1&z=3",
+   "params": [
+    {
+     "name": "x",
+     "value": "1",
+     "type": "query"
+    },
+    {
+     "name": "y",
+     "value": "2",
+     "type": "query",
+     "disabled": true
+    },
+    {
+     "name": "w",
+     "value": "9",
+     "type": "query"
+    }
+   ]
+  }
+ },
+ {
+  "nom": "doublons sans",
+  "http": {
+   "method": "GET",
+   "url": "{{base}}/a?a=1&a=2&&b&c=",
+   "params": [
+    {
+     "name": "a",
+     "value": "1",
+     "type": "query"
+    }
+   ]
+  }
+ },
+ {
+  "nom": "octets sans",
+  "http": {
+   "method": "GET",
+   "url": "{{base}}/a/../b//c/%2F%20+:@;,=/d?e=%20%2F+:&&f=g/h"
+  }
+ },
+ {
+  "nom": "espaces et accents sans",
+  "http": {
+   "method": "GET",
+   "url": "{{base}}/a b/é?c=d e&f=\"<>|^`{}[]'\\é&g=%zz"
+  }
+ },
+ {
+  "nom": "fragment sans",
+  "http": {
+   "method": "GET",
+   "url": "{{base}}/a?b=1#frag?x=2"
+  }
+ },
+ {
+  "nom": "chemin sans",
+  "http": {
+   "method": "GET",
+   "url": "{{base}}/u/:id/:_x/:9/:id.json/x:id/:vide/:off/:absent?q=:id",
+   "params": [
+    {
+     "name": "id",
+     "value": "{{n}}",
+     "type": "path"
+    },
+    {
+     "name": "_x",
+     "value": "é b",
+     "type": "path"
+    },
+    {
+     "name": "9",
+     "value": "neuf",
+     "type": "path"
+    },
+    {
+     "name": "vide",
+     "value": "",
+     "type": "path"
+    },
+    {
+     "name": "off",
+     "value": "non",
+     "type": "path",
+     "disabled": true
+    }
+   ]
+  },
+  "vars": {
+   "n": "4/2"
+  }
+ },
+ {
+  "nom": "chemin odata sans",
+  "http": {
+   "method": "GET",
+   "url": "{{base}}/Produits(:id)/Lignes(a=:id,b=':b')",
+   "params": [
+    {
+     "name": "id",
+     "value": "7",
+     "type": "path"
+    },
+    {
+     "name": "b",
+     "value": "z",
+     "type": "path"
+    }
+   ]
+  }
+ },
+ {
+  "nom": "chemin special sans",
+  "http": {
+   "method": "GET",
+   "url": "{{base}}/u/:a/:b?z=1",
+   "params": [
+    {
+     "name": "a",
+     "value": "p?q=1",
+     "type": "path"
+    },
+    {
+     "name": "b",
+     "value": "r#s",
+     "type": "path"
+    }
+   ]
+  }
+ },
+ {
+  "nom": "chemin et octets sans",
+  "http": {
+   "method": "GET",
+   "url": "{{base}}/a/../b//c/%2F/:id/?e=%20 &&",
+   "params": [
+    {
+     "name": "id",
+     "value": "7",
+     "type": "path"
+    }
+   ]
+  }
+ },
+ {
+  "nom": "sans schema",
+  "http": {
+   "method": "GET",
+   "url": "{{hote}}/x",
+   "settings": {
+    "encodeUrl": true,
+    "timeout": 0,
+    "followRedirects": true,
+    "maxRedirects": 5
+   }
+  }
+ },
+ {
+  "nom": "identifiants dans l'URL",
+  "http": {
+   "method": "GET",
+   "url": "http://ada:p%40ss@{{hote}}/x",
+   "settings": {
+    "encodeUrl": true,
+    "timeout": 0,
+    "followRedirects": true,
+    "maxRedirects": 5
+   }
+  }
+ },
+ {
+  "nom": "identifiants dans l'URL et bearer",
+  "http": {
+   "method": "GET",
+   "url": "http://ada:pass@{{hote}}/x",
+   "settings": {
+    "encodeUrl": true,
+    "timeout": 0,
+    "followRedirects": true,
+    "maxRedirects": 5
+   },
+   "auth": {
+    "type": "bearer",
+    "token": "t"
+   }
+  }
+ },
+ {
+  "nom": "identifiants dans l'URL et en-tete",
+  "http": {
+   "method": "GET",
+   "url": "http://ada:pass@{{hote}}/x",
+   "settings": {
+    "encodeUrl": true,
+    "timeout": 0,
+    "followRedirects": true,
+    "maxRedirects": 5
+   },
+   "headers": [
+    {
+     "name": "Authorization",
+     "value": "moi"
+    }
+   ]
+  }
+ },
+ {
+  "nom": "en-tetes casse",
+  "http": {
+   "method": "GET",
+   "url": "{{base}}/x",
+   "headers": [
+    {
+     "name": "X-A",
+     "value": "3"
+    }
+   ]
+  },
+  "collection": {
+   "request": {
+    "headers": [
+     {
+      "name": "X-A",
+      "value": "1"
+     },
+     {
+      "name": "X-B",
+      "value": "b"
+     }
+    ]
+   }
+  },
+  "dossiers": [
+   {
+    "request": {
+     "headers": [
+      {
+       "name": "x-a",
+       "value": "2"
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "nom": "en-tete desactive",
+  "http": {
+   "method": "GET",
+   "url": "{{base}}/x",
+   "headers": [
+    {
+     "name": "X-A",
+     "value": "3",
+     "disabled": true
+    }
+   ]
+  },
+  "collection": {
+   "request": {
+    "headers": [
+     {
+      "name": "X-A",
+      "value": "1"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "nom": "en-tetes doubles",
+  "http": {
+   "method": "GET",
+   "url": "{{base}}/x",
+   "headers": [
+    {
+     "name": "X-A",
+     "value": "1"
+    },
+    {
+     "name": "X-A",
+     "value": "2"
+    },
+    {
+     "name": "x-a",
+     "value": "3"
+    }
+   ]
+  }
+ },
+ {
+  "nom": "en-tetes vides",
+  "http": {
+   "method": "GET",
+   "url": "{{base}}/x",
+   "headers": [
+    {
+     "name": "",
+     "value": "v"
+    },
+    {
+     "name": "X-V",
+     "value": ""
+    },
+    {
+     "name": "X-N",
+     "value": "é"
+    },
+    {
+     "name": "X-T",
+     "value": " a "
+    }
+   ]
+  }
+ },
+ {
+  "nom": "en-tete saut de ligne final",
+  "http": {
+   "method": "GET",
+   "url": "{{base}}/x",
+   "headers": [
+    {
+     "name": "X-A",
+     "value": "{{t}}"
+    }
+   ]
+  },
+  "vars": {
+   "t": "jeton\n"
+  }
+ },
+ {
+  "nom": "en-tete saut de ligne",
+  "http": {
+   "method": "GET",
+   "url": "{{base}}/x",
+   "headers": [
+    {
+     "name": "X-A",
+     "value": "{{t}}"
+    }
+   ]
+  },
+  "vars": {
+   "t": "a\r\nX-P: 1"
+  }
+ },
+ {
+  "nom": "en-tete nom variable",
+  "http": {
+   "method": "GET",
+   "url": "{{base}}/x",
+   "headers": [
+    {
+     "name": "X-{{t}}",
+     "value": "v"
+    }
+   ]
+  },
+  "vars": {
+   "t": "a"
+  }
+ },
+ {
+  "nom": "omettre",
+  "http": {
+   "method": "POST",
+   "url": "{{base}}/x",
+   "body": {
+    "type": "json",
+    "data": "{}"
+   },
+   "headers": [
+    {
+     "name": "X-A",
+     "value": "1"
+    }
+   ],
+   "settings": {
+    "encodeUrl": true,
+    "timeout": 0,
+    "followRedirects": true,
+    "maxRedirects": 5,
+    "omitHeaders": [
+     "user-agent",
+     "Accept",
+     "Accept-Encoding",
+     "Host",
+     "X-A",
+     "Content-Type",
+     "Content-Length",
+     "Connection"
+    ]
+   }
+  }
+ },
+ {
+  "nom": "auth absente",
+  "http": {
+   "method": "GET",
+   "url": "{{base}}/x"
+  },
+  "collection": {
+   "request": {
+    "auth": {
+     "type": "basic",
+     "username": "ada",
+     "password": "é"
+    }
+   }
+  }
+ },
+ {
+  "nom": "auth heritee",
+  "http": {
+   "method": "GET",
+   "url": "{{base}}/x",
+   "auth": "inherit"
+  },
+  "collection": {
+   "request": {
+    "auth": {
+     "type": "basic",
+     "username": "ada",
+     "password": "é"
+    }
+   }
+  }
+ },
+ {
+  "nom": "auth dossier sans cle",
+  "http": {
+   "method": "GET",
+   "url": "{{base}}/x",
+   "auth": "inherit"
+  },
+  "collection": {
+   "request": {
+    "auth": {
+     "type": "basic",
+     "username": "ada",
+     "password": "é"
+    }
+   }
+  },
+  "dossiers": [
+   {
+    "request": {}
+   }
+  ]
+ },
+ {
+  "nom": "auth dossier sans request",
+  "http": {
+   "method": "GET",
+   "url": "{{base}}/x",
+   "auth": "inherit"
+  },
+  "collection": {
+   "request": {
+    "auth": {
+     "type": "basic",
+     "username": "ada",
+     "password": "é"
+    }
+   }
+  },
+  "dossiers": [
+   {}
+  ]
+ },
+ {
+  "nom": "auth dossier sans folder.yml",
+  "http": {
+   "method": "GET",
+   "url": "{{base}}/x",
+   "auth": "inherit"
+  },
+  "collection": {
+   "request": {
+    "auth": {
+     "type": "basic",
+     "username": "ada",
+     "password": "é"
+    }
+   }
+  },
+  "dossiers": [
+   null
+  ]
+ },
+ {
+  "nom": "auth dossier herite",
+  "http": {
+   "method": "GET",
+   "url": "{{base}}/x",
+   "auth": "inherit"
+  },
+  "collection": {
+   "request": {
+    "auth": {
+     "type": "basic",
+     "username": "ada",
+     "password": "é"
+    }
+   }
+  },
+  "dossiers": [
+   {
+    "request": {
+     "auth": "inherit"
+    }
+   }
+  ]
+ },
+ {
+  "nom": "auth dossier none",
+  "http": {
+   "method": "GET",
+   "url": "{{base}}/x",
+   "auth": "inherit"
+  },
+  "collection": {
+   "request": {
+    "auth": {
+     "type": "basic",
+     "username": "ada",
+     "password": "é"
+    }
+   }
+  },
+  "dossiers": [
+   {
+    "request": {
+     "auth": "none"
+    }
+   }
+  ]
+ },
+ {
+  "nom": "auth dossier proche sans cle",
+  "http": {
+   "method": "GET",
+   "url": "{{base}}/x",
+   "auth": "inherit"
+  },
+  "collection": {
+   "request": {
+    "auth": {
+     "type": "basic",
+     "username": "ada",
+     "password": "é"
+    }
+   }
+  },
+  "dossiers": [
+   {
+    "request": {
+     "auth": {
+      "type": "bearer",
+      "token": "loin"
+     }
+    }
+   },
+   {
+    "request": {}
+   }
+  ]
+ },
+ {
+  "nom": "auth dossier type none",
+  "http": {
+   "method": "GET",
+   "url": "{{base}}/x",
+   "auth": "inherit"
+  },
+  "collection": {
+   "request": {
+    "auth": {
+     "type": "basic",
+     "username": "ada",
+     "password": "é"
+    }
+   }
+  },
+  "dossiers": [
+   {
+    "request": {
+     "auth": {
+      "type": "none"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "nom": "auth collection inherit",
+  "http": {
+   "method": "GET",
+   "url": "{{base}}/x",
+   "auth": "inherit"
+  },
+  "collection": {
+   "request": {
+    "auth": "inherit"
+   }
+  }
+ },
+ {
+  "nom": "bearer et Authorization",
+  "http": {
+   "method": "GET",
+   "url": "{{base}}/x",
+   "headers": [
+    {
+     "name": "Authorization",
+     "value": "moi"
+    },
+    {
+     "name": "X-A",
+     "value": "1"
+    }
+   ],
+   "auth": {
+    "type": "bearer",
+    "token": "t"
+   }
+  }
+ },
+ {
+  "nom": "basic et Authorization",
+  "http": {
+   "method": "GET",
+   "url": "{{base}}/x",
+   "headers": [
+    {
+     "name": "Authorization",
+     "value": "moi"
+    }
+   ],
+   "auth": {
+    "type": "basic",
+    "username": "ada",
+    "password": "é"
+   }
+  }
+ },
+ {
+  "nom": "bearer et authorization",
+  "http": {
+   "method": "GET",
+   "url": "{{base}}/x",
+   "headers": [
+    {
+     "name": "authorization",
+     "value": "moi"
+    },
+    {
+     "name": "X-A",
+     "value": "1"
+    }
+   ],
+   "auth": {
+    "type": "bearer",
+    "token": "t"
+   }
+  }
+ },
+ {
+  "nom": "basic et authorization",
+  "http": {
+   "method": "GET",
+   "url": "{{base}}/x",
+   "headers": [
+    {
+     "name": "authorization",
+     "value": "moi"
+    }
+   ],
+   "auth": {
+    "type": "basic",
+    "username": "ada",
+    "password": "é"
+   }
+  }
+ },
+ {
+  "nom": "basic incomplet",
+  "http": {
+   "method": "GET",
+   "url": "{{base}}/x",
+   "auth": {
+    "type": "basic",
+    "username": "ada"
+   }
+  }
+ },
+ {
+  "nom": "basic vide",
+  "http": {
+   "method": "GET",
+   "url": "{{base}}/x",
+   "auth": {
+    "type": "basic"
+   }
+  }
+ },
+ {
+  "nom": "bearer vide",
+  "http": {
+   "method": "GET",
+   "url": "{{base}}/x",
+   "auth": {
+    "type": "bearer",
+    "token": ""
+   }
+  }
+ },
+ {
+  "nom": "bearer espaces",
+  "http": {
+   "method": "GET",
+   "url": "{{base}}/x",
+   "auth": {
+    "type": "bearer",
+    "token": " t "
+   }
+  }
+ },
+ {
+  "nom": "cle en-tete",
+  "http": {
+   "method": "GET",
+   "url": "{{base}}/x",
+   "auth": {
+    "type": "apikey",
+    "key": "X-Cle",
+    "value": "va",
+    "placement": "header"
+   },
+   "headers": [
+    {
+     "name": "x-cle",
+     "value": "moi"
+    }
+   ]
+  }
+ },
+ {
+  "nom": "cle query",
+  "http": {
+   "method": "GET",
+   "url": "{{base}}/x?a=%20b+c&&X-Cle=1&d&X-Cle=2",
+   "auth": {
+    "type": "apikey",
+    "key": "X-Cle",
+    "value": "v a&é",
+    "placement": "query"
+   },
+   "settings": {
+    "encodeUrl": true,
+    "timeout": 0,
+    "followRedirects": true,
+    "maxRedirects": 5
+   }
+  }
+ },
+ {
+  "nom": "cle query off",
+  "http": {
+   "method": "GET",
+   "url": "{{base}}/x?a=%20b+c&&d",
+   "auth": {
+    "type": "apikey",
+    "key": "X-Cle",
+    "value": "v a&é",
+    "placement": "query"
+   },
+   "settings": {
+    "encodeUrl": false,
+    "timeout": 0,
+    "followRedirects": true,
+    "maxRedirects": 5
+   }
+  }
+ },
+ {
+  "nom": "cle query sans variable d'hote",
+  "http": {
+   "method": "GET",
+   "url": "http://localhost:1/x",
+   "auth": {
+    "type": "apikey",
+    "key": "X-Cle",
+    "value": "v a&é",
+    "placement": "query"
+   },
+   "settings": {
+    "encodeUrl": false,
+    "timeout": 0,
+    "followRedirects": true,
+    "maxRedirects": 5
+   }
+  }
+ },
+ {
+  "nom": "cle sans placement",
+  "http": {
+   "method": "GET",
+   "url": "{{base}}/x",
+   "auth": {
+    "type": "apikey",
+    "key": "X-Cle",
+    "value": "v a&é"
+   }
+  }
+ },
+ {
+  "nom": "cle vide",
+  "http": {
+   "method": "GET",
+   "url": "{{base}}/x",
+   "auth": {
+    "type": "apikey",
+    "key": "",
+    "value": "v",
+    "placement": "header"
+   }
+  }
+ },
+ {
+  "nom": "auth inconnue",
+  "http": {
+   "method": "GET",
+   "url": "{{base}}/x",
+   "auth": {
+    "type": "truc",
+    "a": "b"
+   }
+  }
+ },
+ {
+  "nom": "json",
+  "http": {
+   "method": "POST",
+   "url": "{{base}}/x",
+   "body": {
+    "type": "json",
+    "data": "{\"a\": \"{{v}}\",\n \"o\": {{o}}, \"abs\": \"{{abs}}\"}"
+   }
+  },
+  "vars": {
+   "v": "x\"y\nz",
+   "o": "[1, 2.0]"
+  }
+ },
+ {
+  "nom": "json commente",
+  "http": {
+   "method": "POST",
+   "url": "{{base}}/x",
+   "body": {
+    "type": "json",
+    "data": "{\n // un\n \"a\": 1, /* deux */ \"b\": \"http://x\"\n}"
+   }
+  }
+ },
+ {
+  "nom": "json vide",
+  "http": {
+   "method": "POST",
+   "url": "{{base}}/x",
+   "body": {
+    "type": "json",
+    "data": ""
+   }
+  }
+ },
+ {
+  "nom": "text",
+  "http": {
+   "method": "POST",
+   "url": "{{base}}/x",
+   "body": {
+    "type": "text",
+    "data": "é {{v}}\n"
+   }
+  },
+  "vars": {
+   "v": "1"
+  }
+ },
+ {
+  "nom": "text vide",
+  "http": {
+   "method": "POST",
+   "url": "{{base}}/x",
+   "body": {
+    "type": "text",
+    "data": ""
+   }
+  }
+ },
+ {
+  "nom": "xml",
+  "http": {
+   "method": "POST",
+   "url": "{{base}}/x",
+   "body": {
+    "type": "xml",
+    "data": "<a>{{v}}</a>"
+   }
+  },
+  "vars": {
+   "v": "1"
+  }
+ },
+ {
+  "nom": "sparql",
+  "http": {
+   "method": "POST",
+   "url": "{{base}}/x",
+   "body": {
+    "type": "sparql",
+    "data": "SELECT ?s"
+   }
+  }
+ },
+ {
+  "nom": "json et type de collection",
+  "http": {
+   "method": "POST",
+   "url": "{{base}}/x",
+   "body": {
+    "type": "json",
+    "data": "{}"
+   }
+  },
+  "collection": {
+   "request": {
+    "headers": [
+     {
+      "name": "Content-Type",
+      "value": "application/vnd.x+json"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "nom": "text et type json",
+  "http": {
+   "method": "POST",
+   "url": "{{base}}/x",
+   "body": {
+    "type": "text",
+    "data": "{{v}}"
+   },
+   "headers": [
+    {
+     "name": "content-type",
+     "value": "application/json"
+    }
+   ]
+  },
+  "vars": {
+   "v": "1"
+  }
+ },
+ {
+  "nom": "form",
+  "http": {
+   "method": "POST",
+   "url": "{{base}}/x",
+   "body": {
+    "type": "form-urlencoded",
+    "data": [
+     {
+      "name": "nom",
+      "value": "Zoé & Cie"
+     },
+     {
+      "name": "a+b",
+      "value": "c=d/~*'()!-._ %20"
+     },
+     {
+      "name": "{{v}}",
+      "value": "{{v}}"
+     },
+     {
+      "name": "vide",
+      "value": ""
+     },
+     {
+      "name": "off",
+      "value": "1",
+      "disabled": true
+     },
+     {
+      "name": "a+b",
+      "value": "2"
+     },
+     {
+      "name": "",
+      "value": "sans nom"
+     }
+    ]
+   }
+  },
+  "vars": {
+   "v": "1"
+  }
+ },
+ {
+  "nom": "form vide",
+  "http": {
+   "method": "POST",
+   "url": "{{base}}/x",
+   "body": {
+    "type": "form-urlencoded",
+    "data": []
+   }
+  }
+ },
+ {
+  "nom": "form tout desactive",
+  "http": {
+   "method": "POST",
+   "url": "{{base}}/x",
+   "body": {
+    "type": "form-urlencoded",
+    "data": [
+     {
+      "name": "a",
+      "value": "1",
+      "disabled": true
+     }
+    ]
+   }
+  }
+ },
+ {
+  "nom": "multipart",
+  "http": {
+   "method": "POST",
+   "url": "{{base}}/x",
+   "body": {
+    "type": "multipart-form",
+    "data": [
+     {
+      "name": "légende \"q\"",
+      "type": "text",
+      "value": "é"
+     },
+     {
+      "name": "méta",
+      "type": "text",
+      "value": "{}",
+      "contentType": "application/json"
+     },
+     {
+      "name": "{{v}}",
+      "type": "text",
+      "value": "{{v}}"
+     },
+     {
+      "name": "liste",
+      "type": "text",
+      "value": [
+       "un",
+       "deux"
+      ]
+     },
+     {
+      "name": "vide",
+      "type": "text",
+      "value": ""
+     },
+     {
+      "name": "image",
+      "type": "file",
+      "value": [
+       "fichiers/a.png",
+       " {{v}}/../fichiers/b.txt "
+      ],
+      "contentType": "image/x"
+     },
+     {
+      "name": "annexe",
+      "type": "file",
+      "value": [
+       "fichiers/c d\"é.json"
+      ]
+     },
+     {
+      "name": "sanstype",
+      "value": "s"
+     },
+     {
+      "name": "off",
+      "type": "text",
+      "value": "1",
+      "disabled": true
+     },
+     {
+      "name": "aucun",
+      "type": "file",
+      "value": []
+     }
+    ]
+   }
+  },
+  "vars": {
+   "v": "1"
+  },
+  "fichiers": [
+   "a.png",
+   "b.txt",
+   "c d\"é.json"
+  ]
+ },
+ {
+  "nom": "multipart types",
+  "http": {
+   "method": "POST",
+   "url": "{{base}}/x",
+   "body": {
+    "type": "multipart-form",
+    "data": [
+     {
+      "name": "json",
+      "type": "file",
+      "value": [
+       "fichiers/f.json"
+      ]
+     },
+     {
+      "name": "txt",
+      "type": "file",
+      "value": [
+       "fichiers/f.txt"
+      ]
+     },
+     {
+      "name": "png",
+      "type": "file",
+      "value": [
+       "fichiers/f.png"
+      ]
+     },
+     {
+      "name": "jpg",
+      "type": "file",
+      "value": [
+       "fichiers/f.jpg"
+      ]
+     },
+     {
+      "name": "pdf",
+      "type": "file",
+      "value": [
+       "fichiers/f.pdf"
+      ]
+     },
+     {
+      "name": "csv",
+      "type": "file",
+      "value": [
+       "fichiers/f.csv"
+      ]
+     },
+     {
+      "name": "xml",
+      "type": "file",
+      "value": [
+       "fichiers/f.xml"
+      ]
+     },
+     {
+      "name": "html",
+      "type": "file",
+      "value": [
+       "fichiers/f.html"
+      ]
+     },
+     {
+      "name": "js",
+      "type": "file",
+      "value": [
+       "fichiers/f.js"
+      ]
+     },
+     {
+      "name": "mjs",
+      "type": "file",
+      "value": [
+       "fichiers/f.mjs"
+      ]
+     },
+     {
+      "name": "css",
+      "type": "file",
+      "value": [
+       "fichiers/f.css"
+      ]
+     },
+     {
+      "name": "zip",
+      "type": "file",
+      "value": [
+       "fichiers/f.zip"
+      ]
+     },
+     {
+      "name": "gz",
+      "type": "file",
+      "value": [
+       "fichiers/f.gz"
+      ]
+     },
+     {
+      "name": "bin",
+      "type": "file",
+      "value": [
+       "fichiers/f.bin"
+      ]
+     },
+     {
+      "name": "docx",
+      "type": "file",
+      "value": [
+       "fichiers/f.docx"
+      ]
+     },
+     {
+      "name": "xlsx",
+      "type": "file",
+      "value": [
+       "fichiers/f.xlsx"
+      ]
+     },
+     {
+      "name": "yml",
+      "type": "file",
+      "value": [
+       "fichiers/f.yml"
+      ]
+     },
+     {
+      "name": "yaml",
+      "type": "file",
+      "value": [
+       "fichiers/f.yaml"
+      ]
+     },
+     {
+      "name": "md",
+      "type": "file",
+      "value": [
+       "fichiers/f.md"
+      ]
+     },
+     {
+      "name": "svg",
+      "type": "file",
+      "value": [
+       "fichiers/f.svg"
+      ]
+     },
+     {
+      "name": "mp4",
+      "type": "file",
+      "value": [
+       "fichiers/f.mp4"
+      ]
+     },
+     {
+      "name": "mp3",
+      "type": "file",
+      "value": [
+       "fichiers/f.mp3"
+      ]
+     },
+     {
+      "name": "wav",
+      "type": "file",
+      "value": [
+       "fichiers/f.wav"
+      ]
+     },
+     {
+      "name": "woff2",
+      "type": "file",
+      "value": [
+       "fichiers/f.woff2"
+      ]
+     },
+     {
+      "name": "ico",
+      "type": "file",
+      "value": [
+       "fichiers/f.ico"
+      ]
+     },
+     {
+      "name": "webp",
+      "type": "file",
+      "value": [
+       "fichiers/f.webp"
+      ]
+     },
+     {
+      "name": "avif",
+      "type": "file",
+      "value": [
+       "fichiers/f.avif"
+      ]
+     },
+     {
+      "name": "ts",
+      "type": "file",
+      "value": [
+       "fichiers/f.ts"
+      ]
+     },
+     {
+      "name": "tar",
+      "type": "file",
+      "value": [
+       "fichiers/f.tar"
+      ]
+     },
+     {
+      "name": "7z",
+      "type": "file",
+      "value": [
+       "fichiers/f.7z"
+      ]
+     },
+     {
+      "name": "exe",
+      "type": "file",
+      "value": [
+       "fichiers/f.exe"
+      ]
+     },
+     {
+      "name": "sql",
+      "type": "file",
+      "value": [
+       "fichiers/f.sql"
+      ]
+     },
+     {
+      "name": "log",
+      "type": "file",
+      "value": [
+       "fichiers/f.log"
+      ]
+     },
+     {
+      "name": "inconnue",
+      "type": "file",
+      "value": [
+       "fichiers/f.inconnue"
+      ]
+     },
+     {
+      "name": "pem",
+      "type": "file",
+      "value": [
+       "fichiers/f.pem"
+      ]
+     },
+     {
+      "name": "p12",
+      "type": "file",
+      "value": [
+       "fichiers/f.p12"
+      ]
+     },
+     {
+      "name": "heic",
+      "type": "file",
+      "value": [
+       "fichiers/f.heic"
+      ]
+     },
+     {
+      "name": "doc",
+      "type": "file",
+      "value": [
+       "fichiers/f.doc"
+      ]
+     },
+     {
+      "name": "wasm",
+      "type": "file",
+      "value": [
+       "fichiers/f.wasm"
+      ]
+     },
+     {
+      "name": "toml",
+      "type": "file",
+      "value": [
+       "fichiers/f.toml"
+      ]
+     },
+     {
+      "name": "py",
+      "type": "file",
+      "value": [
+       "fichiers/f.py"
+      ]
+     },
+     {
+      "name": "sh",
+      "type": "file",
+      "value": [
+       "fichiers/f.sh"
+      ]
+     },
+     {
+      "name": "SANS",
+      "type": "file",
+      "value": [
+       "fichiers/sans"
+      ]
+     },
+     {
+      "name": "MAJ",
+      "type": "file",
+      "value": [
+       "fichiers/F.PNG"
+      ]
+     }
+    ]
+   }
+  },
+  "fichiers": [
+   "f.json",
+   "f.txt",
+   "f.png",
+   "f.jpg",
+   "f.pdf",
+   "f.csv",
+   "f.xml",
+   "f.html",
+   "f.js",
+   "f.mjs",
+   "f.css",
+   "f.zip",
+   "f.gz",
+   "f.bin",
+   "f.docx",
+   "f.xlsx",
+   "f.yml",
+   "f.yaml",
+   "f.md",
+   "f.svg",
+   "f.mp4",
+   "f.mp3",
+   "f.wav",
+   "f.woff2",
+   "f.ico",
+   "f.webp",
+   "f.avif",
+   "f.ts",
+   "f.tar",
+   "f.7z",
+   "f.exe",
+   "f.sql",
+   "f.log",
+   "f.inconnue",
+   "f.pem",
+   "f.p12",
+   "f.heic",
+   "f.doc",
+   "f.wasm",
+   "f.toml",
+   "f.py",
+   "f.sh",
+   "sans",
+   "F.PNG"
+  ]
+ },
+ {
+  "nom": "multipart vide",
+  "http": {
+   "method": "POST",
+   "url": "{{base}}/x",
+   "body": {
+    "type": "multipart-form",
+    "data": []
+   }
+  }
+ },
+ {
+  "nom": "multipart type sans limite",
+  "http": {
+   "method": "POST",
+   "url": "{{base}}/x",
+   "body": {
+    "type": "multipart-form",
+    "data": [
+     {
+      "name": "a",
+      "type": "text",
+      "value": "1"
+     }
+    ]
+   },
+   "headers": [
+    {
+     "name": "Content-Type",
+     "value": "multipart/form-data"
+    }
+   ]
+  }
+ },
+ {
+  "nom": "multipart type mixte",
+  "http": {
+   "method": "POST",
+   "url": "{{base}}/x",
+   "body": {
+    "type": "multipart-form",
+    "data": [
+     {
+      "name": "a",
+      "type": "text",
+      "value": "1"
+     }
+    ]
+   },
+   "headers": [
+    {
+     "name": "Content-Type",
+     "value": "multipart/mixed"
+    }
+   ]
+  }
+ },
+ {
+  "nom": "multipart type avec limite",
+  "http": {
+   "method": "POST",
+   "url": "{{base}}/x",
+   "body": {
+    "type": "multipart-form",
+    "data": [
+     {
+      "name": "a",
+      "type": "text",
+      "value": "1"
+     }
+    ]
+   },
+   "headers": [
+    {
+     "name": "Content-Type",
+     "value": "multipart/form-data; boundary=LIM"
+    }
+   ]
+  }
+ },
+ {
+  "nom": "multipart type json",
+  "http": {
+   "method": "POST",
+   "url": "{{base}}/x",
+   "body": {
+    "type": "multipart-form",
+    "data": [
+     {
+      "name": "a",
+      "type": "text",
+      "value": "1"
+     }
+    ]
+   },
+   "headers": [
+    {
+     "name": "Content-Type",
+     "value": "application/json"
+    }
+   ]
+  }
+ },
+ {
+  "nom": "fichier",
+  "http": {
+   "method": "POST",
+   "url": "{{base}}/x",
+   "body": {
+    "type": "file",
+    "data": [
+     {
+      "filePath": "fichiers/a.png",
+      "contentType": "image/png",
+      "selected": false
+     },
+     {
+      "filePath": "fichiers/b.txt",
+      "contentType": "text/plain",
+      "selected": true
+     }
+    ]
+   }
+  },
+  "fichiers": [
+   "a.png",
+   "b.txt"
+  ]
+ },
+ {
+  "nom": "fichier type vide",
+  "http": {
+   "method": "POST",
+   "url": "{{base}}/x",
+   "body": {
+    "type": "file",
+    "data": [
+     {
+      "filePath": "fichiers/a.png",
+      "contentType": "",
+      "selected": true
+     }
+    ]
+   }
+  },
+  "fichiers": [
+   "a.png"
+  ]
+ },
+ {
+  "nom": "fichier et en-tete",
+  "http": {
+   "method": "POST",
+   "url": "{{base}}/x",
+   "body": {
+    "type": "file",
+    "data": [
+     {
+      "filePath": "fichiers/a.png",
+      "contentType": "image/png",
+      "selected": true
+     }
+    ]
+   },
+   "headers": [
+    {
+     "name": "Content-Type",
+     "value": "text/csv"
+    }
+   ]
+  },
+  "fichiers": [
+   "a.png"
+  ]
+ },
+ {
+  "nom": "fichier type vide et en-tete",
+  "http": {
+   "method": "POST",
+   "url": "{{base}}/x",
+   "body": {
+    "type": "file",
+    "data": [
+     {
+      "filePath": "fichiers/a.png",
+      "contentType": "",
+      "selected": true
+     }
+    ]
+   },
+   "headers": [
+    {
+     "name": "Content-Type",
+     "value": "text/csv"
+    }
+   ]
+  },
+  "fichiers": [
+   "a.png"
+  ]
+ },
+ {
+  "nom": "fichier non choisi",
+  "http": {
+   "method": "POST",
+   "url": "{{base}}/x",
+   "body": {
+    "type": "file",
+    "data": [
+     {
+      "filePath": "fichiers/a.png",
+      "contentType": "image/png",
+      "selected": false
+     }
+    ]
+   }
+  },
+  "fichiers": [
+   "a.png"
+  ]
+ },
+ {
+  "nom": "fichier absent",
+  "http": {
+   "method": "POST",
+   "url": "{{base}}/x",
+   "body": {
+    "type": "file",
+    "data": [
+     {
+      "filePath": "fichiers/a.png",
+      "contentType": "image/png",
+      "selected": true
+     }
+    ]
+   }
+  }
+ },
+ {
+  "nom": "fichier variable",
+  "http": {
+   "method": "POST",
+   "url": "{{base}}/x",
+   "body": {
+    "type": "file",
+    "data": [
+     {
+      "filePath": "{{v}}/a.png",
+      "contentType": "image/png",
+      "selected": true
+     }
+    ]
+   }
+  },
+  "vars": {
+   "v": "fichiers"
+  },
+  "fichiers": [
+   "a.png"
+  ]
+ },
+ {
+  "nom": "methode avec corps GET",
+  "http": {
+   "method": "GET",
+   "url": "{{base}}/x",
+   "body": {
+    "type": "text",
+    "data": "abc"
+   }
+  }
+ },
+ {
+  "nom": "methode avec corps DELETE",
+  "http": {
+   "method": "DELETE",
+   "url": "{{base}}/x",
+   "body": {
+    "type": "text",
+    "data": "abc"
+   }
+  }
+ },
+ {
+  "nom": "methode avec corps HEAD",
+  "http": {
+   "method": "HEAD",
+   "url": "{{base}}/x",
+   "body": {
+    "type": "text",
+    "data": "abc"
+   }
+  }
+ },
+ {
+  "nom": "methode avec corps OPTIONS",
+  "http": {
+   "method": "OPTIONS",
+   "url": "{{base}}/x",
+   "body": {
+    "type": "text",
+    "data": "abc"
+   }
+  }
+ },
+ {
+  "nom": "methode avec corps get",
+  "http": {
+   "method": "get",
+   "url": "{{base}}/x",
+   "body": {
+    "type": "text",
+    "data": "abc"
+   }
+  }
+ },
+ {
+  "nom": "methode avec corps purge",
+  "http": {
+   "method": "purge",
+   "url": "{{base}}/x",
+   "body": {
+    "type": "text",
+    "data": "abc"
+   }
+  }
+ },
+ {
+  "nom": "methode avec corps TRACE",
+  "http": {
+   "method": "TRACE",
+   "url": "{{base}}/x",
+   "body": {
+    "type": "text",
+    "data": "abc"
+   }
+  }
+ },
+ {
+  "nom": "methode sans corps GET",
+  "http": {
+   "method": "GET",
+   "url": "{{base}}/x"
+  }
+ },
+ {
+  "nom": "methode sans corps POST",
+  "http": {
+   "method": "POST",
+   "url": "{{base}}/x"
+  }
+ },
+ {
+  "nom": "methode sans corps PUT",
+  "http": {
+   "method": "PUT",
+   "url": "{{base}}/x"
+  }
+ },
+ {
+  "nom": "methode sans corps PATCH",
+  "http": {
+   "method": "PATCH",
+   "url": "{{base}}/x"
+  }
+ },
+ {
+  "nom": "methode sans corps DELETE",
+  "http": {
+   "method": "DELETE",
+   "url": "{{base}}/x"
+  }
+ },
+ {
+  "nom": "methode sans corps OPTIONS",
+  "http": {
+   "method": "OPTIONS",
+   "url": "{{base}}/x"
+  }
+ },
+ {
+  "nom": "methode sans corps HEAD",
+  "http": {
+   "method": "HEAD",
+   "url": "{{base}}/x"
+  }
+ },
+ {
+  "nom": "methode sans corps PURGE",
+  "http": {
+   "method": "PURGE",
+   "url": "{{base}}/x"
+  }
+ },
+ {
+  "nom": "methode sans corps ",
+  "http": {
+   "method": "",
+   "url": "{{base}}/x"
+  }
+ },
+ {
+  "nom": "corps inconnu",
+  "http": {
+   "method": "POST",
+   "url": "{{base}}/x",
+   "body": {
+    "type": "truc",
+    "data": "abc"
+   }
+  }
+ },
+ {
+  "nom": "corps a variantes",
+  "http": {
+   "method": "POST",
+   "url": "{{base}}/x",
+   "body": [
+    {
+     "title": "a",
+     "selected": true,
+     "body": {
+      "type": "json",
+      "data": "{}"
+     }
+    }
+   ]
+  }
+ }
+]

@@ -1,0 +1,33 @@
+info:
+  name: WebSocket à plusieurs messages
+  type: websocket
+  seq: 5000
+
+websocket:
+  url: wss://fil.exemple.test
+  message:
+    - title: Suivre
+      selected: true
+      message:
+        type: json
+        data: |-
+          {
+            "action": "suivre"
+          }
+    - title: Quitter
+      selected: false
+      message:
+        type: text
+        data: au revoir
+
+runtime:
+  variables:
+    - name: canal
+      value: nouveautés
+  scripts:
+    - type: before-request
+      code: bru.setVar("canal", "x");
+
+settings:
+  timeout: 0
+  keepAliveInterval: 30000

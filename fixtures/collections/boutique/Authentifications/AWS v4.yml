@@ -1,0 +1,23 @@
+info:
+  name: AWS v4
+  type: http
+  seq: 10000
+
+http:
+  method: GET
+  url: "{{host}}/prive"
+  auth:
+    type: awsv4
+    accessKeyId: "{{aws_id}}"
+    secretAccessKey: "{{aws_secret}}"
+    sessionToken: "{{aws_session}}"
+    service: execute-api
+    region: eu-west-3
+    profileName: atelier
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

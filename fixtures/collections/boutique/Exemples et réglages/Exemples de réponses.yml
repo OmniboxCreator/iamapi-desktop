@@ -1,0 +1,55 @@
+info:
+  name: Exemples de réponses
+  type: http
+  seq: 1000
+
+http:
+  method: GET
+  url: "{{host}}/articles/42"
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+examples:
+  - name: Trouvé
+    description: Cas courant
+    request:
+      url: "{{host}}/articles/42"
+      method: GET
+      headers:
+        - name: Accept
+          value: application/json
+    response:
+      status: 200
+      statusText: OK
+      headers:
+        - name: content-type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "id": 42
+          }
+  - name: Absent
+    request:
+      url: "{{host}}/articles/0"
+      method: POST
+      params:
+        - name: q
+          value: "1"
+          type: query
+      body:
+        type: json
+        data: "{}"
+    response:
+      status: 404
+      statusText: Not Found
+      body:
+        type: text
+        data: Aucun article

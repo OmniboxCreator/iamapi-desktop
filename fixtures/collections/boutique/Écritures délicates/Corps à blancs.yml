@@ -1,0 +1,24 @@
+info:
+  name: Corps à blancs
+  type: http
+  seq: 2000
+
+http:
+  method: POST
+  url: "{{host}}/valeurs"
+  body:
+    type: text
+    data: |2+
+        commence en retrait
+      	tabulation
+      espaces en fin   
+
+
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

@@ -1,0 +1,129 @@
+{
+ "info": {
+  "name": "Ancienne",
+  "description": {
+   "content": "Écrite en 2.0",
+   "type": "text/plain"
+  },
+  "schema": "https://schema.getpostman.com/json/collection/v2.0.0/collection.json"
+ },
+ "auth": {
+  "type": "basic",
+  "basic": {
+   "username": "ada",
+   "password": "{{mdp}}",
+   "showPassword": false
+  }
+ },
+ "variable": [
+  {
+   "id": "hote",
+   "type": "string",
+   "value": "http://HOTE"
+  }
+ ],
+ "item": [
+  {
+   "name": "Adresse seule",
+   "request": "{{hote}}/simple?x=1"
+  },
+  {
+   "name": "En-têtes en texte",
+   "request": {
+    "method": "GET",
+    "header": "X-Un: 1\nX-Deux: a:b\n",
+    "url": "{{hote}}/entetes"
+   }
+  },
+  {
+   "name": "Sans méthode",
+   "request": {
+    "url": {
+     "protocol": "http",
+     "host": "HOTE",
+     "path": "/morceaux/a",
+     "query": [
+      {
+       "key": "x",
+       "value": "1"
+      },
+      {
+       "key": "seul",
+       "value": null
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "Chemin en objets",
+   "request": {
+    "method": "GET",
+    "url": {
+     "protocol": "http",
+     "host": [
+      "HOTE"
+     ],
+     "path": [
+      {
+       "type": "string",
+       "value": "v1"
+      },
+      "liste"
+     ]
+    }
+   }
+  },
+  {
+   "name": "Clé",
+   "item": [
+    {
+     "name": "Dans l'adresse",
+     "request": {
+      "method": "GET",
+      "url": "{{hote}}/cle",
+      "auth": null
+     }
+    }
+   ],
+   "auth": {
+    "type": "apikey",
+    "apikey": {
+     "key": "cle",
+     "value": "{{cle_api}}",
+     "in": "query"
+    }
+   }
+  },
+  {
+   "name": "Jeton",
+   "request": {
+    "method": "GET",
+    "url": "{{hote}}/jeton",
+    "auth": {
+     "type": "bearer",
+     "bearer": {
+      "token": "{{jeton}}"
+     }
+    }
+   }
+  },
+  {
+   "name": "Formulaire",
+   "request": {
+    "method": "POST",
+    "url": "{{hote}}/f",
+    "body": {
+     "mode": "urlencoded",
+     "urlencoded": [
+      {
+       "key": "a",
+       "value": "1",
+       "enabled": true
+      }
+     ]
+    }
+   }
+  }
+ ]
+}

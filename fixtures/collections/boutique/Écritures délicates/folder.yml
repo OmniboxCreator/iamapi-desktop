@@ -1,0 +1,7 @@
+info:
+  name: Écritures délicates
+  type: folder
+  seq: 6000
+
+request:
+  auth: inherit

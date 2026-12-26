@@ -1,0 +1,34 @@
+info:
+  name: Chemin et requête
+  type: http
+  seq: 1000
+
+http:
+  method: GET
+  url: "{{host}}/rayons/:rayon/livres/:id?page=2&tri=prix"
+  params:
+    - name: page
+      value: "2"
+      type: query
+    - name: tri
+      value: prix
+      type: query
+    - name: brouillon
+      value: "1"
+      type: query
+      disabled: true
+    - name: rayon
+      value: poésie
+      type: path
+    - name: id
+      value: "{{id}}"
+      type: path
+      description: Numéro du livre
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

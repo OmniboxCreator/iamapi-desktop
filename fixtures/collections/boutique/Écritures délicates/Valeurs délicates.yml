@@ -1,0 +1,140 @@
+info:
+  name: Valeurs délicates
+  type: http
+  seq: 1000
+
+http:
+  method: GET
+  url: "{{host}}/valeurs"
+  auth: inherit
+
+runtime:
+  variables:
+    - name: v01
+      value: "true"
+    - name: v02
+      value: "null"
+    - name: v03
+      value: "~"
+    - name: v04
+      value: yes
+    - name: v05
+      value: "123"
+    - name: v06
+      value: "1.0"
+    - name: v07
+      value: "1e3"
+    - name: v08
+      value: "0x1F"
+    - name: v09
+      value: "0o17"
+    - name: v10
+      value: ".5"
+    - name: v11
+      value: ".nan"
+    - name: v12
+      value: 2026-12-23
+    - name: v13
+      value: "'simple'"
+    - name: v14
+      value: '"double"'
+    - name: v15
+      value: l'un et "l'autre"
+    - name: v16
+      value: "a: b"
+    - name: v17
+      value: a:b
+    - name: v18
+      value: "fin:"
+    - name: v19
+      value: "# dièse"
+    - name: v20
+      value: "a # b"
+    - name: v21
+      value: a#b
+    - name: v22
+      value: "- tiret"
+    - name: v23
+      value: "-"
+    - name: v24
+      value: "? question"
+    - name: v25
+      value: "[liste]"
+    - name: v26
+      value: "{accolade}"
+    - name: v27
+      value: "{{var}}"
+    - name: v28
+      value: "{{var}}/suite"
+    - name: v29
+      value: "*étoile"
+    - name: v30
+      value: "&ancre"
+    - name: v31
+      value: "!point"
+    - name: v32
+      value: "%pour"
+    - name: v33
+      value: "@arobase"
+    - name: v34
+      value: "`accent`"
+    - name: v35
+      value: "|"
+    - name: v36
+      value: ">"
+    - name: v37
+      value: " espace avant"
+    - name: v38
+      value: "espace après "
+    - name: v39
+      value: tab	ici
+    - name: v40
+      value: \antislash\n
+    - name: v41
+      value: |-
+        deux
+        lignes
+    - name: v42
+      value: |
+        deux lignes et fin
+    - name: v43
+      value: |+
+        deux fins
+
+    - name: v44
+      value: |-
+        
+        début vide
+    - name: v45
+      value: |2-
+          retrait
+        ensuite
+    - name: v46
+      value: |-
+        espaces en fin  
+        ensuite
+    - name: v47
+      value: "ligne\r\nWindows"
+    - name: v48
+      value: émoji 🐶
+    - name: v49
+      value: espace insécable
+    - name: v50
+      value: "cloche\a"
+    - name: v51
+      value: ---
+    - name: v52
+      value: ...
+    - name: v53
+      value: =
+    - name: v54
+      value: <<
+    - name: v55
+      value: long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

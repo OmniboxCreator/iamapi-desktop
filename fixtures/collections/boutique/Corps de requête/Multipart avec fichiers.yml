@@ -1,0 +1,41 @@
+info:
+  name: Multipart avec fichiers
+  type: http
+  seq: 8000
+
+http:
+  method: POST
+  url: "{{host}}/corps"
+  body:
+    type: multipart-form
+    data:
+      - name: légende
+        type: text
+        value: Couverture
+      - name: méta
+        type: text
+        value: '{"langue": "fr"}'
+        contentType: application/json
+      - name: image
+        type: file
+        value:
+          - fichiers/pixel.png
+        contentType: image/png
+        description: Un pixel
+      - name: annexes
+        type: file
+        value:
+          - fichiers/notice.txt
+          - fichiers/pixel.png
+      - name: brouillon
+        type: text
+        value: non
+        disabled: true
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

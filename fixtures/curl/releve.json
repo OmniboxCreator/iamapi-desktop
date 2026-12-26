@@ -1,0 +1,384 @@
+{
+  "adresse seule": [
+    "GET /a HTTP/1.1\r\nHost: HOTE\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\n\r\n"
+  ],
+  "sans chemin": [
+    "GET / HTTP/1.1\r\nHost: HOTE\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\n\r\n"
+  ],
+  "sans schéma": [
+    "GET /a?b=1 HTTP/1.1\r\nHost: HOTE\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\n\r\n"
+  ],
+  "requête sans chemin": [
+    "GET /?a=1&b=2 HTTP/1.1\r\nHost: HOTE\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\n\r\n"
+  ],
+  "ancre": [
+    "GET /a?b=1 HTTP/1.1\r\nHost: HOTE\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\n\r\n"
+  ],
+  "points retirés": [
+    "GET /a/c/d// HTTP/1.1\r\nHost: HOTE\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\n\r\n"
+  ],
+  "points au-delà de la racine": [
+    "GET /a HTTP/1.1\r\nHost: HOTE\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\n\r\n"
+  ],
+  "points encodés": [
+    "GET /b HTTP/1.1\r\nHost: HOTE\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\n\r\n"
+  ],
+  "points gardés": [
+    "GET /a/../b HTTP/1.1\r\nHost: HOTE\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\n\r\n"
+  ],
+  "adresse non réencodée": [
+    "GET /a%2Fb/%7e?x=%41+b&y=a|b&z=%zz&u=Ã©tÃ© HTTP/1.1\r\nHost: HOTE\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\n\r\n"
+  ],
+  "motif échappé": [
+    "GET /a?filtre[nom]=x&t={1} HTTP/1.1\r\nHost: HOTE\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\n\r\n"
+  ],
+  "crochets avec -g": [
+    "GET /a?filtre[nom]=x&t={1} HTTP/1.1\r\nHost: HOTE\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\n\r\n"
+  ],
+  "--url": [
+    "GET /a HTTP/1.1\r\nHost: HOTE\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\n\r\n"
+  ],
+  "-X collé": [
+    "DELETE /a HTTP/1.1\r\nHost: HOTE\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\n\r\n"
+  ],
+  "-X avec corps": [
+    "PUT /a HTTP/1.1\r\nHost: HOTE\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\nContent-Length: 3\r\nContent-Type: application/x-www-form-urlencoded\r\n\r\na=1"
+  ],
+  "GET avec corps": [
+    "GET /a HTTP/1.1\r\nHost: HOTE\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\nContent-Length: 3\r\nContent-Type: application/x-www-form-urlencoded\r\n\r\na=1"
+  ],
+  "POST sans corps": [
+    "POST /a HTTP/1.1\r\nHost: HOTE\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\n\r\n"
+  ],
+  "-I": [
+    "HEAD /a HTTP/1.1\r\nHost: HOTE\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\n\r\n"
+  ],
+  "options courtes collées": [
+    "PATCH /a HTTP/1.1\r\nHost: HOTE\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\nContent-Length: 3\r\nContent-Type: application/x-www-form-urlencoded\r\n\r\na=1"
+  ],
+  "--no-location": [
+    "GET /redirige HTTP/1.1\r\nHost: HOTE\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\n\r\n"
+  ],
+  "en-têtes": [
+    "GET /a HTTP/1.1\r\nHost: HOTE\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\nX-Un: 1\r\nX-Deux:2\r\nX-Un: encore\r\n\r\n"
+  ],
+  "en-tête vide et en-tête retiré": [
+    "GET /a HTTP/1.1\r\nHost: HOTE\r\nX-Vide:\r\n\r\n"
+  ],
+  "Host écrit": [
+    "GET /a HTTP/1.1\r\nHost: autre.test\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\n\r\n"
+  ],
+  "-A -e -b": [
+    "GET /a HTTP/1.1\r\nHost: HOTE\r\nUser-Agent: Mon outil/1\r\nAccept: */*\r\nReferer: http://origine.test/\r\nCookie: a=1; b=2;c=3\r\n\r\n"
+  ],
+  "-A vide": [
+    "GET /a HTTP/1.1\r\nHost: HOTE\r\nAccept: */*\r\n\r\n"
+  ],
+  "Cookie écrit et -b": [
+    "GET /a HTTP/1.1\r\nHost: HOTE\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\nCookie: z=9\r\n\r\n"
+  ],
+  "User-Agent écrit et -A": [
+    "GET /a HTTP/1.1\r\nHost: HOTE\r\nAccept: */*\r\nUser-Agent: deux\r\n\r\n"
+  ],
+  "en-tête accentué": [
+    "GET /a HTTP/1.1\r\nHost: HOTE\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\nX-Nom: Ã©tÃ©\r\n\r\n"
+  ],
+  "--compressed": [
+    "GET /a HTTP/1.1\r\nHost: HOTE\r\nUser-Agent: curl/8.14.1\r\nAccept-Encoding: deflate, gzip, br, zstd\r\nAccept: text/html\r\n\r\n"
+  ],
+  "-d": [
+    "POST /a HTTP/1.1\r\nHost: HOTE\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\nContent-Length: 19\r\nContent-Type: application/x-www-form-urlencoded\r\n\r\nnom=Ada&ville=Paris"
+  ],
+  "-d plusieurs": [
+    "POST /a HTTP/1.1\r\nHost: HOTE\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\nContent-Length: 12\r\nContent-Type: application/x-www-form-urlencoded\r\n\r\na=1&b=2&@c&d"
+  ],
+  "-d non encodé": [
+    "POST /a HTTP/1.1\r\nHost: HOTE\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\nContent-Length: 29\r\nContent-Type: application/x-www-form-urlencoded\r\n\r\nnom=Ada Lovelace&vide&x=Ã©%2f"
+  ],
+  "-d vide": [
+    "POST /a HTTP/1.1\r\nHost: HOTE\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\nContent-Length: 0\r\nContent-Type: application/x-www-form-urlencoded\r\n\r\n"
+  ],
+  "-d vide puis plein": [
+    "POST /a HTTP/1.1\r\nHost: HOTE\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\nContent-Length: 4\r\nContent-Type: application/x-www-form-urlencoded\r\n\r\na=1&"
+  ],
+  "-d JSON sans type": [
+    "POST /a HTTP/1.1\r\nHost: HOTE\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\nContent-Length: 18\r\nContent-Type: application/x-www-form-urlencoded\r\n\r\n{\"a\": 1,  \"b\":[ ]}"
+  ],
+  "-d JSON avec type": [
+    "POST /a HTTP/1.1\r\nHost: HOTE\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\nContent-Type: application/json\r\nContent-Length: 16\r\n\r\n{\"a\": 1.0,\"a\":2}"
+  ],
+  "-d JSON, type retiré": [
+    "POST /a HTTP/1.1\r\nHost: HOTE\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\nContent-Length: 7\r\n\r\n{\"a\":1}"
+  ],
+  "--json": [
+    "POST /a HTTP/1.1\r\nHost: HOTE\r\nUser-Agent: curl/8.14.1\r\nContent-Type: application/json\r\nAccept: application/json\r\nContent-Length: 7\r\n\r\n{\"a\":1}"
+  ],
+  "--json et type écrit": [
+    "POST /a HTTP/1.1\r\nHost: HOTE\r\nUser-Agent: curl/8.14.1\r\nContent-Type: application/vnd.api+json\r\nAccept: application/vnd.api+json\r\nContent-Length: 7\r\n\r\n{\"a\":1}"
+  ],
+  "XML": [
+    "POST /a HTTP/1.1\r\nHost: HOTE\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\nContent-Type: text/xml; charset=utf-8\r\nContent-Length: 15\r\n\r\n<a b=\"1\">Ã©</a>"
+  ],
+  "--data-urlencode": [
+    "POST /a HTTP/1.1\r\nHost: HOTE\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\nContent-Length: 36\r\nContent-Type: application/x-www-form-urlencoded\r\n\r\na+b%26c&d+e&nom=%C3%A9+~%2A%2B&vide="
+  ],
+  "-G": [
+    "GET /a?a=1&q=%c3%a9t%c3%a9+%c3%a0+la+mer&b HTTP/1.1\r\nHost: HOTE\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\n\r\n"
+  ],
+  "-G et paramètres": [
+    "GET /a?z=0&a=1 HTTP/1.1\r\nHost: HOTE\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\n\r\n"
+  ],
+  "-G sans chemin": [
+    "GET /?a=1 HTTP/1.1\r\nHost: HOTE\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\n\r\n"
+  ],
+  "--url-query": [
+    "POST /a?z=0&q=a+b&brut=%20 HTTP/1.1\r\nHost: HOTE\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\nContent-Length: 5\r\nContent-Type: application/x-www-form-urlencoded\r\n\r\ncorps"
+  ],
+  "retours à la ligne": [
+    "POST /a HTTP/1.1\r\nHost: HOTE\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\nContent-Length: 17\r\nContent-Type: application/x-www-form-urlencoded\r\n\r\nun\ndeux\r\n\ttroisAA"
+  ],
+  "accolades littérales": [
+    "POST /a HTTP/1.1\r\nHost: HOTE\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\nX-Gabarit: {{nom}}\r\nContent-Length: 23\r\nContent-Type: application/x-www-form-urlencoded\r\n\r\n{\"t\":\"{{nom}} {{{x}}}\"}"
+  ],
+  "fichier de -d": [
+    "POST /a HTTP/1.1\r\nHost: HOTE\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\nContent-Length: 7\r\nContent-Type: application/x-www-form-urlencoded\r\n\r\na=1&b=2"
+  ],
+  "fichier de --data-binary": [
+    "POST /a HTTP/1.1\r\nHost: HOTE\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\nContent-Type: application/json\r\nContent-Length: 13\r\n\r\n{\n  \"a\": 1\n}\n"
+  ],
+  "fichier de --data-binary, type par défaut": [
+    "POST /a HTTP/1.1\r\nHost: HOTE\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\nContent-Length: 3\r\nContent-Type: application/x-www-form-urlencoded\r\n\r\n{\n}"
+  ],
+  "-T": [
+    "PUT /a/b.bin HTTP/1.1\r\nHost: HOTE\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\nContent-Length: 5\r\n\r\nXX\nYY"
+  ],
+  "-T vers un dossier": [
+    "PUT /a/mon%20envoi.bin HTTP/1.1\r\nHost: HOTE\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\nContent-Length: 2\r\n\r\nXX"
+  ],
+  "-T et type": [
+    "PUT /a/b HTTP/1.1\r\nHost: HOTE\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\nContent-Type: image/png\r\nContent-Length: 2\r\n\r\nXX"
+  ],
+  "Transfer-Encoding": [
+    "POST /a HTTP/1.1\r\nHost: HOTE\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\nTransfer-Encoding: chunked\r\nContent-Type: application/x-www-form-urlencoded\r\n\r\n3\r\nabc\r\n0\r\n\r\n"
+  ],
+  "-F": [
+    "POST /a HTTP/1.1\r\nHost: HOTE\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\nContent-Length: 420\r\nContent-Type: multipart/form-data; boundary=------------------------ED8PGZwKpFRLqd3jD4Nx7f\r\n\r\n--------------------------ED8PGZwKpFRLqd3jD4Nx7f\r\nContent-Disposition: form-data; name=\"nom\"\r\n\r\nAda\r\n--------------------------ED8PGZwKpFRLqd3jD4Nx7f\r\nContent-Disposition: form-data; name=\"texte\"\r\nContent-Type: text/plain\r\n\r\na b\r\n--------------------------ED8PGZwKpFRLqd3jD4Nx7f\r\nContent-Disposition: form-data; name=\"json\"\r\nContent-Type: application/json\r\n\r\n{\"a\":1}\r\n--------------------------ED8PGZwKpFRLqd3jD4Nx7f--\r\n"
+  ],
+  "-F fichiers": [
+    "POST /a HTTP/1.1\r\nHost: HOTE\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\nContent-Length: 653\r\nContent-Type: multipart/form-data; boundary=------------------------KfE2OASXT8SLr9i2omXYhW\r\n\r\n--------------------------KfE2OASXT8SLr9i2omXYhW\r\nContent-Disposition: form-data; name=\"f\"; filename=\"photo.PNG\"\r\nContent-Type: image/png\r\n\r\nP\r\n--------------------------KfE2OASXT8SLr9i2omXYhW\r\nContent-Disposition: form-data; name=\"g\"; filename=\"notes.txt\"\r\nContent-Type: text/markdown\r\n\r\nN\r\n--------------------------KfE2OASXT8SLr9i2omXYhW\r\nContent-Disposition: form-data; name=\"h\"; filename=\"donnees.json\"\r\nContent-Type: application/octet-stream\r\n\r\n{}\r\n--------------------------KfE2OASXT8SLr9i2omXYhW\r\nContent-Disposition: form-data; name=\"i\"; filename=\"page.html\"\r\nContent-Type: text/html\r\n\r\n<p>\r\n--------------------------KfE2OASXT8SLr9i2omXYhW--\r\n"
+  ],
+  "-F noms délicats": [
+    "POST /a HTTP/1.1\r\nHost: HOTE\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\nContent-Length: 447\r\nContent-Type: multipart/form-data; boundary=------------------------C9CVsiUUIrmmh6p0MjajQK\r\n\r\n--------------------------C9CVsiUUIrmmh6p0MjajQK\r\nContent-Disposition: form-data; name=\"a%22b\"\r\n\r\n1\r\n--------------------------C9CVsiUUIrmmh6p0MjajQK\r\nContent-Disposition: form-data; name=\"Ã©\"\r\n\r\nx\r\n--------------------------C9CVsiUUIrmmh6p0MjajQK\r\nContent-Disposition: form-data; name=\"q\"\r\n\r\na;b\r\n--------------------------C9CVsiUUIrmmh6p0MjajQK\r\nContent-Disposition: form-data; name=\"z\"\r\n\r\na\r\n--------------------------C9CVsiUUIrmmh6p0MjajQK--\r\n"
+  ],
+  "--form-string": [
+    "POST /a HTTP/1.1\r\nHost: HOTE\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\nContent-Length: 256\r\nContent-Type: multipart/form-data; boundary=------------------------mLyax7loLiisU8cofzHquX\r\n\r\n--------------------------mLyax7loLiisU8cofzHquX\r\nContent-Disposition: form-data; name=\"a\"\r\n\r\n@b;type=c\r\n--------------------------mLyax7loLiisU8cofzHquX\r\nContent-Disposition: form-data; name=\"vide\"\r\n\r\n\r\n--------------------------mLyax7loLiisU8cofzHquX--\r\n"
+  ],
+  "-F avec type charset": [
+    "POST /a HTTP/1.1\r\nHost: HOTE\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\nContent-Length: 190\r\nContent-Type: multipart/form-data; boundary=------------------------5H96IaF0uvDgHl6gvq5sNB\r\n\r\n--------------------------5H96IaF0uvDgHl6gvq5sNB\r\nContent-Disposition: form-data; name=\"a\"\r\nContent-Type: text/plain; charset=utf-8\r\n\r\n1\r\n--------------------------5H96IaF0uvDgHl6gvq5sNB--\r\n"
+  ],
+  "-u": [
+    "GET /a HTTP/1.1\r\nHost: HOTE\r\nAuthorization: Basic YWRhOnNlY3JldDpkZXV4\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\n\r\n"
+  ],
+  "-u collé": [
+    "GET /a HTTP/1.1\r\nHost: HOTE\r\nAuthorization: Basic YWRhOng=\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\n\r\n"
+  ],
+  "-u sans mot de passe": [
+    "GET /a HTTP/1.1\r\nHost: HOTE\r\nAuthorization: Basic c2tfbGl2ZV8xMjM6\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\n\r\n"
+  ],
+  "-u accentué": [
+    "GET /a HTTP/1.1\r\nHost: HOTE\r\nAuthorization: Basic YWTDqTrDqXTDqQ==\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\n\r\n"
+  ],
+  "identifiants dans l'adresse": [
+    "GET /a HTTP/1.1\r\nHost: HOTE\r\nAuthorization: Basic YWRhOm1vdEBkZSBwYXNzZQ==\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\n\r\n"
+  ],
+  "identifiants dans l'adresse sans schéma": [
+    "GET /a HTTP/1.1\r\nHost: HOTE\r\nAuthorization: Basic YWRhOm1vdA==\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\n\r\n"
+  ],
+  "nom seul dans l'adresse": [
+    "GET /a HTTP/1.1\r\nHost: HOTE\r\nAuthorization: Basic amV0b246\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\n\r\n"
+  ],
+  "-u et identifiants dans l'adresse": [
+    "GET /a HTTP/1.1\r\nHost: HOTE\r\nAuthorization: Basic dW46MQ==\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\n\r\n"
+  ],
+  "-u et Authorization": [
+    "GET /a HTTP/1.1\r\nHost: HOTE\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\nAuthorization: Bearer abc.def\r\n\r\n"
+  ],
+  "--oauth2-bearer": [
+    "GET /a HTTP/1.1\r\nHost: HOTE\r\nAuthorization: Bearer abc.def\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\n\r\n"
+  ],
+  "Authorization Basic": [
+    "GET /a HTTP/1.1\r\nHost: HOTE\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\nauthorization: Basic dW46MQ==\r\n\r\n"
+  ],
+  "secrets partout": [
+    "POST /a?token=abc123def&x=1 HTTP/1.1\r\nHost: HOTE\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\nCookie: session=s3ss10n\r\nX-Api-Key: cle123456\r\nContent-Length: 32\r\nContent-Type: application/x-www-form-urlencoded\r\n\r\n{\"password\":\"a\\\"b\\\\u00e9\",\"n\":1}"
+  ],
+  "secrets de formulaire": [
+    "POST /a HTTP/1.1\r\nHost: HOTE\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\nContent-Length: 29\r\nContent-Type: application/x-www-form-urlencoded\r\n\r\nuser=ada&password=a%26b%2Bc+d"
+  ],
+  "sans -L": [
+    "GET /redirige HTTP/1.1\r\nHost: HOTE\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\n\r\n"
+  ],
+  "-L": [
+    "GET /redirige HTTP/1.1\r\nHost: HOTE\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\n\r\n",
+    "GET /arrivee HTTP/1.1\r\nHost: HOTE\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\n\r\n"
+  ],
+  "-L avec corps": [
+    "POST /redirige HTTP/1.1\r\nHost: HOTE\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\nContent-Length: 3\r\nContent-Type: application/x-www-form-urlencoded\r\n\r\na=1",
+    "GET /arrivee HTTP/1.1\r\nHost: HOTE\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\n\r\n"
+  ],
+  "-L avec Authorization": [
+    "GET /redirige HTTP/1.1\r\nHost: HOTE\r\nAuthorization: Basic YWRhOng=\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\n\r\n",
+    "GET /arrivee HTTP/1.1\r\nHost: HOTE\r\nAuthorization: Basic YWRhOng=\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\n\r\n"
+  ],
+  "lignes suivies": [
+    "POST /a HTTP/1.1\r\nHost: HOTE\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\nX-Un: 1\r\nContent-Length: 3\r\nContent-Type: application/x-www-form-urlencoded\r\n\r\na=1"
+  ],
+  "guillemets mêlés": [
+    "POST /a HTTP/1.1\r\nHost: HOTE\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\nContent-Length: 16\r\nContent-Type: application/x-www-form-urlencoded\r\n\r\na=\"b\" $x \\zc'd e"
+  ],
+  "marque de suite perdue": [
+    "POST /a HTTP/1.1\r\nHost: HOTE\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\nX-Un: 1\r\nContent-Length: 3\r\nContent-Type: application/x-www-form-urlencoded\r\n\r\na=1"
+  ],
+  "tube et suite": [
+    "GET /a HTTP/1.1\r\nHost: HOTE\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\n\r\n"
+  ],
+  "espaces insécables et chemin": [
+    "POST /a HTTP/1.1\r\nHost: HOTE\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\nContent-Length: 3\r\nContent-Type: application/x-www-form-urlencoded\r\n\r\na=1"
+  ],
+  "Chrome bash": [
+    "POST /api/v1/clients?tri=nom&filtre[ville]=Paris&q=a%20b%2541 HTTP/1.1\r\nHost: HOTE\r\nCookie: session=abc; theme=sombre\r\nAccept: application/json, text/plain, */*\r\nAccept-Language: fr-FR,fr;q=0.9,en;q=0.8\r\nCache-Control: no-cache\r\nConnection: keep-alive\r\nContent-Type: application/json\r\nOrigin: http://localhost:3000\r\nReferer: http://localhost:3000/\r\nSec-Fetch-Mode: cors\r\nUser-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/147.0.0.0 Safari/537.36\r\nX-Vide:\r\nsec-ch-ua: \"Chromium\";v=\"147\", \"Not.A/Brand\";v=\"8\"\r\nsec-ch-ua-platform: \"Linux\"\r\nContent-Length: 96\r\n\r\n{\"nom\":\"L'Ã©tÃ©\",\"note\":\"un\\ndeux \\\"trois\\\" 100% %41 $x `y` !\",\"chemin\":\"C:\\\\tmp\",\"t\":\"{{nom}}\"}"
+  ],
+  "Chrome cmd": [
+    "POST /api/v1/clients?tri=nom&filtre[ville]=Paris&q=a%20b%2541 HTTP/1.1\r\nHost: HOTE\r\nCookie: session=abc; theme=sombre\r\nAccept: application/json, text/plain, */*\r\nAccept-Language: fr-FR,fr;q=0.9,en;q=0.8\r\nCache-Control: no-cache\r\nConnection: keep-alive\r\nContent-Type: application/json\r\nOrigin: http://localhost:3000\r\nReferer: http://localhost:3000/\r\nSec-Fetch-Mode: cors\r\nUser-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/147.0.0.0 Safari/537.36\r\nX-Vide:\r\nsec-ch-ua: \"Chromium\";v=\"147\", \"Not.A/Brand\";v=\"8\"\r\nsec-ch-ua-platform: \"Linux\"\r\nContent-Length: 94\r\n\r\n{\"nom\":\"L'ete\",\"note\":\"un\\ndeux \\\"trois\\\" 100% %41 $x `y` !\",\"chemin\":\"C:\\\\tmp\",\"t\":\"{{nom}}\"}"
+  ],
+  "Edge bash": [
+    "POST /api/v1/clients?tri=nom&filtre%5Bville%5D=Paris&q=a%20b%2541 HTTP/1.1\r\nHost: HOTE\r\nAccept-Encoding: deflate, gzip, br, zstd\r\nAccept: application/json, text/plain, */*\r\nAccept-Language: fr-FR,fr;q=0.9,en;q=0.8\r\nCache-Control: no-cache\r\nConnection: keep-alive\r\nContent-Type: application/json\r\nOrigin: http://localhost:3000\r\nReferer: http://localhost:3000/\r\nSec-Fetch-Mode: cors\r\nUser-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/147.0.0.0 Safari/537.36\r\nX-Vide:\r\nsec-ch-ua: \"Chromium\";v=\"147\", \"Not.A/Brand\";v=\"8\"\r\nsec-ch-ua-platform: \"Linux\"\r\nCookie: session=abc; theme=sombre\r\nContent-Length: 96\r\n\r\n{\"nom\":\"L'Ã©tÃ©\",\"note\":\"un\\ndeux \\\"trois\\\" 100% %41 $x `y` !\",\"chemin\":\"C:\\\\tmp\",\"t\":\"{{nom}}\"}"
+  ],
+  "Chrome cmd, ancienne forme": [
+    "POST /api/v1/clients?tri=nom&filtre%5Bville%5D=Paris&q=a%20b%2541 HTTP/1.1\r\nHost: HOTE\r\nAccept-Encoding: deflate, gzip, br, zstd\r\nAccept: application/json, text/plain, */*\r\nAccept-Language: fr-FR,fr;q=0.9,en;q=0.8\r\nCache-Control: no-cache\r\nConnection: keep-alive\r\nContent-Type: application/json\r\nOrigin: http://localhost:3000\r\nReferer: http://localhost:3000/\r\nSec-Fetch-Mode: cors\r\nUser-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/147.0.0.0 Safari/537.36\r\nX-Vide:\r\nsec-ch-ua: \"Chromium\";v=\"147\", \"Not.A/Brand\";v=\"8\"\r\nsec-ch-ua-platform: \"Linux\"\r\nCookie: session=abc; theme=sombre\r\nContent-Length: 96\r\n\r\n{\"nom\":\"L'Ã©tÃ©\",\"note\":\"un\\ndeux \\\"trois\\\" 100% %41 $x `y` !\",\"chemin\":\"C:\\\\tmp\",\"t\":\"{{nom}}\"}"
+  ],
+  "Firefox POSIX": [
+    "POST /api/v1/clients?tri=nom&filtre%5Bville%5D=Paris&q=a%20b%2541 HTTP/1.1\r\nHost: HOTE\r\nAccept-Encoding: deflate, gzip, br, zstd\r\nAccept: application/json, text/plain, */*\r\nAccept-Language: fr-FR,fr;q=0.9,en;q=0.8\r\nCache-Control: no-cache\r\nConnection: keep-alive\r\nContent-Type: application/json\r\nOrigin: http://localhost:3000\r\nReferer: http://localhost:3000/\r\nSec-Fetch-Mode: cors\r\nUser-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/147.0.0.0 Safari/537.36\r\nsec-ch-ua: \"Chromium\";v=\"147\", \"Not.A/Brand\";v=\"8\"\r\nsec-ch-ua-platform: \"Linux\"\r\nCookie: session=abc; theme=sombre\r\nContent-Length: 96\r\n\r\n{\"nom\":\"L'Ã©tÃ©\",\"note\":\"un\\ndeux \\\"trois\\\" 100% %41 $x `y` !\",\"chemin\":\"C:\\\\tmp\",\"t\":\"{{nom}}\"}"
+  ],
+  "Firefox Windows": [
+    "POST /api/v1/clients?tri=nom&filtre%5Bville%5D=Paris&q=a%20b%2541 HTTP/1.1\r\nHost: HOTE\r\nAccept-Encoding: deflate, gzip, br, zstd\r\nAccept: application/json, text/plain, */*\r\nAccept-Language: fr-FR,fr;q=0.9,en;q=0.8\r\nCache-Control: no-cache\r\nConnection: keep-alive\r\nContent-Type: application/json\r\nOrigin: http://localhost:3000\r\nReferer: http://localhost:3000/\r\nSec-Fetch-Mode: cors\r\nUser-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/147.0.0.0 Safari/537.36\r\nsec-ch-ua: \"Chromium\";v=\"147\", \"Not.A/Brand\";v=\"8\"\r\nsec-ch-ua-platform: \"Linux\"\r\nCookie: session=abc; theme=sombre\r\nContent-Length: 96\r\n\r\n{\"nom\":\"L'Ã©tÃ©\",\"note\":\"un\\ndeux \\\"trois\\\" 100% %41 $x `y` !\",\"chemin\":\"C:\\\\tmp\",\"t\":\"{{nom}}\"}"
+  ],
+  "navigateur, multipart": [
+    "POST /envoi HTTP/1.1\r\nHost: HOTE\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\nContent-Type: multipart/form-data; boundary=----geckoformboundary7e\r\nContent-Length: 107\r\n\r\n------geckoformboundary7e\r\nContent-Disposition: form-data; name=\"nom\"\r\n\r\nAda\r\n------geckoformboundary7e--\r\n"
+  ],
+  "navigateur, émoji": [
+    "POST /a HTTP/1.1\r\nHost: HOTE\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\nContent-Length: 12\r\nContent-Type: application/x-www-form-urlencoded\r\n\r\nð l'Ã©tÃ©"
+  ],
+  "PowerShell": [
+    "POST /a?x=1&y=2 HTTP/1.1\r\nHost: HOTE\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\nX-Titre: l'Ã©tÃ©\r\nX-Prix: 5$\r\nContent-Length: 9\r\nContent-Type: application/x-www-form-urlencoded\r\n\r\n{\"a\":\"b\"}"
+  ],
+  "curl.exe dans cmd": [
+    "POST /a?x=%20b HTTP/1.1\r\nHost: HOTE\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\nX-Un: C:\\\\x\\y\r\nContent-Length: 9\r\nContent-Type: application/x-www-form-urlencoded\r\n\r\n{\"a\":\"b\"}"
+  ],
+  "extrait de Postman": [
+    "PUT /a/42?page=1 HTTP/1.1\r\nHost: HOTE\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\nContent-Type: application/x-www-form-urlencoded\r\nAuthorization: Basic dW46MQ==\r\nContent-Length: 15\r\n\r\na=1&b=deux+mots"
+  ],
+  "extrait de Postman, multipart": [
+    "POST /a HTTP/1.1\r\nHost: HOTE\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\nContent-Length: 302\r\nContent-Type: multipart/form-data; boundary=------------------------rZUp2Ii8bO0G5hJefzjrRa\r\n\r\n--------------------------rZUp2Ii8bO0G5hJefzjrRa\r\nContent-Disposition: form-data; name=\"nom\"\r\n\r\nAda \"L\"\r\n--------------------------rZUp2Ii8bO0G5hJefzjrRa\r\nContent-Disposition: form-data; name=\"f\"; filename=\"notes.txt\"\r\nContent-Type: text/plain\r\n\r\nN\r\n--------------------------rZUp2Ii8bO0G5hJefzjrRa--\r\n"
+  ],
+  "documentation": [
+    "POST /v1/charges HTTP/1.1\r\nHost: HOTE\r\nAuthorization: Basic c2tfdGVzdF9hYmM6\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\nContent-Length: 35\r\nContent-Type: application/x-www-form-urlencoded\r\n\r\namount=2000&metadata[order_id]=6735"
+  ],
+  "-G et échappements en majuscules": [
+    "GET /a%2F?z=%2F&x=%2f&y=%zz%4 HTTP/1.1\r\nHost: HOTE\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\n\r\n"
+  ],
+  "-T, nom accentué": [
+    "PUT /a%2F/?z=%2F HTTP/1.1\r\nHost: HOTE\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\nContent-Length: 1\r\n\r\nX"
+  ],
+  "--json et -G": [
+    "GET /a?{\"a\":1} HTTP/1.1\r\nHost: HOTE\r\nUser-Agent: curl/8.14.1\r\nContent-Type: application/json\r\nAccept: application/json\r\n\r\n"
+  ],
+  "proxy": [
+    "GET http://cible.test/a?b=1 HTTP/1.1\r\nHost: cible.test\r\nProxy-Authorization: Basic YWRhOm1vdEBwYXNzZQ==\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\nProxy-Connection: Keep-Alive\r\nX-Un: 1\r\n\r\n"
+  ],
+  "proxy et --proxy-user": [
+    "GET http://cible.test:8080/a HTTP/1.1\r\nHost: cible.test:8080\r\nProxy-Authorization: Basic YWRhOm1vdA==\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\nProxy-Connection: Keep-Alive\r\n\r\n"
+  ],
+  "-T, nom accentué, sans paramètre": [
+    "PUT /a%2f/%c3%a9%2b%c3%a0.bin HTTP/1.1\r\nHost: HOTE\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\nContent-Length: 1\r\n\r\nX"
+  ],
+  "--json et en-têtes retirés": [
+    "POST /a HTTP/1.1\r\nHost: HOTE\r\nUser-Agent: curl/8.14.1\r\nContent-Length: 2\r\n\r\n{}"
+  ],
+  "--oauth2-bearer et -u": [
+    "GET /a HTTP/1.1\r\nHost: HOTE\r\nAuthorization: Bearer abc.def\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\n\r\n"
+  ],
+  "-I et -d": [
+    "HEAD /a?a=1 HTTP/1.1\r\nHost: HOTE\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\n\r\n"
+  ],
+  "-L et -X POST": [
+    "POST /redirige HTTP/1.1\r\nHost: HOTE\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\nContent-Length: 3\r\nContent-Type: application/x-www-form-urlencoded\r\n\r\na=1",
+    "POST /arrivee HTTP/1.1\r\nHost: HOTE\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\n\r\n"
+  ],
+  "-L et -X PUT": [
+    "PUT /redirige HTTP/1.1\r\nHost: HOTE\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\nContent-Length: 3\r\nContent-Type: application/x-www-form-urlencoded\r\n\r\na=1",
+    "PUT /arrivee HTTP/1.1\r\nHost: HOTE\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\n\r\n"
+  ],
+  "-L et -X GET": [
+    "GET /redirige HTTP/1.1\r\nHost: HOTE\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\n\r\n",
+    "GET /arrivee HTTP/1.1\r\nHost: HOTE\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\n\r\n"
+  ],
+  "extrait de Postman, redirigé": [
+    "POST /redirige HTTP/1.1\r\nHost: HOTE\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\nContent-Type: application/json\r\nContent-Length: 8\r\n\r\n{\"a\": 1}",
+    "POST /arrivee HTTP/1.1\r\nHost: HOTE\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\nContent-Type: application/json\r\n\r\n"
+  ],
+  "Authorization retiré et -u": [
+    "GET /a HTTP/1.1\r\nHost: HOTE\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\n\r\n"
+  ],
+  "Authorization retiré et --oauth2-bearer": [
+    "GET /a HTTP/1.1\r\nHost: HOTE\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\n\r\n"
+  ],
+  "chemin accentué": [
+    "GET /%c3%a9t%c3%a9/%C3%A0/%c3%a0?q=Ã© HTTP/1.1\r\nHost: HOTE\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\n\r\n"
+  ],
+  "chemin accentué, --path-as-is": [
+    "GET /%c3%a9t%c3%a9/../%c3%a0?q=Ã© HTTP/1.1\r\nHost: HOTE\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\n\r\n"
+  ],
+  "chemin accentué, -G": [
+    "GET /%c3%a9t%c3%a9?q=Ã©&b=Ã HTTP/1.1\r\nHost: HOTE\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\n\r\n"
+  ],
+  "chemin accentué, -T vers un dossier": [
+    "PUT /%c3%a9t%c3%a9/envoi.bin HTTP/1.1\r\nHost: HOTE\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\nContent-Length: 3\r\n\r\nxyz"
+  ],
+  "sans schéma, une adresse dans un paramètre": [
+    "GET /a?next=http://x&email=a@b.c HTTP/1.1\r\nHost: HOTE\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\n\r\n"
+  ],
+  "sans schéma, identifiants, une adresse dans un paramètre": [
+    "GET /a?next=http://x/ HTTP/1.1\r\nHost: HOTE\r\nAuthorization: Basic YWRhOm1vdA==\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\n\r\n"
+  ],
+  "identifiants dans l'adresse d'un paramètre": [
+    "GET /api?cb=https://alice:pw@other.example/ HTTP/1.1\r\nHost: HOTE\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\n\r\n"
+  ],
+  "--data-urlencode, @ avant =": [
+    "POST /a?u@v=%c3%a9 HTTP/1.1\r\nHost: HOTE\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\nContent-Length: 19\r\nContent-Type: application/x-www-form-urlencoded\r\n\r\nx@y=1&email=a%40b.c"
+  ],
+  "PowerShell, une ligne": [
+    "POST /a HTTP/1.1\r\nHost: HOTE\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\nContent-Type: application/json\r\nContent-Length: 12\r\n\r\n{\"name\":\"x\"}"
+  ],
+  "PowerShell 5, une ligne": [
+    "POST /a HTTP/1.1\r\nHost: HOTE\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\nContent-Length: 13\r\nContent-Type: application/x-www-form-urlencoded\r\n\r\n{\"nom\":\"x y\"}"
+  ],
+  "secret répété sous des noms banals": [
+    "POST /a?x=abc.def%2B123 HTTP/1.1\r\nHost: HOTE\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\nAuthorization: Bearer abc.def+123\r\nX-Debug: abc.def+123\r\nContent-Length: 22\r\nContent-Type: application/x-www-form-urlencoded\r\n\r\n{\"echo\":\"abc.def+123\"}"
+  ],
+  "noms d'en-tête ailleurs": [
+    "POST /a?authorization=Bearer%20abc&cookie=sid=1 HTTP/1.1\r\nHost: HOTE\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\nX-Authorization: Bearer abc\r\nContent-Length: 276\r\nContent-Type: multipart/form-data; boundary=------------------------GAd3Q5dndXcsViLtBFY1gc\r\n\r\n--------------------------GAd3Q5dndXcsViLtBFY1gc\r\nContent-Disposition: form-data; name=\"Authorization\"\r\n\r\nBearer abc\r\n--------------------------GAd3Q5dndXcsViLtBFY1gc\r\nContent-Disposition: form-data; name=\"cookie\"\r\n\r\nsid=1\r\n--------------------------GAd3Q5dndXcsViLtBFY1gc--\r\n"
+  ],
+  "identifiants d'une base de données": [
+    "POST /a HTTP/1.1\r\nHost: HOTE\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\nContent-Length: 69\r\nContent-Type: application/x-www-form-urlencoded\r\n\r\ndsn=postgres://app:m&t@db:5432/app&url=http://b.test&email=ada@b.test"
+  ],
+  "secrets sur plusieurs lignes": [
+    "POST /a HTTP/1.1\r\nHost: HOTE\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\nContent-Length: 58\r\nContent-Type: application/x-www-form-urlencoded\r\n\r\n[section]\r\nuser = ada\r\npassword=a b&c\nvoir token=\"d e\" ici"
+  ],
+  "cookies banals répétés": [
+    "GET /fr-FR/eu-west-3?region=eu-west-3&tz=Europe/Paris&s=abc123def456 HTTP/1.1\r\nHost: HOTE\r\nUser-Agent: curl/8.14.1\r\nCookie: locale=fr-FR; region=eu-west-3; tz=Europe/Paris; sid=abc123def456\r\naccept: */*\r\n\r\n"
+  ],
+  "mot de passe écrit comme l'hôte": [
+    "GET /a/127.0.0.1 HTTP/1.1\r\nHost: HOTE\r\nAuthorization: Basic YWRhOjEyNy4wLjAuMQ==\r\nUser-Agent: curl/8.14.1\r\nAccept: */*\r\n\r\n"
+  ]
+}

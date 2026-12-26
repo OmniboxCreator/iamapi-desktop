@@ -1,0 +1,640 @@
+{
+ "info": {
+  "_postman_id": "5f1c0a52-7c54-4e52-8a39-3d6a5f0c1b11",
+  "name": "Boutique de l'Atelier",
+  "description": "# Boutique\n\nCollection **inventée** pour les essais.",
+  "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+  "_exporter_id": "123"
+ },
+ "auth": {
+  "type": "bearer",
+  "bearer": [
+   {
+    "key": "token",
+    "value": "{{jeton}}",
+    "type": "string"
+   }
+  ]
+ },
+ "variable": [
+  {
+   "key": "base",
+   "value": "http://HOTE",
+   "type": "string"
+  },
+  {
+   "key": "page",
+   "value": 2,
+   "type": "number"
+  },
+  {
+   "key": "actif",
+   "value": true,
+   "type": "boolean"
+  },
+  {
+   "key": "ancien",
+   "value": "x",
+   "type": "string",
+   "disabled": true
+  },
+  {
+   "id": "5e1f",
+   "key": "filtre",
+   "value": "{\"rayon\":\"poésie\"}",
+   "type": "any"
+  }
+ ],
+ "event": [
+  {
+   "listen": "prerequest",
+   "script": {
+    "type": "text/javascript",
+    "exec": [
+     "pm.variables.set(\"t\", Date.now());"
+    ]
+   }
+  },
+  {
+   "listen": "test",
+   "script": {
+    "type": "text/javascript",
+    "exec": [
+     ""
+    ]
+   }
+  }
+ ],
+ "item": [
+  {
+   "name": "Articles",
+   "description": {
+    "content": "Tout sur les **articles**.",
+    "type": "text/markdown"
+   },
+   "item": [
+    {
+     "name": "Lister",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Accept-Language",
+        "value": "fr",
+        "description": "Langue"
+       },
+       {
+        "key": "X-Ancien",
+        "value": "1",
+        "disabled": true
+       }
+      ],
+      "url": {
+       "raw": "{{base}}/articles?page={{page}}&tri=prix",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "articles"
+       ],
+       "query": [
+        {
+         "key": "page",
+         "value": "{{page}}"
+        },
+        {
+         "key": "tri",
+         "value": "prix",
+         "description": "Ordre"
+        },
+        {
+         "key": "brouillon",
+         "value": "1",
+         "disabled": true
+        }
+       ]
+      },
+      "description": "Une page **d'articles**."
+     },
+     "response": [
+      {
+       "name": "200 OK",
+       "originalRequest": {
+        "method": "GET",
+        "header": [
+         {
+          "key": "Accept",
+          "value": "application/json"
+         }
+        ],
+        "url": {
+         "raw": "{{base}}/articles?page=1",
+         "host": [
+          "{{base}}"
+         ],
+         "path": [
+          "articles"
+         ],
+         "query": [
+          {
+           "key": "page",
+           "value": "1"
+          }
+         ]
+        }
+       },
+       "status": "OK",
+       "code": 200,
+       "_postman_previewlanguage": "json",
+       "header": [
+        {
+         "key": "Content-Type",
+         "value": "application/json"
+        }
+       ],
+       "cookie": [],
+       "body": "{\n  \"id\": 1\n}"
+      },
+      {
+       "name": "Vide",
+       "originalRequest": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base}}/articles"
+       },
+       "status": "No Content",
+       "code": 204,
+       "_postman_previewlanguage": "Text",
+       "header": null,
+       "cookie": [],
+       "body": null
+      }
+     ],
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test(\"répond\", () => pm.response.to.have.status(200));"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "Lire",
+     "request": {
+      "method": "GET",
+      "header": [],
+      "url": {
+       "raw": "{{base}}/articles/:id/avis/:avis",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "articles",
+        ":id",
+        "avis",
+        ":avis"
+       ],
+       "variable": [
+        {
+         "key": "id",
+         "value": "42",
+         "description": "Numéro de l'article"
+        },
+        {
+         "key": "avis",
+         "value": "{{page}}"
+        }
+       ]
+      }
+     },
+     "response": []
+    },
+    {
+     "name": "Créer",
+     "request": {
+      "method": "POST",
+      "header": [],
+      "url": {
+       "raw": "{{base}}/articles",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "articles"
+       ]
+      },
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"nom\": \"Encre\",\n  \"prix\": 4.50\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     },
+     "response": []
+    },
+    {
+     "name": "Brouillons",
+     "item": [
+      {
+       "name": "Publier",
+       "request": {
+        "method": "PUT",
+        "header": [],
+        "url": {
+         "raw": "{{base}}/articles/7",
+         "host": [
+          "{{base}}"
+         ],
+         "path": [
+          "articles",
+          "7"
+         ]
+        },
+        "body": {
+         "mode": "raw",
+         "raw": "publié",
+         "options": {
+          "raw": {
+           "language": "text"
+          }
+         }
+        },
+        "auth": {
+         "type": "noauth"
+        }
+       },
+       "response": []
+      },
+      {
+       "name": "Vide",
+       "item": []
+      }
+     ],
+     "auth": {
+      "type": "basic",
+      "basic": [
+       {
+        "key": "username",
+        "value": "ada",
+        "type": "string"
+       },
+       {
+        "key": "password",
+        "value": "{{mot_de_passe}}",
+        "type": "string"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "Corps",
+   "auth": {
+    "type": "noauth"
+   },
+   "item": [
+    {
+     "name": "XML",
+     "request": {
+      "method": "POST",
+      "header": [],
+      "url": "{{base}}/corps",
+      "body": {
+       "mode": "raw",
+       "raw": "<a b=\"1\">é</a>",
+       "options": {
+        "raw": {
+         "language": "xml"
+        }
+       }
+      }
+     },
+     "response": []
+    },
+    {
+     "name": "HTML",
+     "request": {
+      "method": "POST",
+      "header": [],
+      "url": "{{base}}/corps",
+      "body": {
+       "mode": "raw",
+       "raw": "<p>",
+       "options": {
+        "raw": {
+         "language": "html"
+        }
+       }
+      }
+     },
+     "response": []
+    },
+    {
+     "name": "Sans langage",
+     "request": {
+      "method": "POST",
+      "header": [],
+      "url": "{{base}}/corps",
+      "body": {
+       "mode": "raw",
+       "raw": "abc"
+      }
+     },
+     "response": []
+    },
+    {
+     "name": "Sans langage, type écrit",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": "{{base}}/corps",
+      "body": {
+       "mode": "raw",
+       "raw": "{\"a\":1}"
+      }
+     },
+     "response": []
+    },
+    {
+     "name": "Formulaire",
+     "request": {
+      "method": "POST",
+      "header": [],
+      "url": "{{base}}/corps",
+      "body": {
+       "mode": "urlencoded",
+       "urlencoded": [
+        {
+         "key": "nom",
+         "value": "Ada Lovelace",
+         "type": "text"
+        },
+        {
+         "key": "ville",
+         "value": "Été",
+         "type": "text",
+         "description": "Lieu"
+        },
+        {
+         "key": "off",
+         "value": "1",
+         "type": "text",
+         "disabled": true
+        }
+       ]
+      }
+     },
+     "response": []
+    },
+    {
+     "name": "Multipart",
+     "request": {
+      "method": "POST",
+      "header": [],
+      "url": "{{base}}/corps",
+      "body": {
+       "mode": "formdata",
+       "formdata": [
+        {
+         "key": "légende",
+         "value": "Couverture",
+         "type": "text"
+        },
+        {
+         "key": "méta",
+         "value": "{\"a\":1}",
+         "type": "text",
+         "contentType": "application/json"
+        },
+        {
+         "key": "off",
+         "value": "non",
+         "type": "text",
+         "disabled": true
+        }
+       ]
+      }
+     },
+     "response": []
+    },
+    {
+     "name": "Fichiers",
+     "request": {
+      "method": "POST",
+      "header": [],
+      "url": "{{base}}/corps",
+      "body": {
+       "mode": "formdata",
+       "formdata": [
+        {
+         "key": "un",
+         "type": "file",
+         "src": "/C:/Users/ada/photo.png"
+        },
+        {
+         "key": "deux",
+         "type": "file",
+         "src": [
+          "a.txt",
+          "b.txt"
+         ]
+        },
+        {
+         "key": "aucun",
+         "type": "file",
+         "src": null
+        }
+       ]
+      }
+     },
+     "response": []
+    },
+    {
+     "name": "Binaire",
+     "request": {
+      "method": "POST",
+      "header": [],
+      "url": "{{base}}/corps",
+      "body": {
+       "mode": "file",
+       "file": {
+        "src": "/home/ada/notice.pdf"
+       }
+      }
+     },
+     "response": []
+    },
+    {
+     "name": "Corps vide",
+     "request": {
+      "method": "POST",
+      "header": [],
+      "url": "{{base}}/corps",
+      "body": {
+       "mode": "raw",
+       "raw": ""
+      }
+     },
+     "response": []
+    },
+    {
+     "name": "Corps désactivé",
+     "request": {
+      "method": "POST",
+      "header": [],
+      "url": "{{base}}/corps",
+      "body": {
+       "mode": "raw",
+       "raw": "{\"a\":1}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       },
+       "disabled": true
+      }
+     },
+     "response": []
+    },
+    {
+     "name": "GET avec un corps",
+     "request": {
+      "method": "GET",
+      "header": [],
+      "url": "{{base}}/corps",
+      "body": {
+       "mode": "raw",
+       "raw": "{\"a\":1}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     },
+     "response": []
+    },
+    {
+     "name": "GET avec un corps envoyé",
+     "request": {
+      "method": "GET",
+      "header": [],
+      "url": "{{base}}/corps",
+      "body": {
+       "mode": "raw",
+       "raw": "{\"a\":1}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     },
+     "response": [],
+     "protocolProfileBehavior": {
+      "disableBodyPruning": true
+     }
+    },
+    {
+     "name": "GraphQL",
+     "request": {
+      "method": "POST",
+      "header": [],
+      "url": "{{base}}/graphql",
+      "body": {
+       "mode": "graphql",
+       "graphql": {
+        "query": "query Livre($id: ID!) {\n  livre(id: $id) { titre }\n}",
+        "variables": "{\n  \"id\": \"42\"\n}"
+       }
+      }
+     },
+     "response": []
+    }
+   ]
+  },
+  {
+   "name": "Réglages",
+   "protocolProfileBehavior": {
+    "followRedirects": false
+   },
+   "item": [
+    {
+     "name": "Réglages",
+     "request": {
+      "method": "GET",
+      "header": [],
+      "url": "{{base}}/reglages?q=a b"
+     },
+     "response": [],
+     "protocolProfileBehavior": {
+      "maxRedirects": 3,
+      "disableUrlEncoding": false,
+      "followAuthorizationHeader": true,
+      "disabledSystemHeaders": {
+       "user-agent": true,
+       "accept": true
+      }
+     }
+    },
+    {
+     "name": "Sans contrôle du certificat",
+     "request": {
+      "method": "GET",
+      "header": [],
+      "url": "{{base}}/reglages"
+     },
+     "response": [],
+     "protocolProfileBehavior": {
+      "strictSSL": false,
+      "tlsDisabledProtocols": [
+       "TLSv1"
+      ],
+      "followOriginalHttpMethod": true,
+      "followRedirects": true
+     }
+    }
+   ]
+  },
+  {
+   "name": "Dynamique",
+   "request": {
+    "method": "POST",
+    "header": [],
+    "url": "{{base}}/dynamique?u={{$guid}}",
+    "body": {
+     "mode": "raw",
+     "raw": "{\"a\":\"{{$randomFirstName}}\",\"b\":\"{{$guid}}\"}",
+     "options": {
+      "raw": {
+       "language": "json"
+      }
+     }
+    }
+   },
+   "response": []
+  },
+  {
+   "name": "État",
+   "request": {
+    "method": "GET",
+    "header": [],
+    "url": "{{base}}/etat"
+   },
+   "response": []
+  }
+ ]
+}

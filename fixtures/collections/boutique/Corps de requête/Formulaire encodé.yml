@@ -1,0 +1,29 @@
+info:
+  name: Formulaire encodé
+  type: http
+  seq: 7000
+
+http:
+  method: POST
+  url: "{{host}}/corps"
+  body:
+    type: form-urlencoded
+    data:
+      - name: nom
+        value: Zoé & Cie
+      - name: page
+        value: "2"
+      - name: vide
+        value: ""
+      - name: ancien
+        value: oui
+        description: Retiré en version 2
+        disabled: true
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

@@ -1,0 +1,10 @@
+info:
+  name: Authentifications
+  type: folder
+  seq: 3000
+
+request:
+  auth:
+    type: basic
+    username: dossier
+    password: "{{mot_de_passe}}"

@@ -1,0 +1,16 @@
+name: Production été
+color: "#B02A37"
+variables:
+  - name: host
+    value: https://api.exemple.test
+    description: ""
+  - secret: true
+    name: jeton
+externalSecrets:
+  type: hashicorp-vault-server
+  variables:
+    - name: paiement
+      path: secret/data/boutique
+    - name: ancien
+      path: secret/data/ancien
+      disabled: true

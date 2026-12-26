@@ -1,0 +1,1583 @@
+{
+ "boutique": {
+  "": {
+   "opencollection": "1.0.0",
+   "info": {
+    "name": "Boutique de l'Atelier"
+   },
+   "request": {
+    "auth": {
+     "type": "bearer",
+     "token": "{{jeton}}"
+    },
+    "variables": [
+     {
+      "name": "base",
+      "value": "http://HOTE"
+     },
+     {
+      "name": "page",
+      "value": "2"
+     },
+     {
+      "name": "actif",
+      "value": "true"
+     },
+     {
+      "name": "ancien",
+      "value": "x",
+      "disabled": true
+     },
+     {
+      "name": "filtre",
+      "value": "{\"rayon\":\"poésie\"}"
+     }
+    ],
+    "scripts": [
+     {
+      "type": "before-request",
+      "code": "bru.setVar(\"t\", Date.now());"
+     }
+    ]
+   },
+   "docs": {
+    "content": "# Boutique\n\nCollection **inventée** pour les essais.",
+    "type": "text/markdown"
+   },
+   "bundled": false,
+   "extensions": {}
+  },
+  "Articles": {
+   "info": {
+    "name": "Articles",
+    "type": "folder"
+   },
+   "request": {
+    "auth": "inherit"
+   },
+   "docs": {
+    "content": "Tout sur les **articles**.",
+    "type": "text/markdown"
+   }
+  },
+  "Articles / Lister": {
+   "info": {
+    "name": "Lister",
+    "type": "http",
+    "seq": 1
+   },
+   "http": {
+    "method": "GET",
+    "url": "{{base}}/articles?page={{page}}&tri=prix",
+    "headers": [
+     {
+      "name": "Accept-Language",
+      "value": "fr",
+      "description": "Langue"
+     },
+     {
+      "name": "X-Ancien",
+      "value": "1",
+      "disabled": true
+     }
+    ],
+    "params": [
+     {
+      "name": "page",
+      "value": "{{page}}",
+      "type": "query"
+     },
+     {
+      "name": "tri",
+      "value": "prix",
+      "type": "query",
+      "description": "Ordre"
+     },
+     {
+      "name": "brouillon",
+      "value": "1",
+      "type": "query",
+      "disabled": true
+     }
+    ],
+    "auth": "inherit"
+   },
+   "runtime": {
+    "scripts": [
+     {
+      "type": "after-response",
+      "code": "test(\"répond\", () => expect(res.getStatus()).to.equal(200));"
+     }
+    ]
+   },
+   "settings": {
+    "encodeUrl": true,
+    "timeout": 0,
+    "followRedirects": true,
+    "maxRedirects": 5,
+    "forwardAuthorizationHeader": false
+   },
+   "examples": [
+    {
+     "name": "200 OK",
+     "request": {
+      "url": "{{base}}/articles?page=1",
+      "method": "GET",
+      "headers": [
+       {
+        "name": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "params": [
+       {
+        "name": "page",
+        "value": "1",
+        "type": "query"
+       }
+      ]
+     },
+     "response": {
+      "status": 200,
+      "statusText": "OK",
+      "headers": [
+       {
+        "name": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "body": {
+       "type": "json",
+       "data": "{\n  \"id\": 1\n}"
+      }
+     }
+    },
+    {
+     "name": "Vide",
+     "request": {
+      "url": "{{base}}/articles",
+      "method": "GET"
+     },
+     "response": {
+      "status": 204,
+      "statusText": "No Content",
+      "body": {
+       "type": "text",
+       "data": ""
+      }
+     }
+    }
+   ],
+   "docs": "Une page **d'articles**."
+  },
+  "Articles / Lire": {
+   "info": {
+    "name": "Lire",
+    "type": "http",
+    "seq": 2
+   },
+   "http": {
+    "method": "GET",
+    "url": "{{base}}/articles/:id/avis/:avis",
+    "params": [
+     {
+      "name": "id",
+      "value": "42",
+      "type": "path",
+      "description": "Numéro de l'article"
+     },
+     {
+      "name": "avis",
+      "value": "{{page}}",
+      "type": "path"
+     }
+    ],
+    "auth": "inherit"
+   },
+   "settings": {
+    "encodeUrl": true,
+    "timeout": 0,
+    "followRedirects": true,
+    "maxRedirects": 5,
+    "forwardAuthorizationHeader": false
+   }
+  },
+  "Articles / Créer": {
+   "info": {
+    "name": "Créer",
+    "type": "http",
+    "seq": 3
+   },
+   "http": {
+    "method": "POST",
+    "url": "{{base}}/articles",
+    "body": {
+     "type": "json",
+     "data": "{\n  \"nom\": \"Encre\",\n  \"prix\": 4.50\n}"
+    },
+    "auth": "inherit"
+   },
+   "settings": {
+    "encodeUrl": true,
+    "timeout": 0,
+    "followRedirects": true,
+    "maxRedirects": 5,
+    "forwardAuthorizationHeader": false
+   }
+  },
+  "Articles / Brouillons": {
+   "info": {
+    "name": "Brouillons",
+    "type": "folder"
+   },
+   "request": {
+    "auth": {
+     "type": "basic",
+     "username": "ada",
+     "password": "{{mot_de_passe}}"
+    }
+   }
+  },
+  "Articles / Brouillons / Publier": {
+   "info": {
+    "name": "Publier",
+    "type": "http",
+    "seq": 1
+   },
+   "http": {
+    "method": "PUT",
+    "url": "{{base}}/articles/7",
+    "body": {
+     "type": "text",
+     "data": "publié"
+    }
+   },
+   "settings": {
+    "encodeUrl": true,
+    "timeout": 0,
+    "followRedirects": true,
+    "maxRedirects": 5,
+    "forwardAuthorizationHeader": false
+   }
+  },
+  "Articles / Brouillons / Vide": {
+   "info": {
+    "name": "Vide",
+    "type": "folder"
+   },
+   "request": {
+    "auth": "inherit"
+   }
+  },
+  "Corps": {
+   "info": {
+    "name": "Corps",
+    "type": "folder"
+   }
+  },
+  "Corps / XML": {
+   "info": {
+    "name": "XML",
+    "type": "http",
+    "seq": 1
+   },
+   "http": {
+    "method": "POST",
+    "url": "{{base}}/corps",
+    "body": {
+     "type": "xml",
+     "data": "<a b=\"1\">é</a>"
+    },
+    "auth": "inherit"
+   },
+   "settings": {
+    "encodeUrl": true,
+    "timeout": 0,
+    "followRedirects": true,
+    "maxRedirects": 5,
+    "forwardAuthorizationHeader": false
+   }
+  },
+  "Corps / HTML": {
+   "info": {
+    "name": "HTML",
+    "type": "http",
+    "seq": 2
+   },
+   "http": {
+    "method": "POST",
+    "url": "{{base}}/corps",
+    "body": {
+     "type": "text",
+     "data": "<p>"
+    },
+    "auth": "inherit"
+   },
+   "settings": {
+    "encodeUrl": true,
+    "timeout": 0,
+    "followRedirects": true,
+    "maxRedirects": 5,
+    "forwardAuthorizationHeader": false
+   }
+  },
+  "Corps / Sans langage": {
+   "info": {
+    "name": "Sans langage",
+    "type": "http",
+    "seq": 3
+   },
+   "http": {
+    "method": "POST",
+    "url": "{{base}}/corps",
+    "body": {
+     "type": "text",
+     "data": "abc"
+    },
+    "auth": "inherit"
+   },
+   "settings": {
+    "encodeUrl": true,
+    "timeout": 0,
+    "followRedirects": true,
+    "maxRedirects": 5,
+    "forwardAuthorizationHeader": false
+   }
+  },
+  "Corps / Sans langage, type écrit": {
+   "info": {
+    "name": "Sans langage, type écrit",
+    "type": "http",
+    "seq": 4
+   },
+   "http": {
+    "method": "POST",
+    "url": "{{base}}/corps",
+    "headers": [
+     {
+      "name": "Content-Type",
+      "value": "application/json"
+     }
+    ],
+    "body": {
+     "type": "json",
+     "data": "{\"a\":1}"
+    },
+    "auth": "inherit"
+   },
+   "settings": {
+    "encodeUrl": true,
+    "timeout": 0,
+    "followRedirects": true,
+    "maxRedirects": 5,
+    "forwardAuthorizationHeader": false
+   }
+  },
+  "Corps / Formulaire": {
+   "info": {
+    "name": "Formulaire",
+    "type": "http",
+    "seq": 5
+   },
+   "http": {
+    "method": "POST",
+    "url": "{{base}}/corps",
+    "body": {
+     "type": "form-urlencoded",
+     "data": [
+      {
+       "name": "nom",
+       "value": "Ada Lovelace"
+      },
+      {
+       "name": "ville",
+       "value": "Été",
+       "description": "Lieu"
+      },
+      {
+       "name": "off",
+       "value": "1",
+       "disabled": true
+      }
+     ]
+    },
+    "auth": "inherit"
+   },
+   "settings": {
+    "encodeUrl": true,
+    "timeout": 0,
+    "followRedirects": true,
+    "maxRedirects": 5,
+    "forwardAuthorizationHeader": false
+   }
+  },
+  "Corps / Multipart": {
+   "info": {
+    "name": "Multipart",
+    "type": "http",
+    "seq": 6
+   },
+   "http": {
+    "method": "POST",
+    "url": "{{base}}/corps",
+    "body": {
+     "type": "multipart-form",
+     "data": [
+      {
+       "name": "légende",
+       "type": "text",
+       "value": "Couverture"
+      },
+      {
+       "name": "méta",
+       "type": "text",
+       "value": "{\"a\":1}",
+       "contentType": "application/json"
+      },
+      {
+       "name": "off",
+       "type": "text",
+       "value": "non",
+       "disabled": true
+      }
+     ]
+    },
+    "auth": "inherit"
+   },
+   "settings": {
+    "encodeUrl": true,
+    "timeout": 0,
+    "followRedirects": true,
+    "maxRedirects": 5,
+    "forwardAuthorizationHeader": false
+   }
+  },
+  "Corps / Fichiers": {
+   "info": {
+    "name": "Fichiers",
+    "type": "http",
+    "seq": 7
+   },
+   "http": {
+    "method": "POST",
+    "url": "{{base}}/corps",
+    "body": {
+     "type": "multipart-form",
+     "data": [
+      {
+       "name": "un",
+       "type": "file",
+       "value": [
+        "/C:/Users/ada/photo.png"
+       ]
+      },
+      {
+       "name": "deux",
+       "type": "file",
+       "value": [
+        "a.txt",
+        "b.txt"
+       ]
+      },
+      {
+       "name": "aucun",
+       "type": "file",
+       "value": []
+      }
+     ]
+    },
+    "auth": "inherit"
+   },
+   "settings": {
+    "encodeUrl": true,
+    "timeout": 0,
+    "followRedirects": true,
+    "maxRedirects": 5,
+    "forwardAuthorizationHeader": false
+   }
+  },
+  "Corps / Binaire": {
+   "info": {
+    "name": "Binaire",
+    "type": "http",
+    "seq": 8
+   },
+   "http": {
+    "method": "POST",
+    "url": "{{base}}/corps",
+    "body": {
+     "type": "file",
+     "data": [
+      {
+       "filePath": "/home/ada/notice.pdf",
+       "contentType": "application/pdf",
+       "selected": true
+      }
+     ]
+    },
+    "auth": "inherit"
+   },
+   "settings": {
+    "encodeUrl": true,
+    "timeout": 0,
+    "followRedirects": true,
+    "maxRedirects": 5,
+    "forwardAuthorizationHeader": false
+   }
+  },
+  "Corps / Corps vide": {
+   "info": {
+    "name": "Corps vide",
+    "type": "http",
+    "seq": 9
+   },
+   "http": {
+    "method": "POST",
+    "url": "{{base}}/corps",
+    "body": {
+     "type": "text",
+     "data": ""
+    },
+    "auth": "inherit"
+   },
+   "settings": {
+    "encodeUrl": true,
+    "timeout": 0,
+    "followRedirects": true,
+    "maxRedirects": 5,
+    "forwardAuthorizationHeader": false
+   }
+  },
+  "Corps / Corps désactivé": {
+   "info": {
+    "name": "Corps désactivé",
+    "type": "http",
+    "seq": 10
+   },
+   "http": {
+    "method": "POST",
+    "url": "{{base}}/corps",
+    "body": {
+     "type": "json",
+     "data": "{\"a\":1}"
+    },
+    "auth": "inherit"
+   },
+   "settings": {
+    "encodeUrl": true,
+    "timeout": 0,
+    "followRedirects": true,
+    "maxRedirects": 5,
+    "forwardAuthorizationHeader": false
+   }
+  },
+  "Corps / GET avec un corps": {
+   "info": {
+    "name": "GET avec un corps",
+    "type": "http",
+    "seq": 11
+   },
+   "http": {
+    "method": "GET",
+    "url": "{{base}}/corps",
+    "body": {
+     "type": "json",
+     "data": "{\"a\":1}"
+    },
+    "auth": "inherit"
+   },
+   "settings": {
+    "encodeUrl": true,
+    "timeout": 0,
+    "followRedirects": true,
+    "maxRedirects": 5,
+    "forwardAuthorizationHeader": false
+   }
+  },
+  "Corps / GET avec un corps envoyé": {
+   "info": {
+    "name": "GET avec un corps envoyé",
+    "type": "http",
+    "seq": 12
+   },
+   "http": {
+    "method": "GET",
+    "url": "{{base}}/corps",
+    "body": {
+     "type": "json",
+     "data": "{\"a\":1}"
+    },
+    "auth": "inherit"
+   },
+   "settings": {
+    "encodeUrl": true,
+    "timeout": 0,
+    "followRedirects": true,
+    "maxRedirects": 5,
+    "forwardAuthorizationHeader": false
+   }
+  },
+  "Corps / GraphQL": {
+   "info": {
+    "name": "GraphQL",
+    "type": "graphql",
+    "seq": 13
+   },
+   "graphql": {
+    "method": "POST",
+    "url": "{{base}}/graphql",
+    "body": {
+     "query": "query Livre($id: ID!) {\n  livre(id: $id) { titre }\n}",
+     "variables": "{\n  \"id\": \"42\"\n}"
+    },
+    "auth": "inherit"
+   },
+   "settings": {
+    "encodeUrl": true,
+    "timeout": 0,
+    "followRedirects": true,
+    "maxRedirects": 5,
+    "forwardAuthorizationHeader": false
+   }
+  },
+  "Réglages": {
+   "info": {
+    "name": "Réglages",
+    "type": "folder"
+   },
+   "request": {
+    "auth": "inherit"
+   }
+  },
+  "Réglages / Réglages": {
+   "info": {
+    "name": "Réglages",
+    "type": "http",
+    "seq": 1
+   },
+   "http": {
+    "method": "GET",
+    "url": "{{base}}/reglages?q=a b",
+    "auth": "inherit"
+   },
+   "settings": {
+    "encodeUrl": true,
+    "timeout": 0,
+    "followRedirects": true,
+    "maxRedirects": 3,
+    "forwardAuthorizationHeader": true,
+    "omitHeaders": [
+     "user-agent",
+     "accept"
+    ]
+   }
+  },
+  "Réglages / Sans contrôle du certificat": {
+   "info": {
+    "name": "Sans contrôle du certificat",
+    "type": "http",
+    "seq": 2
+   },
+   "http": {
+    "method": "GET",
+    "url": "{{base}}/reglages",
+    "auth": "inherit"
+   },
+   "settings": {
+    "encodeUrl": true,
+    "timeout": 0,
+    "followRedirects": true,
+    "maxRedirects": 5,
+    "forwardAuthorizationHeader": false
+   }
+  },
+  "Dynamique": {
+   "info": {
+    "name": "Dynamique",
+    "type": "http",
+    "seq": 4
+   },
+   "http": {
+    "method": "POST",
+    "url": "{{base}}/dynamique?u={{$guid}}",
+    "body": {
+     "type": "json",
+     "data": "{\"a\":\"{{$randomFirstName}}\",\"b\":\"{{$guid}}\"}"
+    },
+    "auth": "inherit"
+   },
+   "settings": {
+    "encodeUrl": true,
+    "timeout": 0,
+    "followRedirects": true,
+    "maxRedirects": 5,
+    "forwardAuthorizationHeader": false
+   }
+  },
+  "État": {
+   "info": {
+    "name": "État",
+    "type": "http",
+    "seq": 5
+   },
+   "http": {
+    "method": "GET",
+    "url": "{{base}}/etat",
+    "auth": "inherit"
+   },
+   "settings": {
+    "encodeUrl": true,
+    "timeout": 0,
+    "followRedirects": true,
+    "maxRedirects": 5,
+    "forwardAuthorizationHeader": false
+   }
+  }
+ },
+ "ancienne": {
+  "": {
+   "opencollection": "1.0.0",
+   "info": {
+    "name": "Ancienne"
+   },
+   "request": {
+    "auth": {
+     "type": "basic",
+     "username": "ada",
+     "password": "{{mdp}}"
+    },
+    "variables": [
+     {
+      "name": "",
+      "value": "http://HOTE"
+     }
+    ]
+   },
+   "docs": {
+    "content": "Écrite en 2.0",
+    "type": "text/markdown"
+   },
+   "bundled": false,
+   "extensions": {}
+  },
+  "En-têtes en texte": {
+   "info": {
+    "name": "En-têtes en texte",
+    "type": "http",
+    "seq": 2
+   },
+   "http": {
+    "method": "GET",
+    "url": "{{hote}}/entetes",
+    "headers": [
+     {
+      "name": "X-Un",
+      "value": "1"
+     },
+     {
+      "name": "X-Deux",
+      "value": "a:b"
+     }
+    ],
+    "auth": "inherit"
+   },
+   "settings": {
+    "encodeUrl": true,
+    "timeout": 0,
+    "followRedirects": true,
+    "maxRedirects": 5,
+    "forwardAuthorizationHeader": false
+   }
+  },
+  "Chemin en objets": {
+   "info": {
+    "name": "Chemin en objets",
+    "type": "http",
+    "seq": 4
+   },
+   "http": {
+    "method": "GET",
+    "url": "http://HOTE/[object Object]/liste",
+    "auth": "inherit"
+   },
+   "settings": {
+    "encodeUrl": true,
+    "timeout": 0,
+    "followRedirects": true,
+    "maxRedirects": 5,
+    "forwardAuthorizationHeader": false
+   }
+  },
+  "Clé": {
+   "info": {
+    "name": "Clé",
+    "type": "folder"
+   },
+   "request": {
+    "auth": {
+     "type": "apikey",
+     "key": "cle",
+     "value": "{{cle_api}}",
+     "placement": "query"
+    }
+   }
+  },
+  "Clé / Dans l'adresse": {
+   "info": {
+    "name": "Dans l'adresse",
+    "type": "http",
+    "seq": 1
+   },
+   "http": {
+    "method": "GET",
+    "url": "{{hote}}/cle",
+    "auth": "inherit"
+   },
+   "settings": {
+    "encodeUrl": true,
+    "timeout": 0,
+    "followRedirects": true,
+    "maxRedirects": 5,
+    "forwardAuthorizationHeader": false
+   }
+  },
+  "Jeton": {
+   "info": {
+    "name": "Jeton",
+    "type": "http",
+    "seq": 6
+   },
+   "http": {
+    "method": "GET",
+    "url": "{{hote}}/jeton",
+    "auth": {
+     "type": "bearer",
+     "token": "{{jeton}}"
+    }
+   },
+   "settings": {
+    "encodeUrl": true,
+    "timeout": 0,
+    "followRedirects": true,
+    "maxRedirects": 5,
+    "forwardAuthorizationHeader": false
+   }
+  },
+  "Formulaire": {
+   "info": {
+    "name": "Formulaire",
+    "type": "http",
+    "seq": 7
+   },
+   "http": {
+    "method": "POST",
+    "url": "{{hote}}/f",
+    "body": {
+     "type": "form-urlencoded",
+     "data": [
+      {
+       "name": "a",
+       "value": "1"
+      }
+     ]
+    },
+    "auth": "inherit"
+   },
+   "settings": {
+    "encodeUrl": true,
+    "timeout": 0,
+    "followRedirects": true,
+    "maxRedirects": 5,
+    "forwardAuthorizationHeader": false
+   }
+  }
+ },
+ "authentifications": {
+  "": {
+   "opencollection": "1.0.0",
+   "info": {
+    "name": "Authentifications"
+   },
+   "bundled": false,
+   "extensions": {}
+  },
+  "Aucune": {
+   "info": {
+    "name": "Aucune",
+    "type": "http",
+    "seq": 1
+   },
+   "http": {
+    "method": "GET",
+    "url": "http://HOTE/prive"
+   },
+   "settings": {
+    "encodeUrl": true,
+    "timeout": 0,
+    "followRedirects": true,
+    "maxRedirects": 5,
+    "forwardAuthorizationHeader": false
+   }
+  },
+  "Basic": {
+   "info": {
+    "name": "Basic",
+    "type": "http",
+    "seq": 2
+   },
+   "http": {
+    "method": "GET",
+    "url": "http://HOTE/prive",
+    "auth": {
+     "type": "basic",
+     "username": "ada",
+     "password": "{{mdp}}"
+    }
+   },
+   "settings": {
+    "encodeUrl": true,
+    "timeout": 0,
+    "followRedirects": true,
+    "maxRedirects": 5,
+    "forwardAuthorizationHeader": false
+   }
+  },
+  "Bearer": {
+   "info": {
+    "name": "Bearer",
+    "type": "http",
+    "seq": 3
+   },
+   "http": {
+    "method": "GET",
+    "url": "http://HOTE/prive",
+    "auth": {
+     "type": "bearer",
+     "token": "{{jeton}}"
+    }
+   },
+   "settings": {
+    "encodeUrl": true,
+    "timeout": 0,
+    "followRedirects": true,
+    "maxRedirects": 5,
+    "forwardAuthorizationHeader": false
+   }
+  },
+  "Clé en en-tête": {
+   "info": {
+    "name": "Clé en en-tête",
+    "type": "http",
+    "seq": 4
+   },
+   "http": {
+    "method": "GET",
+    "url": "http://HOTE/prive",
+    "auth": {
+     "type": "apikey",
+     "key": "X-Cle",
+     "value": "{{cle}}",
+     "placement": "header"
+    }
+   },
+   "settings": {
+    "encodeUrl": true,
+    "timeout": 0,
+    "followRedirects": true,
+    "maxRedirects": 5,
+    "forwardAuthorizationHeader": false
+   }
+  },
+  "Clé dans l'adresse": {
+   "info": {
+    "name": "Clé dans l'adresse",
+    "type": "http",
+    "seq": 5
+   },
+   "http": {
+    "method": "GET",
+    "url": "http://HOTE/prive",
+    "auth": {
+     "type": "apikey",
+     "key": "cle",
+     "value": "{{cle}}",
+     "placement": "query"
+    }
+   },
+   "settings": {
+    "encodeUrl": true,
+    "timeout": 0,
+    "followRedirects": true,
+    "maxRedirects": 5,
+    "forwardAuthorizationHeader": false
+   }
+  },
+  "Clé sans place": {
+   "info": {
+    "name": "Clé sans place",
+    "type": "http",
+    "seq": 6
+   },
+   "http": {
+    "method": "GET",
+    "url": "http://HOTE/prive",
+    "auth": {
+     "type": "apikey",
+     "key": "X-Cle",
+     "value": "{{cle}}",
+     "placement": "header"
+    }
+   },
+   "settings": {
+    "encodeUrl": true,
+    "timeout": 0,
+    "followRedirects": true,
+    "maxRedirects": 5,
+    "forwardAuthorizationHeader": false
+   }
+  },
+  "Digest": {
+   "info": {
+    "name": "Digest",
+    "type": "http",
+    "seq": 7
+   },
+   "http": {
+    "method": "GET",
+    "url": "http://HOTE/prive",
+    "auth": {
+     "type": "digest",
+     "username": "ada",
+     "password": "{{mdp}}"
+    }
+   },
+   "settings": {
+    "encodeUrl": true,
+    "timeout": 0,
+    "followRedirects": true,
+    "maxRedirects": 5,
+    "forwardAuthorizationHeader": false
+   }
+  },
+  "NTLM": {
+   "info": {
+    "name": "NTLM",
+    "type": "http",
+    "seq": 8
+   },
+   "http": {
+    "method": "GET",
+    "url": "http://HOTE/prive",
+    "auth": {
+     "type": "ntlm",
+     "username": "ada",
+     "password": "{{mdp}}",
+     "domain": "ATELIER"
+    }
+   },
+   "settings": {
+    "encodeUrl": true,
+    "timeout": 0,
+    "followRedirects": true,
+    "maxRedirects": 5,
+    "forwardAuthorizationHeader": false
+   }
+  },
+  "AWS": {
+   "info": {
+    "name": "AWS",
+    "type": "http",
+    "seq": 9
+   },
+   "http": {
+    "method": "GET",
+    "url": "http://HOTE/prive",
+    "auth": {
+     "type": "awsv4",
+     "accessKeyId": "{{aws_id}}",
+     "secretAccessKey": "{{aws_secret}}",
+     "sessionToken": "{{aws_session}}",
+     "service": "execute-api",
+     "region": "eu-west-3",
+     "profileName": ""
+    }
+   },
+   "settings": {
+    "encodeUrl": true,
+    "timeout": 0,
+    "followRedirects": true,
+    "maxRedirects": 5,
+    "forwardAuthorizationHeader": false
+   }
+  },
+  "OAuth 1": {
+   "info": {
+    "name": "OAuth 1",
+    "type": "http",
+    "seq": 10
+   },
+   "http": {
+    "method": "GET",
+    "url": "http://HOTE/prive",
+    "auth": {
+     "type": "oauth1",
+     "consumerKey": "boutique",
+     "consumerSecret": "{{o1}}",
+     "accessToken": "{{t}}",
+     "accessTokenSecret": "{{ts}}",
+     "signatureMethod": "HMAC-SHA256",
+     "version": "1.0",
+     "placement": "header",
+     "includeBodyHash": true
+    }
+   },
+   "settings": {
+    "encodeUrl": true,
+    "timeout": 0,
+    "followRedirects": true,
+    "maxRedirects": 5,
+    "forwardAuthorizationHeader": false
+   }
+  },
+  "OAuth 2, identifiants du client": {
+   "info": {
+    "name": "OAuth 2, identifiants du client",
+    "type": "http",
+    "seq": 11
+   },
+   "http": {
+    "method": "GET",
+    "url": "http://HOTE/prive",
+    "auth": {
+     "type": "oauth2",
+     "flow": "client_credentials",
+     "accessTokenUrl": "http://HOTE/jeton",
+     "credentials": {
+      "clientId": "boutique",
+      "clientSecret": "{{o2}}",
+      "placement": "basic_auth_header"
+     },
+     "scope": "lire écrire",
+     "tokenConfig": {
+      "id": "essai",
+      "placement": {
+       "header": "Bearer"
+      },
+      "source": "access_token"
+     },
+     "settings": {
+      "autoRefreshToken": false
+     }
+    }
+   },
+   "settings": {
+    "encodeUrl": true,
+    "timeout": 0,
+    "followRedirects": true,
+    "maxRedirects": 5,
+    "forwardAuthorizationHeader": false
+   }
+  },
+  "OAuth 2, mot de passe": {
+   "info": {
+    "name": "OAuth 2, mot de passe",
+    "type": "http",
+    "seq": 12
+   },
+   "http": {
+    "method": "GET",
+    "url": "http://HOTE/prive",
+    "auth": {
+     "type": "oauth2",
+     "flow": "resource_owner_password_credentials",
+     "accessTokenUrl": "http://HOTE/jeton",
+     "credentials": {
+      "clientId": "boutique",
+      "clientSecret": "{{o2}}",
+      "placement": "body"
+     },
+     "resourceOwner": {
+      "username": "ada",
+      "password": "{{mdp}}"
+     },
+     "tokenConfig": {
+      "placement": {
+       "query": "access_token"
+      },
+      "source": "access_token"
+     },
+     "settings": {
+      "autoRefreshToken": false
+     }
+    }
+   },
+   "settings": {
+    "encodeUrl": true,
+    "timeout": 0,
+    "followRedirects": true,
+    "maxRedirects": 5,
+    "forwardAuthorizationHeader": false
+   }
+  },
+  "OAuth 2, code": {
+   "info": {
+    "name": "OAuth 2, code",
+    "type": "http",
+    "seq": 13
+   },
+   "http": {
+    "method": "GET",
+    "url": "http://HOTE/prive",
+    "auth": {
+     "type": "oauth2",
+     "flow": "authorization_code",
+     "authorizationUrl": "http://HOTE/autoriser",
+     "accessTokenUrl": "http://HOTE/jeton",
+     "callbackUrl": "http://127.0.0.1:8990/retour",
+     "credentials": {
+      "clientId": "boutique",
+      "clientSecret": "{{o2}}",
+      "placement": "basic_auth_header"
+     },
+     "scope": "lire",
+     "state": "abc",
+     "pkce": {
+      "disabled": true
+     },
+     "tokenConfig": {
+      "placement": {
+       "header": "Bearer"
+      },
+      "source": "access_token"
+     },
+     "settings": {
+      "autoFetchToken": true,
+      "autoRefreshToken": false
+     }
+    }
+   },
+   "settings": {
+    "encodeUrl": true,
+    "timeout": 0,
+    "followRedirects": true,
+    "maxRedirects": 5,
+    "forwardAuthorizationHeader": false
+   }
+  },
+  "OAuth 2, code avec PKCE": {
+   "info": {
+    "name": "OAuth 2, code avec PKCE",
+    "type": "http",
+    "seq": 14
+   },
+   "http": {
+    "method": "GET",
+    "url": "http://HOTE/prive",
+    "auth": {
+     "type": "oauth2",
+     "flow": "authorization_code",
+     "authorizationUrl": "http://HOTE/autoriser",
+     "accessTokenUrl": "http://HOTE/jeton",
+     "refreshTokenUrl": "http://HOTE/renouveler",
+     "callbackUrl": "http://127.0.0.1:8990/retour",
+     "credentials": {
+      "clientId": "boutique",
+      "placement": "basic_auth_header"
+     },
+     "additionalParameters": {
+      "authorizationRequest": [
+       {
+        "name": "langue",
+        "placement": "query",
+        "value": "fr"
+       },
+       {
+        "name": "off",
+        "placement": "header",
+        "value": "1"
+       }
+      ],
+      "accessTokenRequest": [
+       {
+        "name": "audience",
+        "placement": "body",
+        "value": "catalogue"
+       }
+      ]
+     },
+     "pkce": {},
+     "tokenConfig": {
+      "placement": {
+       "header": "Bearer"
+      },
+      "source": "access_token"
+     },
+     "settings": {
+      "autoFetchToken": true,
+      "autoRefreshToken": false
+     }
+    }
+   },
+   "settings": {
+    "encodeUrl": true,
+    "timeout": 0,
+    "followRedirects": true,
+    "maxRedirects": 5,
+    "forwardAuthorizationHeader": false
+   }
+  },
+  "OAuth 2, implicite": {
+   "info": {
+    "name": "OAuth 2, implicite",
+    "type": "http",
+    "seq": 15
+   },
+   "http": {
+    "method": "GET",
+    "url": "http://HOTE/prive",
+    "auth": {
+     "type": "oauth2",
+     "flow": "implicit",
+     "authorizationUrl": "http://HOTE/autoriser",
+     "callbackUrl": "http://127.0.0.1:8990/retour",
+     "credentials": {
+      "clientId": "boutique"
+     },
+     "tokenConfig": {
+      "placement": {
+       "header": "Bearer"
+      },
+      "source": "access_token"
+     },
+     "settings": {
+      "autoFetchToken": true
+     }
+    }
+   },
+   "settings": {
+    "encodeUrl": true,
+    "timeout": 0,
+    "followRedirects": true,
+    "maxRedirects": 5,
+    "forwardAuthorizationHeader": false
+   }
+  },
+  "OAuth 2, jeton collé": {
+   "info": {
+    "name": "OAuth 2, jeton collé",
+    "type": "http",
+    "seq": 16
+   },
+   "http": {
+    "method": "GET",
+    "url": "http://HOTE/prive",
+    "auth": {
+     "type": "oauth2",
+     "flow": "client_credentials",
+     "credentials": {
+      "placement": "basic_auth_header"
+     },
+     "tokenConfig": {
+      "placement": {
+       "header": "Bearer"
+      },
+      "source": "access_token"
+     },
+     "settings": {
+      "autoRefreshToken": false
+     }
+    }
+   },
+   "settings": {
+    "encodeUrl": true,
+    "timeout": 0,
+    "followRedirects": true,
+    "maxRedirects": 5,
+    "forwardAuthorizationHeader": false
+   }
+  },
+  "Hawk": {
+   "info": {
+    "name": "Hawk",
+    "type": "http",
+    "seq": 17
+   },
+   "http": {
+    "method": "GET",
+    "url": "http://HOTE/prive"
+   },
+   "settings": {
+    "encodeUrl": true,
+    "timeout": 0,
+    "followRedirects": true,
+    "maxRedirects": 5,
+    "forwardAuthorizationHeader": false
+   }
+  },
+  "JWT": {
+   "info": {
+    "name": "JWT",
+    "type": "http",
+    "seq": 18
+   },
+   "http": {
+    "method": "GET",
+    "url": "http://HOTE/prive"
+   },
+   "settings": {
+    "encodeUrl": true,
+    "timeout": 0,
+    "followRedirects": true,
+    "maxRedirects": 5,
+    "forwardAuthorizationHeader": false
+   }
+  },
+  "ASAP": {
+   "info": {
+    "name": "ASAP",
+    "type": "http",
+    "seq": 19
+   },
+   "http": {
+    "method": "GET",
+    "url": "http://HOTE/prive"
+   },
+   "settings": {
+    "encodeUrl": true,
+    "timeout": 0,
+    "followRedirects": true,
+    "maxRedirects": 5,
+    "forwardAuthorizationHeader": false
+   }
+  },
+  "EdgeGrid": {
+   "info": {
+    "name": "EdgeGrid",
+    "type": "http",
+    "seq": 20
+   },
+   "http": {
+    "method": "GET",
+    "url": "http://HOTE/prive",
+    "auth": {
+     "type": "akamai-edgegrid",
+     "accessToken": "{{e}}",
+     "clientToken": "{{ct}}",
+     "clientSecret": "{{cs}}",
+     "nonce": "",
+     "timestamp": "",
+     "baseURL": "{{base}}",
+     "headersToSign": ""
+    }
+   },
+   "settings": {
+    "encodeUrl": true,
+    "timeout": 0,
+    "followRedirects": true,
+    "maxRedirects": 5,
+    "forwardAuthorizationHeader": false
+   }
+  },
+  "Inconnue": {
+   "info": {
+    "name": "Inconnue",
+    "type": "http",
+    "seq": 21
+   },
+   "http": {
+    "method": "GET",
+    "url": "http://HOTE/prive"
+   },
+   "settings": {
+    "encodeUrl": true,
+    "timeout": 0,
+    "followRedirects": true,
+    "maxRedirects": 5,
+    "forwardAuthorizationHeader": false
+   }
+  },
+  "Sans type": {
+   "info": {
+    "name": "Sans type",
+    "type": "http",
+    "seq": 22
+   },
+   "http": {
+    "method": "GET",
+    "url": "http://HOTE/prive"
+   },
+   "settings": {
+    "encodeUrl": true,
+    "timeout": 0,
+    "followRedirects": true,
+    "maxRedirects": 5,
+    "forwardAuthorizationHeader": false
+   }
+  },
+  "Héritée": {
+   "info": {
+    "name": "Héritée",
+    "type": "http",
+    "seq": 23
+   },
+   "http": {
+    "method": "GET",
+    "url": "http://HOTE/prive",
+    "auth": "inherit"
+   },
+   "settings": {
+    "encodeUrl": true,
+    "timeout": 0,
+    "followRedirects": true,
+    "maxRedirects": 5,
+    "forwardAuthorizationHeader": false
+   }
+  }
+ },
+ "environnement": {
+  "name": "Recette: EU",
+  "variables": [
+   {
+    "name": "base",
+    "value": "http://HOTE"
+   },
+   {
+    "secret": true,
+    "name": "jeton"
+   },
+   {
+    "name": "access_token",
+    "value": "SENT-env-2"
+   },
+   {
+    "name": "ancien",
+    "value": "x",
+    "disabled": true
+   },
+   {
+    "secret": true,
+    "name": "mdp"
+   },
+   {
+    "name": "date",
+    "value": "{{$isoTimestamp}}"
+   },
+   {
+    "name": "n",
+    "value": "3"
+   },
+   {
+    "name": "double",
+    "value": "1"
+   },
+   {
+    "name": "double",
+    "value": "2"
+   },
+   {
+    "name": "lien",
+    "value": "https://ada:SENT-env-3@a.test/{{n}}"
+   }
+  ]
+ }
+}

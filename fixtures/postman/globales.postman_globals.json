@@ -1,0 +1,13 @@
+{
+ "id": "2",
+ "values": [
+  {
+   "key": "langue",
+   "value": "fr",
+   "type": "default",
+   "enabled": true
+  }
+ ],
+ "name": "Mon espace Globals",
+ "_postman_variable_scope": "globals"
+}

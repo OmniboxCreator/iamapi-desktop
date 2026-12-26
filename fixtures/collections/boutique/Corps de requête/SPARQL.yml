@@ -1,0 +1,23 @@
+info:
+  name: SPARQL
+  type: http
+  seq: 6000
+
+http:
+  method: POST
+  url: "{{host}}/corps"
+  body:
+    type: sparql
+    data: |-
+      PREFIX dc: <http://purl.org/dc/elements/1.1/>
+      SELECT ?titre
+      WHERE { ?livre dc:title ?titre }
+      LIMIT 10
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

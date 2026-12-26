@@ -1,0 +1,22 @@
+{
+ "cle query on": "GET /x?a=%2Bb%2Bc&X-Cle=v%2Ba%2526%25C3%25A9%252B%2525&d=&e=%2528%257E%2529 HTTP/1.1\r\nAccept: application/json, text/plain, */*\r\nUser-Agent: bruno-runtime/4.4.0\r\nAccept-Encoding: gzip, compress, deflate, br\r\nHost: HOTE\r\nConnection: keep-alive\r\n\r\n",
+ "cle query sans query on": "GET /x?a%2Bb=v%2Ba%2526%25C3%25A9%252B%2525 HTTP/1.1\r\nAccept: application/json, text/plain, */*\r\nUser-Agent: bruno-runtime/4.4.0\r\nAccept-Encoding: gzip, compress, deflate, br\r\nHost: HOTE\r\nConnection: keep-alive\r\n\r\n",
+ "cle query fragment on": "GET /x?X-Cle=v%2Ba%2526%25C3%25A9%252B%2525%23f HTTP/1.1\r\nAccept: application/json, text/plain, */*\r\nUser-Agent: bruno-runtime/4.4.0\r\nAccept-Encoding: gzip, compress, deflate, br\r\nHost: HOTE\r\nConnection: keep-alive\r\n\r\n",
+ "cle query off": "GET /x?a=+b+c&X-Cle=v+a%26%C3%A9%2B%25&d=&e=%28%7E%29 HTTP/1.1\r\nAccept: application/json, text/plain, */*\r\nUser-Agent: bruno-runtime/4.4.0\r\nAccept-Encoding: gzip, compress, deflate, br\r\nHost: HOTE\r\nConnection: keep-alive\r\n\r\n",
+ "cle query sans query off": "GET /x?a+b=v+a%26%C3%A9%2B%25 HTTP/1.1\r\nAccept: application/json, text/plain, */*\r\nUser-Agent: bruno-runtime/4.4.0\r\nAccept-Encoding: gzip, compress, deflate, br\r\nHost: HOTE\r\nConnection: keep-alive\r\n\r\n",
+ "cle query fragment off": "GET /x?X-Cle=v+a%26%C3%A9%2B%25 HTTP/1.1\r\nAccept: application/json, text/plain, */*\r\nUser-Agent: bruno-runtime/4.4.0\r\nAccept-Encoding: gzip, compress, deflate, br\r\nHost: HOTE\r\nConnection: keep-alive\r\n\r\n",
+ "cle query valeur vide": "GET /x?a=&X-Cle=null HTTP/1.1\r\nAccept: application/json, text/plain, */*\r\nUser-Agent: bruno-runtime/4.4.0\r\nAccept-Encoding: gzip, compress, deflate, br\r\nHost: HOTE\r\nConnection: keep-alive\r\n\r\n",
+ "cle query sans schema": "GET /x?a HTTP/1.1\r\nAccept: application/json, text/plain, */*\r\nUser-Agent: bruno-runtime/4.4.0\r\nAccept-Encoding: gzip, compress, deflate, br\r\nHost: HOTE\r\nConnection: keep-alive\r\n\r\n",
+ "cle en-tete vide": "GET /x HTTP/1.1\r\nAccept: application/json, text/plain, */*\r\nUser-Agent: bruno-runtime/4.4.0\r\nAccept-Encoding: gzip, compress, deflate, br\r\nHost: HOTE\r\nConnection: keep-alive\r\n\r\n",
+ "json substitue": "POST /x HTTP/1.1\r\nAccept: application/json, text/plain, */*\r\nContent-Type: application/json\r\nUser-Agent: bruno-runtime/4.4.0\r\nContent-Length: 63\r\nAccept-Encoding: gzip, compress, deflate, br\r\nHost: HOTE\r\nConnection: keep-alive\r\n\r\n\"{\\\"a\\\": \\\"x\\\"y\\nz\\\",\\n \\\"o\\\": [1, 2.0], \\\"abs\\\": \\\"{{abs}}\\\"}\"",
+ "en-tete saut de ligne final": "GET /x HTTP/1.1\r\nAccept: application/json, text/plain, */*\r\nUser-Agent: bruno-runtime/4.4.0\r\nX-A: jeton\r\nAccept-Encoding: gzip, compress, deflate, br\r\nHost: HOTE\r\nConnection: keep-alive\r\n\r\n",
+ "en-tete saut de ligne": "GET /x HTTP/1.1\r\nAccept: application/json, text/plain, */*\r\nUser-Agent: bruno-runtime/4.4.0\r\nX-A: aX-P: 1\r\nAccept-Encoding: gzip, compress, deflate, br\r\nHost: HOTE\r\nConnection: keep-alive\r\n\r\n",
+ "url saut de ligne off": "GET /x?a=1b HTTP/1.1\r\nAccept: application/json, text/plain, */*\r\nUser-Agent: bruno-runtime/4.4.0\r\nAccept-Encoding: gzip, compress, deflate, br\r\nHost: HOTE\r\nConnection: keep-alive\r\n\r\n",
+ "url saut de ligne on": "GET /x?a=1%0D%0Ab HTTP/1.1\r\nAccept: application/json, text/plain, */*\r\nUser-Agent: bruno-runtime/4.4.0\r\nAccept-Encoding: gzip, compress, deflate, br\r\nHost: HOTE\r\nConnection: keep-alive\r\n\r\n",
+ "url diese off": "GET /x?a=1 HTTP/1.1\r\nAccept: application/json, text/plain, */*\r\nUser-Agent: bruno-runtime/4.4.0\r\nAccept-Encoding: gzip, compress, deflate, br\r\nHost: HOTE\r\nConnection: keep-alive\r\n\r\n",
+ "url espaces autour": {
+  "recu": [],
+  "sortie": "r (Invalid URL)\n\n📊 Execution Summary\n┌───────────────┬──────────────┐\n│ Metric        │    Result    │\n├───────────────┼──────────────┤\n│ Status        │    ✗ FAIL    │\n├───────────────┼──────────────┤\n│ Requests      │ 1 (1 Failed) │\n├───────────────┼──────────────┤\n│ Tests         │     0/0      │\n├───────────────┼──────────────┤\n│ Assertions    │     0/0      │\n├───────────────┼──────────────┤\n│ Duration (ms) │      37      │\n└───────────────┴──────────────┘\n"
+ },
+ "hote IDN": "GET /x HTTP/1.1\r\nAccept: application/json, text/plain, */*\r\nUser-Agent: bruno-runtime/4.4.0\r\nHost: a.test\r\nAccept-Encoding: gzip, compress, deflate, br\r\nConnection: keep-alive\r\n\r\n"
+}

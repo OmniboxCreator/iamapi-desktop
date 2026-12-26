@@ -1,0 +1,25 @@
+info:
+  name: Akamai EdgeGrid
+  type: http
+  seq: 13000
+
+http:
+  method: GET
+  url: "{{host}}/prive"
+  auth:
+    type: akamai-edgegrid
+    accessToken: "{{akamai_acces}}"
+    clientToken: "{{akamai_client}}"
+    clientSecret: "{{akamai_secret}}"
+    nonce: ""
+    timestamp: ""
+    baseURL: https://akab.exemple.test
+    headersToSign: X-Un,X-Deux
+    maxBodySize: 131072
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

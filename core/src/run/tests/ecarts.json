@@ -1,0 +1,393 @@
+{
+  "corpus": {
+    "`bru` n'ajoute pas la clé quand l'hôte vient d'une variable": {
+      "Clé d'API dans l'URL.yml": [
+        "- GET /prive HTTP/1.1",
+        "+ GET /prive?cle=v-cle_api HTTP/1.1"
+      ]
+    },
+    "en-tête en double : tous partent, Bruno garde le dernier": {
+      "En-têtes.yml": [
+        "+ x-double: un"
+      ]
+    },
+    "corps JSON invalide (`v-id` sans guillemets) : tel quel, Bruno l'encode une seconde fois": {
+      "JSON sur une ligne.yml": [
+        "- content-length: 30",
+        "- \"{\\\"id\\\": v-id, \\\"ok\\\": true}\"",
+        "+ content-length: 24",
+        "+ {\"id\": v-id, \"ok\": true}"
+      ]
+    },
+    "adresse sans réécriture (D-NET-03)": {
+      "Noms répétés et caractères.yml": [
+        "- GET /recherche?mot=%C3%A9t%C3%A9&mot=a%20b&vide=&seul&chemin=%2Fa%2F..%2Fb HTTP/1.1",
+        "+ GET /recherche?mot=%C3%A9t%C3%A9&mot=a%20b&vide=&seul&chemin=/a/../b HTTP/1.1"
+      ]
+    },
+    "demande de jeton : même formulaire, encodé comme par un navigateur (espace `+`, `*` tel quel, `~` en `%7E`) ; `bru` écrit `%20`, `%2A` et `~`": {
+      "Client credentials.yml": [
+        "- content-length: 73",
+        "- grant_type=client_credentials&scope=lire%20%C3%A9crire&audience=catalogue",
+        "+ content-length: 71",
+        "+ grant_type=client_credentials&scope=lire+%C3%A9crire&audience=catalogue"
+      ]
+    },
+    "parcours par le navigateur : `bru` ne les connaît pas, et envoie la requête sans jeton": {
+      "Code sans PKCE.yml": [
+        "+ POST /jeton HTTP/1.1",
+        "+ accept: application/json",
+        "+ authorization: Basic Ym91dGlxdWU6di1vYXV0aDJfc2VjcmV0",
+        "+ content-length: 94",
+        "+ content-type: application/x-www-form-urlencoded",
+        "+ host: HOTE",
+        "+ grant_type=authorization_code&code=code-1&redirect_uri=http%3A%2F%2F127.0.0.1%3A8990%2Fretour",
+        "+ authorization: Bearer acces-1"
+      ],
+      "Implicite.yml": [
+        "+ authorization: Bearer acces-1"
+      ]
+    },
+    "`autoFetchToken: false` et aucun jeton : refusée, `bru` l'envoie sans jeton": {
+      "Mot de passe.yml": [
+        "+ refusée : oauth.token_needed"
+      ]
+    },
+    "variable dynamique `$guid` dans `state` : phase 4": {
+      "Code avec PKCE.yml": [
+        "+ refusée : request.missing_variables"
+      ]
+    }
+  },
+  "delicats": {
+    "adresse sans réécriture (D-NET-03) : Bruno réduit `..`, encode deux fois `%20`, retire un `&`": {
+      "chemin et octets on": [
+        "- GET /b/c/%2F/7/?e=%2520%2520 HTTP/1.1",
+        "+ GET /a/../b//c/%2F/7/?e=%20%20&& HTTP/1.1"
+      ],
+      "chemin et octets sans": [
+        "- GET /b/c/%2F/7/?e=%20%20&& HTTP/1.1",
+        "+ GET /a/../b//c/%2F/7/?e=%20%20&& HTTP/1.1"
+      ],
+      "chemin odata on": [
+        "- GET /Produits(7)/Lignes(a%3D7%2Cb%3D'z') HTTP/1.1",
+        "+ GET /Produits(7)/Lignes(a=7,b='z') HTTP/1.1"
+      ],
+      "chemin on": [
+        "- GET /u/4/2/%C3%A9%20b/neuf/%3Aid.json/x%3Aid/%3Avide/%3Aoff/%3Aabsent?q=%3Aid HTTP/1.1",
+        "+ GET /u/4/2/%C3%A9%20b/:9/:id.json/x:id/:vide/:off/:absent?q=:id HTTP/1.1"
+      ],
+      "chemin special on": [
+        "- GET /u/p?q=1%2Fr%23s%3Fz%3D1 HTTP/1.1",
+        "+ GET /u/p?q=1/r%23s?z=1 HTTP/1.1"
+      ],
+      "doublons on": [
+        "- GET /a?a=1&a=2&b&c= HTTP/1.1",
+        "+ GET /a?a=1&a=2&&b&c= HTTP/1.1"
+      ],
+      "octets off": [
+        "- GET /b//c/%2F%20+:@;,=/d?e=%20%2F+:&&f=g/h HTTP/1.1",
+        "+ GET /a/../b//c/%2F%20+:@;,=/d?e=%20%2F+:&&f=g/h HTTP/1.1"
+      ],
+      "octets on": [
+        "- GET /b//c/%2F%20%2B%3A%40%3B%2C%3D/d?e=%2520%252F%2B%3A&f=g%2Fh HTTP/1.1",
+        "+ GET /a/../b//c/%2F%20+:@;,=/d?e=%20%2F+:&&f=g/h HTTP/1.1"
+      ],
+      "octets sans": [
+        "- GET /b//c/%2F%20+:@;,=/d?e=%20%2F+:&&f=g/h HTTP/1.1",
+        "+ GET /a/../b//c/%2F%20+:@;,=/d?e=%20%2F+:&&f=g/h HTTP/1.1"
+      ]
+    },
+    "caractère interdit, `encodeUrl` désactivé : signalé, Bruno l'encode ou coupe l'adresse": {
+      "chemin et octets off": [
+        "+ refusée : request.url_character"
+      ],
+      "chemin off": [
+        "+ refusée : request.url_character"
+      ],
+      "chemin special off": [
+        "+ refusée : request.url_character"
+      ],
+      "espaces et accents off": [
+        "+ refusée : request.url_character"
+      ],
+      "url diese off": [
+        "+ refusée : request.url_character"
+      ],
+      "url saut de ligne off": [
+        "+ refusée : request.url_character"
+      ]
+    },
+    "une seule règle d'encodage, réglage absent compris ; `:9` n'est pas un paramètre (F-REQ-02)": {
+      "chemin sans": [
+        "- GET /u/4/2/%C3%A9%20b/neuf/:id.json/x:id/:vide/:off/:absent?q=:id HTTP/1.1",
+        "+ GET /u/4/2/%C3%A9%20b/:9/:id.json/x:id/:vide/:off/:absent?q=:id HTTP/1.1"
+      ],
+      "chemin special sans": [
+        "- GET /u/p?q=1/r HTTP/1.1",
+        "+ GET /u/p?q=1/r%23s?z=1 HTTP/1.1"
+      ],
+      "espaces et accents on": [
+        "- GET /a%20b/%C3%A9?c=d%20e&f=%22%3C%3E%7C%5E%60%7B%7D%5B%5D%27%5C%C3%A9&g=%25zz HTTP/1.1",
+        "+ GET /a%20b/%C3%A9?c=d%20e&f=%22%3C%3E%7C%5E%60%7B%7D[]'%5C%C3%A9&g=%25zz HTTP/1.1"
+      ],
+      "espaces et accents sans": [
+        "- GET /a%20b/%C3%A9?c=d%20e&f=%22%3C%3E|^`{}[]%27\\%C3%A9&g=%zz HTTP/1.1",
+        "+ GET /a%20b/%C3%A9?c=d%20e&f=%22%3C%3E%7C%5E%60%7B%7D[]'%5C%C3%A9&g=%25zz HTTP/1.1"
+      ]
+    },
+    "l'ancre ne part jamais": {
+      "fragment on": [
+        "- GET /a?b=1%23frag%3Fx%3D2 HTTP/1.1",
+        "+ GET /a?b=1 HTTP/1.1"
+      ]
+    },
+    "clé d'API dans l'adresse : ajoutée dans tous les cas, sans récrire les autres paramètres": {
+      "cle query": [
+        "- GET /x?a=%2520b%2Bc&X-Cle=1&d&X-Cle=2 HTTP/1.1",
+        "+ GET /x?a=%20b+c&&d&X-Cle=v+a%26%C3%A9 HTTP/1.1"
+      ],
+      "cle query fragment on": [
+        "- GET /x?X-Cle=v%2Ba%2526%25C3%25A9%252B%2525%23f HTTP/1.1",
+        "+ GET /x?X-Cle=v+a%26%C3%A9%2B%25 HTTP/1.1"
+      ],
+      "cle query off": [
+        "- GET /x?a=+b+c&X-Cle=v+a%26%C3%A9%2B%25&d=&e=%28%7E%29 HTTP/1.1",
+        "+ GET /x?a=%20b+c&&d&e=(~)&X-Cle=v+a%26%C3%A9%2B%25 HTTP/1.1"
+      ],
+      "cle query on": [
+        "- GET /x?a=%2Bb%2Bc&X-Cle=v%2Ba%2526%25C3%25A9%252B%2525&d=&e=%2528%257E%2529 HTTP/1.1",
+        "+ GET /x?a=%20b+c&&d&e=(~)&X-Cle=v+a%26%C3%A9%2B%25 HTTP/1.1"
+      ],
+      "cle query sans query on": [
+        "- GET /x?a%2Bb=v%2Ba%2526%25C3%25A9%252B%2525 HTTP/1.1",
+        "+ GET /x?a+b=v+a%26%C3%A9%2B%25 HTTP/1.1"
+      ],
+      "cle query sans schema": [
+        "- GET /x?a HTTP/1.1",
+        "+ GET /x?a&X-Cle=v+a%26%C3%A9%2B%25 HTTP/1.1"
+      ],
+      "cle query valeur vide": [
+        "- GET /x?a=&X-Cle=null HTTP/1.1",
+        "+ GET /x?a&X-Cle= HTTP/1.1"
+      ]
+    },
+    "clé d'API : sans emplacement, en en-tête ; sans nom, refusée": {
+      "cle sans placement": [
+        "+ x-cle: v a&Ã©"
+      ],
+      "cle vide": [
+        "+ refusée : request.api_key_name"
+      ]
+    },
+    "hérité de `request`, à trancher : en-tête vide pour une clé vide, type gardé pour un corps vide": {
+      "cle en-tete vide": [
+        "+ x-cle: "
+      ],
+      "json vide": [
+        "- content-type: application/x-www-form-urlencoded",
+        "+ content-type: application/json"
+      ]
+    },
+    "authentification `none` ou absente d'un `folder.yml` : arrête l'héritage, comme l'application Bruno ; `bru` diffère": {
+      "auth dossier none": [
+        "- authorization: Basic YWRhOsOp"
+      ],
+      "auth dossier proche sans cle": [
+        "- authorization: Bearer loin"
+      ],
+      "auth dossier sans cle": [
+        "- authorization: Basic YWRhOsOp"
+      ],
+      "auth dossier sans request": [
+        "- authorization: Basic YWRhOsOp"
+      ],
+      "auth dossier type none": [
+        "- authorization: Basic YWRhOsOp"
+      ]
+    },
+    "rien d'illisible ne part en silence": {
+      "auth inconnue": [
+        "+ refusée : request.auth_unsupported"
+      ],
+      "corps inconnu": [
+        "+ refusée : request.body_unsupported"
+      ]
+    },
+    "identifiants dans l'adresse : refusés": {
+      "identifiants dans l'URL": [
+        "+ refusée : request.url_credentials"
+      ],
+      "identifiants dans l'URL et bearer": [
+        "+ refusée : request.url_credentials"
+      ],
+      "identifiants dans l'URL et en-tete": [
+        "+ refusée : request.url_credentials"
+      ]
+    },
+    "en-têtes : doublons gardés, casse ignorée d'un niveau à l'autre, UTF-8, saut de ligne refusé": {
+      "en-tete saut de ligne": [
+        "+ refusée : request.header_value"
+      ],
+      "en-tete saut de ligne final": [
+        "+ refusée : request.header_value"
+      ],
+      "en-tetes casse": [
+        "- x-a: 2",
+        "+ x-a: 3"
+      ],
+      "en-tetes doubles": [
+        "+ x-a: 1",
+        "+ x-a: 2"
+      ],
+      "en-tetes vides": [
+        "- x-n: é",
+        "+ x-n: Ã©"
+      ]
+    },
+    "variable ou fichier absent : rien ne part": {
+      "fichier absent": [
+        "+ refusée : request.file_missing"
+      ],
+      "json": [
+        "+ refusée : request.missing_variables"
+      ],
+      "json substitue": [
+        "+ refusée : request.missing_variables"
+      ]
+    },
+    "type d'un fichier : l'en-tête écrit l'emporte ; sans type ni en-tête, `application/octet-stream`, jamais un type vide": {
+      "fichier et en-tete": [
+        "- content-type: image/png",
+        "+ content-type: text/csv"
+      ],
+      "fichier type vide": [
+        "- content-type: ",
+        "+ content-type: application/octet-stream"
+      ],
+      "fichier type vide et en-tete": [
+        "- content-type: ",
+        "+ content-type: text/csv"
+      ]
+    },
+    "chemin d'un fichier : ses variables sont remplacées ; Bruno ne trouve pas ce fichier et envoie un corps vide": {
+      "fichier variable": [
+        "- content-length: 0",
+        "- ",
+        "+ content-length: 2",
+        "+ XX"
+      ]
+    },
+    "corps tel qu'écrit : variante choisie, commentaires gardés, noms de champ substitués, champ sans type": {
+      "corps a variantes": [
+        "- content-length: 0",
+        "- ",
+        "+ content-length: 2",
+        "+ content-type: application/json",
+        "+ {}"
+      ],
+      "form": [
+        "- content-length: 100",
+        "- nom=Zo%C3%A9+%26+Cie&a%2Bb=c%3Dd%2F%7E*%27%28%29%21-._+%2520&%7B%7Bv%7D%7D=1&vide=&a%2Bb=2&=sans+nom",
+        "+ content-length: 88",
+        "+ nom=Zo%C3%A9+%26+Cie&a%2Bb=c%3Dd%2F%7E*%27%28%29%21-._+%2520&1=1&vide=&a%2Bb=2&=sans+nom"
+      ],
+      "json commente": [
+        "- content-length: 29",
+        "- {\n \"a\": 1,  \"b\": \"http://x\"\n}",
+        "+ content-length: 46",
+        "+ {\n // un\n \"a\": 1, /* deux */ \"b\": \"http://x\"\n}"
+      ],
+      "multipart": [
+        "- --LIMITE\r\nContent-Disposition: form-data; name=\"lÃ©gende %22q%22\"\r\n\r\nÃ©\r\n--LIMITE\r\nContent-Disposition: form-data; name=\"mÃ©ta\"\r\nContent-Type: application/json\r\n\r\n{}\r\n--LIMITE\r\nContent-Disposition: form-data; name=\"{{v}}\"\r\n\r\n1\r\n--LIMITE\r\nContent-Disposition: form-data; name=\"liste\"\r\n\r\nun,deux\r\n--LIMITE\r\nContent-Disposition: form-data; name=\"vide\"\r\n\r\n\r\n--LIMITE\r\nContent-Disposition: form-data; name=\"image\"; filename=\"a.png\"\r\nContent-Type: image/x\r\n\r\nXX\r\n--LIMITE\r\nContent-Disposition: form-data; name=\"image\"; filename=\"b.txt\"\r\nContent-Type: image/x\r\n\r\nXX\r\n--LIMITE\r\nContent-Disposition: form-data; name=\"annexe\"; filename=\"c d%22Ã©.json\"\r\nContent-Type: application/json\r\n\r\nXX\r\n--LIMITE--\r\n",
+        "+ --LIMITE\r\nContent-Disposition: form-data; name=\"lÃ©gende %22q%22\"\r\n\r\nÃ©\r\n--LIMITE\r\nContent-Disposition: form-data; name=\"mÃ©ta\"\r\nContent-Type: application/json\r\n\r\n{}\r\n--LIMITE\r\nContent-Disposition: form-data; name=\"1\"\r\n\r\n1\r\n--LIMITE\r\nContent-Disposition: form-data; name=\"liste\"\r\n\r\nun,deux\r\n--LIMITE\r\nContent-Disposition: form-data; name=\"vide\"\r\n\r\n\r\n--LIMITE\r\nContent-Disposition: form-data; name=\"image\"; filename=\"a.png\"\r\nContent-Type: image/x\r\n\r\nXX\r\n--LIMITE\r\nContent-Disposition: form-data; name=\"image\"; filename=\"b.txt\"\r\nContent-Type: image/x\r\n\r\nXX\r\n--LIMITE\r\nContent-Disposition: form-data; name=\"annexe\"; filename=\"c d%22Ã©.json\"\r\nContent-Type: application/json\r\n\r\nXX\r\n--LIMITE\r\nContent-Disposition: form-data; name=\"sanstype\"\r\n\r\ns\r\n--LIMITE--\r\n"
+      ],
+      "multipart type json": [
+        "- content-length: 104",
+        "- [{\"uid\":\"GADV4TJoCNIopkmoju4Ey\",\"type\":\"text\",\"name\":\"a\",\"value\":\"1\",\"contentType\":null,\"enabled\":true}]",
+        "+ --LIMITE\r\nContent-Disposition: form-data; name=\"a\"\r\n\r\n1\r\n--LIMITE--\r\n"
+      ],
+      "multipart vide": [
+        "- ",
+        "+ --LIMITE--\r\n"
+      ]
+    },
+    "type du corps : aucun sans fichier choisi, aucun si `omitHeaders` le retire": {
+      "fichier non choisi": [
+        "- content-type: application/octet-stream"
+      ],
+      "omettre": [
+        "- content-type: application/json"
+      ]
+    }
+  },
+  "jetons et cookies": {
+    "demande de jeton : même formulaire, encodé comme par un navigateur (espace `+`, `*` tel quel, `~` en `%7E`) ; `bru` écrit `%20`, `%2A` et `~`": {
+      "jeton corps": [
+        "- content-length: 119",
+        "- grant_type=client_credentials&scope=lire%20%C3%A9crire&client_id=bou%3Atique&client_secret=%C3%A9%20%2F%2B%2A%27%28%29~",
+        "+ content-length: 115",
+        "+ grant_type=client_credentials&scope=lire+%C3%A9crire&client_id=bou%3Atique&client_secret=%C3%A9+%2F%2B*%27%28%29%7E"
+      ],
+      "jeton paramètres": [
+        "- content-length: 80",
+        "- grant_type=client_credentials&client_id=boutique&audience=%C3%A9%20x&scope=autre",
+        "+ content-length: 78",
+        "+ grant_type=client_credentials&client_id=boutique&audience=%C3%A9+x&scope=autre"
+      ]
+    },
+    "même écart, et `source: id_token` : l'`id_token` part, `bru` ne lit pas ce réglage et envoie l'`access_token`": {
+      "jeton mot de passe": [
+        "- content-length: 91",
+        "- grant_type=password&username=ada&password=m%26t%20%C3%A9&client_id=boutique&client_secret=s",
+        "+ content-length: 89",
+        "+ grant_type=password&username=ada&password=m%26t+%C3%A9&client_id=boutique&client_secret=s",
+        "- GET /a?x=1&cle=acces-1 HTTP/1.1",
+        "+ GET /a?x=1&cle=identite-1 HTTP/1.1"
+      ]
+    },
+    "en-tête Basic : identifiants encodés d'abord (RFC 6749, section 2.3.1), sans quoi le « : » du nom couperait la paire": {
+      "jeton basic à encoder": [
+        "- authorization: Basic Ym91OnRpcXVlOsOpIC8r",
+        "+ authorization: Basic Ym91JTNBdGlxdWU6JUMzJUE5KyUyRiUyQg=="
+      ]
+    },
+    "sans `tokenConfig` : `Bearer` dans l'en-tête ; `bru` demande le jeton, puis ne l'envoie pas": {
+      "jeton sans tokenConfig": [
+        "+ authorization: Bearer acces-1"
+      ]
+    },
+    "serveur de jetons qui redirige ou refuse : rien d'autre ne part ; `bru` porte le secret du client à l'autre adresse, puis envoie la requête sans jeton": {
+      "jeton redirigé": [
+        "+ refusée : oauth.status"
+      ],
+      "jeton refusé": [
+        "+ refusée : oauth.refused"
+      ]
+    },
+    "ordre des cookies : chemin le plus précis d'abord (RFC 6265, section 5.4) ; `bru` suit l'ordre d'arrivée": {
+      "cookies chemin": [
+        "- cookie: racine=1; ici=2; precis=4",
+        "+ cookie: precis=4; ici=2; racine=1"
+      ]
+    },
+    "`Domain` égal à l'adresse IP du serveur : accepté pour lui seul, comme dans un navigateur ; `bru` le refuse": {
+      "cookies domaine": [
+        "- cookie: c=3",
+        "+ cookie: b=2; c=3"
+      ]
+    },
+    "`SameSite=None` sans `Secure` : refusé, comme dans un navigateur": {
+      "cookies sécurisé sur ce poste": [
+        "- cookie: s=1; t=2",
+        "+ cookie: s=1"
+      ]
+    },
+    "en-tête `Cookie` écrit : il remplace le bocal à chaque étape ; `bru` l'abandonne à la première redirection": {
+      "cookies et en-tête écrit": [
+        "- cookie: a=2",
+        "+ cookie: ecrit=1; a=0"
+      ]
+    }
+  }
+}

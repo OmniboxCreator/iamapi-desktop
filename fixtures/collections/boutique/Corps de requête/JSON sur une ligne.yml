@@ -1,0 +1,19 @@
+info:
+  name: JSON sur une ligne
+  type: http
+  seq: 2000
+
+http:
+  method: POST
+  url: "{{host}}/corps"
+  body:
+    type: json
+    data: '{"id": {{id}}, "ok": true}'
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

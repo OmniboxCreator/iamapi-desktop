@@ -1,0 +1,76 @@
+info:
+  name: Tout à la fois
+  type: http
+  seq: 4000
+  tags:
+    - lent
+    - catalogue
+
+http:
+  method: PATCH
+  url: "{{host}}/articles/:id?mode=complet"
+  headers:
+    - name: If-Match
+      value: '"v1"'
+  params:
+    - name: mode
+      value: complet
+      type: query
+    - name: id
+      value: "42"
+      type: path
+  body:
+    type: json
+    data: |-
+      {
+        "titre": "L'Écume du désert",
+        "prix": 12.5,
+        "auteur": "{{auteur}}",
+        "mots": ["dune", "été"],
+        "stock": null
+      }
+  auth:
+    type: bearer
+    token: "{{jeton}}"
+
+runtime:
+  variables:
+    - name: auteur
+      value: A. Lune
+  scripts:
+    - type: before-request
+      code: req.setMaxRedirects(0);
+    - type: tests
+      code: test("ok", () => expect(res.status).to.equal(200));
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+  actions:
+    - type: set-variable
+      phase: after-response
+      selector:
+        expression: res.body.version
+        method: jsonq
+      variable:
+        name: version
+        scope: runtime
+
+settings:
+  encodeUrl: false
+  timeout: 1500
+  followRedirects: false
+  maxRedirects: 0
+  forwardAuthorizationHeader: false
+  omitHeaders:
+    - User-Agent
+    - Accept-Encoding
+
+docs: |
+  # Tout à la fois
+
+  Met à jour un article.
+
+  | champ | rôle |
+  |---|---|
+  | titre | affiché |

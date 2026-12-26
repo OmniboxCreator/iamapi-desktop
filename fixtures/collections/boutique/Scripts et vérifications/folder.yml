@@ -1,0 +1,35 @@
+info:
+  name: Scripts et vérifications
+  type: folder
+  seq: 5000
+
+request:
+  headers:
+    - name: X-Dossier
+      value: scripts
+  auth: inherit
+  variables:
+    - name: auteur
+      value: Dossier
+  actions:
+    - type: set-variable
+      phase: after-response
+      selector:
+        expression: res.status
+        method: jsonq
+      variable:
+        name: statut
+        scope: runtime
+  scripts:
+    - type: before-request
+      code: bru.setVar("niveau", "dossier");
+    - type: after-response
+      code: |-
+        // rien
+        const ok = true;
+    - type: tests
+      code: test("dossier", () => expect(true).to.equal(true));
+
+docs:
+  content: Dossier qui remplit **tous** ses réglages.
+  type: text/markdown

@@ -1,0 +1,7 @@
+info:
+  name: OAuth 2
+  type: folder
+  seq: 14000
+
+request:
+  auth: inherit

@@ -1,0 +1,59 @@
+info:
+  name: Variables
+  type: http
+  seq: 3000
+
+http:
+  method: GET
+  url: "{{host}}/articles/{{numero}}"
+  auth: inherit
+
+runtime:
+  variables:
+    - name: numero
+      value: "42"
+    - name: remise
+      value:
+        type: number
+        data: "0.2"
+    - name: actif
+      value:
+        type: boolean
+        data: "true"
+    - name: filtre
+      value:
+        type: object
+        data: |-
+          {
+            "rayon": "poésie"
+          }
+      description: Filtre par défaut
+    - name: ancien
+      value: x
+      disabled: true
+  actions:
+    - type: set-variable
+      phase: after-response
+      selector:
+        expression: res.body.id
+        method: jsonq
+      variable:
+        name: dernier_id
+        scope: runtime
+    - type: set-variable
+      phase: after-response
+      selector:
+        expression: res.body.liens["suivant"]
+        method: jsonq
+      variable:
+        name: suite
+        scope: runtime
+      description: Pour la page suivante
+      disabled: true
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

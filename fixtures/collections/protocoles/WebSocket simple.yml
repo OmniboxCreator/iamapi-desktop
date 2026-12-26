@@ -1,0 +1,21 @@
+info:
+  name: WebSocket simple
+  type: websocket
+  seq: 4000
+
+websocket:
+  url: ws://127.0.0.1:8080/fil
+  headers:
+    - name: Origin
+      value: http://127.0.0.1
+  message:
+    - title: message 1
+      selected: false
+      message:
+        type: json
+        data: '{"action": "suivre"}'
+  auth: inherit
+
+settings:
+  timeout: 1000
+  keepAliveInterval: 0

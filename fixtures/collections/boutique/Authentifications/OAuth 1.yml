@@ -1,0 +1,27 @@
+info:
+  name: OAuth 1
+  type: http
+  seq: 11000
+
+http:
+  method: GET
+  url: "{{host}}/prive"
+  auth:
+    type: oauth1
+    consumerKey: boutique
+    consumerSecret: "{{oauth1_secret}}"
+    accessToken: "{{jeton}}"
+    accessTokenSecret: "{{oauth1_jeton_secret}}"
+    callbackUrl: http://127.0.0.1:9/retour
+    signatureMethod: HMAC-SHA256
+    version: "1.0"
+    realm: Atelier
+    placement: header
+    includeBodyHash: true
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

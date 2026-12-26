@@ -1,0 +1,380 @@
+{
+ "jeton": "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 101\r\n\r\n{\"access_token\": \"acces-1\", \"refresh_token\": \"suite-1\", \"id_token\": \"identite-1\", \"expires_in\": 3600}",
+ "cas": [
+  {
+   "nom": "jeton corps",
+   "http": {
+    "method": "GET",
+    "url": "{{base}}/a",
+    "auth": {
+     "type": "oauth2",
+     "flow": "client_credentials",
+     "accessTokenUrl": "{{base}}/jeton",
+     "credentials": {
+      "clientId": "bou:tique",
+      "clientSecret": "é /+*'()~",
+      "placement": "body"
+     },
+     "scope": "lire écrire",
+     "tokenConfig": {
+      "placement": {
+       "header": "Bearer"
+      }
+     }
+    }
+   }
+  },
+  {
+   "nom": "jeton basic simple",
+   "http": {
+    "method": "GET",
+    "url": "{{base}}/a",
+    "auth": {
+     "type": "oauth2",
+     "flow": "client_credentials",
+     "accessTokenUrl": "{{base}}/jeton",
+     "credentials": {
+      "clientId": "boutique",
+      "clientSecret": "s-1",
+      "placement": "basic_auth_header"
+     },
+     "tokenConfig": {
+      "placement": {
+       "header": "Bearer"
+      }
+     }
+    }
+   }
+  },
+  {
+   "nom": "jeton basic à encoder",
+   "http": {
+    "method": "GET",
+    "url": "{{base}}/a",
+    "auth": {
+     "type": "oauth2",
+     "flow": "client_credentials",
+     "accessTokenUrl": "{{base}}/jeton",
+     "credentials": {
+      "clientId": "bou:tique",
+      "clientSecret": "é /+",
+      "placement": "basic_auth_header"
+     },
+     "tokenConfig": {
+      "placement": {
+       "header": "Bearer"
+      }
+     }
+    }
+   }
+  },
+  {
+   "nom": "jeton sans place",
+   "http": {
+    "method": "GET",
+    "url": "{{base}}/a",
+    "auth": {
+     "type": "oauth2",
+     "flow": "client_credentials",
+     "accessTokenUrl": "{{base}}/jeton",
+     "credentials": {
+      "clientId": "boutique",
+      "clientSecret": "s"
+     },
+     "tokenConfig": {
+      "placement": {
+       "header": "Bearer"
+      }
+     }
+    }
+   }
+  },
+  {
+   "nom": "jeton sans tokenConfig",
+   "http": {
+    "method": "GET",
+    "url": "{{base}}/a",
+    "auth": {
+     "type": "oauth2",
+     "flow": "client_credentials",
+     "accessTokenUrl": "{{base}}/jeton",
+     "credentials": {
+      "clientId": "boutique",
+      "clientSecret": "s"
+     }
+    }
+   }
+  },
+  {
+   "nom": "jeton sans secret",
+   "http": {
+    "method": "GET",
+    "url": "{{base}}/a",
+    "auth": {
+     "type": "oauth2",
+     "flow": "client_credentials",
+     "accessTokenUrl": "{{base}}/jeton",
+     "credentials": {
+      "clientId": "boutique",
+      "placement": "body"
+     },
+     "scope": " ",
+     "tokenConfig": {
+      "placement": {
+       "header": "Bearer"
+      }
+     }
+    }
+   }
+  },
+  {
+   "nom": "jeton paramètres",
+   "http": {
+    "method": "GET",
+    "url": "{{base}}/a",
+    "auth": {
+     "type": "oauth2",
+     "flow": "client_credentials",
+     "accessTokenUrl": "{{base}}/jeton",
+     "credentials": {
+      "clientId": "boutique",
+      "placement": "body"
+     },
+     "additionalParameters": {
+      "accessTokenRequest": [
+       {
+        "name": "audience",
+        "placement": "body",
+        "value": "é x"
+       },
+       {
+        "name": "trace",
+        "placement": "query",
+        "value": "1 é"
+       },
+       {
+        "name": "X-Trace",
+        "placement": "header",
+        "value": "1"
+       },
+       {
+        "name": "scope",
+        "placement": "body",
+        "value": "autre"
+       }
+      ]
+     },
+     "tokenConfig": {
+      "placement": {
+       "header": "Bearer"
+      }
+     }
+    }
+   }
+  },
+  {
+   "nom": "jeton mot de passe",
+   "http": {
+    "method": "GET",
+    "url": "{{base}}/a?x=1&cle=0",
+    "auth": {
+     "type": "oauth2",
+     "flow": "resource_owner_password_credentials",
+     "accessTokenUrl": "{{base}}/jeton",
+     "credentials": {
+      "clientId": "boutique",
+      "clientSecret": "s",
+      "placement": "body"
+     },
+     "resourceOwner": {
+      "username": "ada",
+      "password": "m&t é"
+     },
+     "tokenConfig": {
+      "placement": {
+       "query": "cle"
+      },
+      "source": "id_token"
+     }
+    }
+   }
+  },
+  {
+   "nom": "jeton préfixe vide",
+   "http": {
+    "method": "GET",
+    "url": "{{base}}/a",
+    "auth": {
+     "type": "oauth2",
+     "flow": "client_credentials",
+     "accessTokenUrl": "{{base}}/jeton",
+     "credentials": {
+      "clientId": "boutique",
+      "clientSecret": "s"
+     },
+     "tokenConfig": {
+      "placement": {
+       "header": ""
+      }
+     }
+    }
+   }
+  },
+  {
+   "nom": "jeton redirigé",
+   "http": {
+    "method": "GET",
+    "url": "{{base}}/a",
+    "auth": {
+     "type": "oauth2",
+     "flow": "client_credentials",
+     "accessTokenUrl": "{{base}}/jeton",
+     "credentials": {
+      "clientId": "boutique",
+      "clientSecret": "s"
+     },
+     "tokenConfig": {
+      "placement": {
+       "header": "Bearer"
+      }
+     }
+    }
+   },
+   "reponses": {
+    "/jeton": "HTTP/1.1 307 X\r\nLocation: /ailleurs\r\nContent-Length: 0\r\n\r\n"
+   }
+  },
+  {
+   "nom": "jeton refusé",
+   "http": {
+    "method": "GET",
+    "url": "{{base}}/a",
+    "auth": {
+     "type": "oauth2",
+     "flow": "client_credentials",
+     "accessTokenUrl": "{{base}}/jeton",
+     "credentials": {
+      "clientId": "boutique",
+      "clientSecret": "s"
+     },
+     "tokenConfig": {
+      "placement": {
+       "header": "Bearer"
+      }
+     }
+    }
+   },
+   "reponses": {
+    "/jeton": "HTTP/1.1 400 Bad Request\r\nContent-Length: 27\r\n\r\n{\"error\": \"invalid_client\"}"
+   }
+  },
+  {
+   "nom": "jeton et cookie",
+   "http": {
+    "method": "GET",
+    "url": "{{base}}/a",
+    "auth": {
+     "type": "oauth2",
+     "flow": "client_credentials",
+     "accessTokenUrl": "{{base}}/jeton",
+     "credentials": {
+      "clientId": "boutique",
+      "clientSecret": "s"
+     },
+     "tokenConfig": {
+      "placement": {
+       "header": "Bearer"
+      }
+     }
+    }
+   },
+   "reponses": {
+    "/jeton": "HTTP/1.1 200 OK\r\nSet-Cookie: sso=1\r\nContent-Type: application/json\r\nContent-Length: 101\r\n\r\n{\"access_token\": \"acces-1\", \"refresh_token\": \"suite-1\", \"id_token\": \"identite-1\", \"expires_in\": 3600}"
+   }
+  },
+  {
+   "nom": "cookies redirection",
+   "http": {
+    "method": "POST",
+    "url": "{{base}}/login",
+    "body": {
+     "type": "text",
+     "data": "x"
+    }
+   },
+   "reponses": {
+    "/login": "HTTP/1.1 302 Found\r\nLocation: /accueil\r\nSet-Cookie: session=abc; HttpOnly\r\nSet-Cookie: vu=1; SameSite=Strict\r\nContent-Length: 0\r\n\r\n"
+   }
+  },
+  {
+   "nom": "cookies trois étapes",
+   "http": {
+    "method": "GET",
+    "url": "{{base}}/1"
+   },
+   "reponses": {
+    "/1": "HTTP/1.1 302 Found\r\nLocation: /2\r\nSet-Cookie: a=1\r\nSet-Cookie: b=1\r\nContent-Length: 0\r\n\r\n",
+    "/2": "HTTP/1.1 302 Found\r\nLocation: /3\r\nSet-Cookie: a=2\r\nSet-Cookie: b=; Max-Age=0\r\nSet-Cookie: c=3\r\nContent-Length: 0\r\n\r\n"
+   }
+  },
+  {
+   "nom": "cookies chemin",
+   "http": {
+    "method": "GET",
+    "url": "{{base}}/compte/login"
+   },
+   "reponses": {
+    "/compte/login": "HTTP/1.1 302 Found\r\nLocation: /compte/a\r\nSet-Cookie: racine=1; Path=/\r\nSet-Cookie: ici=2\r\nSet-Cookie: ailleurs=3; Path=/autre\r\nSet-Cookie: precis=4; Path=/compte/a\r\nContent-Length: 0\r\n\r\n"
+   }
+  },
+  {
+   "nom": "cookies sécurisé sur ce poste",
+   "http": {
+    "method": "GET",
+    "url": "{{base}}/1"
+   },
+   "reponses": {
+    "/1": "HTTP/1.1 302 Found\r\nLocation: /2\r\nSet-Cookie: s=1; Secure\r\nSet-Cookie: t=2; SameSite=None\r\nSet-Cookie: __Host-u=3; Path=/\r\nContent-Length: 0\r\n\r\n"
+   }
+  },
+  {
+   "nom": "cookies domaine",
+   "http": {
+    "method": "GET",
+    "url": "{{base}}/1"
+   },
+   "reponses": {
+    "/1": "HTTP/1.1 302 Found\r\nLocation: /2\r\nSet-Cookie: a=1; Domain=exemple.fr\r\nSet-Cookie: b=2; Domain=127.0.0.1\r\nSet-Cookie: c=3\r\nContent-Length: 0\r\n\r\n"
+   }
+  },
+  {
+   "nom": "cookies valeurs",
+   "http": {
+    "method": "GET",
+    "url": "{{base}}/1"
+   },
+   "vars": {
+    "v": "lue"
+   },
+   "reponses": {
+    "/1": "HTTP/1.1 302 Found\r\nLocation: /2\r\nSet-Cookie: a={{v}}\r\nSet-Cookie: b=\"x y\"\r\nSet-Cookie: c=d=e\r\nSet-Cookie: vide=\r\nSet-Cookie: seul\r\nSet-Cookie: p=%C3%A9+\r\nContent-Length: 0\r\n\r\n"
+   }
+  },
+  {
+   "nom": "cookies et en-tête écrit",
+   "http": {
+    "method": "GET",
+    "url": "{{base}}/1",
+    "headers": [
+     {
+      "name": "Cookie",
+      "value": "ecrit=1; a=0"
+     }
+    ]
+   },
+   "reponses": {
+    "/1": "HTTP/1.1 302 Found\r\nLocation: /2\r\nSet-Cookie: a=2\r\nContent-Length: 0\r\n\r\n"
+   }
+  }
+ ]
+}

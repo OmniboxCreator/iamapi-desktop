@@ -1,0 +1,9 @@
+info:
+  name: Tableau de bord
+  type: app
+  seq: 6000
+  tags:
+    - visuel
+code: |-
+  <!doctype html>
+  <p>Tableau de bord inventé</p>

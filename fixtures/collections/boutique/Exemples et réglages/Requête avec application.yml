@@ -1,0 +1,23 @@
+info:
+  name: Requête avec application
+  type: http
+  seq: 2000
+
+http:
+  method: GET
+  url: "{{host}}/articles"
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+app:
+  enabled: true
+  code: |-
+    <h1>Articles</h1>
+    <script>
+      document.title = 'Articles';
+    </script>

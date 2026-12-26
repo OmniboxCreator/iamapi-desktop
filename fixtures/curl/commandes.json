@@ -1,0 +1,550 @@
+[
+ {
+  "nom": "adresse seule",
+  "commande": "curl http://HOTE/a"
+ },
+ {
+  "nom": "sans chemin",
+  "commande": "curl http://HOTE"
+ },
+ {
+  "nom": "sans schéma",
+  "commande": "curl HOTE/a?b=1"
+ },
+ {
+  "nom": "requête sans chemin",
+  "commande": "curl \"http://HOTE?a=1&b=2\""
+ },
+ {
+  "nom": "ancre",
+  "commande": "curl \"http://HOTE/a?b=1#fin\""
+ },
+ {
+  "nom": "points retirés",
+  "commande": "curl http://HOTE/a/b/../c/./d//e/.."
+ },
+ {
+  "nom": "points au-delà de la racine",
+  "commande": "curl http://HOTE/../../a"
+ },
+ {
+  "nom": "points encodés",
+  "commande": "curl http://HOTE/a/%2e%2E/b"
+ },
+ {
+  "nom": "points gardés",
+  "commande": "curl --path-as-is http://HOTE/a/../b"
+ },
+ {
+  "nom": "adresse non réencodée",
+  "commande": "curl \"http://HOTE/a%2Fb/%7e?x=%41+b&y=a|b&z=%zz&u=été\""
+ },
+ {
+  "nom": "motif échappé",
+  "commande": "curl 'http://HOTE/a?filtre\\[nom\\]=x&t=\\{1\\}'"
+ },
+ {
+  "nom": "crochets avec -g",
+  "commande": "curl -g 'http://HOTE/a?filtre[nom]=x&t={1}'"
+ },
+ {
+  "nom": "--url",
+  "commande": "curl --url http://HOTE/a --silent"
+ },
+ {
+  "nom": "-X collé",
+  "commande": "curl -XDELETE http://HOTE/a"
+ },
+ {
+  "nom": "-X avec corps",
+  "commande": "curl -X PUT http://HOTE/a -d a=1"
+ },
+ {
+  "nom": "GET avec corps",
+  "commande": "curl -X GET http://HOTE/a -d a=1"
+ },
+ {
+  "nom": "POST sans corps",
+  "commande": "curl -X POST http://HOTE/a"
+ },
+ {
+  "nom": "-I",
+  "commande": "curl -I http://HOTE/a"
+ },
+ {
+  "nom": "options courtes collées",
+  "commande": "curl -sSLkXPATCH http://HOTE/a -d a=1"
+ },
+ {
+  "nom": "--no-location",
+  "commande": "curl -L --no-location http://HOTE/redirige"
+ },
+ {
+  "nom": "en-têtes",
+  "commande": "curl http://HOTE/a -H 'X-Un: 1' -H 'X-Deux:2' -H 'X-Un: encore'"
+ },
+ {
+  "nom": "en-tête vide et en-tête retiré",
+  "commande": "curl http://HOTE/a -H 'X-Vide;' -H 'Accept:' -H 'User-Agent:'"
+ },
+ {
+  "nom": "Host écrit",
+  "commande": "curl http://HOTE/a -H 'Host: autre.test'"
+ },
+ {
+  "nom": "-A -e -b",
+  "commande": "curl http://HOTE/a -A 'Mon outil/1' -e http://origine.test/ -b 'a=1; b=2' -b c=3"
+ },
+ {
+  "nom": "-A vide",
+  "commande": "curl http://HOTE/a -A ''"
+ },
+ {
+  "nom": "Cookie écrit et -b",
+  "commande": "curl http://HOTE/a -b a=1 -H 'Cookie: z=9'"
+ },
+ {
+  "nom": "User-Agent écrit et -A",
+  "commande": "curl http://HOTE/a -A un -H 'User-Agent: deux'"
+ },
+ {
+  "nom": "en-tête accentué",
+  "commande": "curl http://HOTE/a -H 'X-Nom: été'"
+ },
+ {
+  "nom": "--compressed",
+  "commande": "curl --compressed http://HOTE/a -H 'Accept: text/html'"
+ },
+ {
+  "nom": "-d",
+  "commande": "curl http://HOTE/a -d 'nom=Ada&ville=Paris'"
+ },
+ {
+  "nom": "-d plusieurs",
+  "commande": "curl http://HOTE/a -d a=1 -d b=2 --data-raw '@c' --data-binary d"
+ },
+ {
+  "nom": "-d non encodé",
+  "commande": "curl http://HOTE/a -d 'nom=Ada Lovelace&vide&x=é%2f'"
+ },
+ {
+  "nom": "-d vide",
+  "commande": "curl http://HOTE/a -d ''"
+ },
+ {
+  "nom": "-d vide puis plein",
+  "commande": "curl http://HOTE/a -d '' -d a=1 -d ''"
+ },
+ {
+  "nom": "-d JSON sans type",
+  "commande": "curl http://HOTE/a -d '{\"a\": 1,  \"b\":[ ]}'"
+ },
+ {
+  "nom": "-d JSON avec type",
+  "commande": "curl http://HOTE/a -H 'Content-Type: application/json' -d '{\"a\": 1.0,\"a\":2}'"
+ },
+ {
+  "nom": "-d JSON, type retiré",
+  "commande": "curl http://HOTE/a -H 'Content-Type:' -d '{\"a\":1}'"
+ },
+ {
+  "nom": "--json",
+  "commande": "curl http://HOTE/a --json '{\"a\":' --json '1}'"
+ },
+ {
+  "nom": "--json et type écrit",
+  "commande": "curl http://HOTE/a --json '{\"a\":1}' -H 'Content-Type: application/vnd.api+json' -H 'Accept: application/vnd.api+json'"
+ },
+ {
+  "nom": "XML",
+  "commande": "curl http://HOTE/a -H 'Content-Type: text/xml; charset=utf-8' --data '<a b=\"1\">é</a>'"
+ },
+ {
+  "nom": "--data-urlencode",
+  "commande": "curl http://HOTE/a --data-urlencode 'a b&c' --data-urlencode '=d e' --data-urlencode 'nom=é ~*+' --data-urlencode 'vide='"
+ },
+ {
+  "nom": "-G",
+  "commande": "curl -G http://HOTE/a -d a=1 --data-urlencode 'q=été à la mer' -d b"
+ },
+ {
+  "nom": "-G et paramètres",
+  "commande": "curl -G 'http://HOTE/a?z=0' -d a=1"
+ },
+ {
+  "nom": "-G sans chemin",
+  "commande": "curl -G http://HOTE -d a=1"
+ },
+ {
+  "nom": "--url-query",
+  "commande": "curl 'http://HOTE/a?z=0' --url-query 'q=a b' --url-query '+brut=%20' -d corps"
+ },
+ {
+  "nom": "retours à la ligne",
+  "commande": "curl http://HOTE/a --data-binary $'un\\ndeux\\r\\n\\ttrois\\x41\\101'"
+ },
+ {
+  "nom": "accolades littérales",
+  "commande": "curl http://HOTE/a -H 'X-Gabarit: {{nom}}' -d '{\"t\":\"{{nom}} {{{x}}}\"}'"
+ },
+ {
+  "nom": "fichier de -d",
+  "commande": "curl http://HOTE/a -d @corps.txt",
+  "fichiers": {
+   "corps.txt": "a=1&b=2"
+  }
+ },
+ {
+  "nom": "fichier de --data-binary",
+  "commande": "curl http://HOTE/a -H 'Content-Type: application/json' --data-binary @corps.json",
+  "fichiers": {
+   "corps.json": "{\n  \"a\": 1\n}\n"
+  }
+ },
+ {
+  "nom": "fichier de --data-binary, type par défaut",
+  "commande": "curl http://HOTE/a --data-binary @corps.json",
+  "fichiers": {
+   "corps.json": "{\n}"
+  }
+ },
+ {
+  "nom": "-T",
+  "commande": "curl -T envoi.bin http://HOTE/a/b.bin",
+  "fichiers": {
+   "envoi.bin": "XX\nYY"
+  }
+ },
+ {
+  "nom": "-T vers un dossier",
+  "commande": "curl -T 'mon envoi.bin' http://HOTE/a/",
+  "fichiers": {
+   "mon envoi.bin": "XX"
+  }
+ },
+ {
+  "nom": "-T et type",
+  "commande": "curl -T envoi.bin http://HOTE/a/b -H 'Content-Type: image/png'",
+  "fichiers": {
+   "envoi.bin": "XX"
+  }
+ },
+ {
+  "nom": "Transfer-Encoding",
+  "commande": "curl http://HOTE/a -H 'Transfer-Encoding: chunked' -d abc"
+ },
+ {
+  "nom": "-F",
+  "commande": "curl http://HOTE/a -F nom=Ada -F 'texte=a b;type=text/plain' -F 'json={\"a\":1};type=application/json'"
+ },
+ {
+  "nom": "-F fichiers",
+  "commande": "curl http://HOTE/a -F 'f=@photo.PNG' -F 'g=@notes.txt;type=text/markdown' -F 'h=@donnees.json' -F 'i=@page.html'",
+  "fichiers": {
+   "photo.PNG": "P",
+   "notes.txt": "N",
+   "donnees.json": "{}",
+   "page.html": "<p>"
+  }
+ },
+ {
+  "nom": "-F noms délicats",
+  "commande": "curl http://HOTE/a -F 'a\"b=1' -F 'é= x ' -F 'q=\"a;b\"' -F 'z=a;b'"
+ },
+ {
+  "nom": "--form-string",
+  "commande": "curl http://HOTE/a --form-string 'a=@b;type=c' --form-string vide="
+ },
+ {
+  "nom": "-F avec type charset",
+  "commande": "curl http://HOTE/a -F 'a=1;type=text/plain; charset=utf-8'"
+ },
+ {
+  "nom": "-u",
+  "commande": "curl -u ada:secret:deux http://HOTE/a"
+ },
+ {
+  "nom": "-u collé",
+  "commande": "curl -uada:x http://HOTE/a"
+ },
+ {
+  "nom": "-u sans mot de passe",
+  "commande": "curl -u 'sk_live_123:' http://HOTE/a"
+ },
+ {
+  "nom": "-u accentué",
+  "commande": "curl -u 'adé:été' http://HOTE/a"
+ },
+ {
+  "nom": "identifiants dans l'adresse",
+  "commande": "curl http://ada:mot%40de%20passe@HOTE/a"
+ },
+ {
+  "nom": "identifiants dans l'adresse sans schéma",
+  "commande": "curl ada:mot@HOTE/a"
+ },
+ {
+  "nom": "nom seul dans l'adresse",
+  "commande": "curl http://jeton@HOTE/a"
+ },
+ {
+  "nom": "-u et identifiants dans l'adresse",
+  "commande": "curl -u un:1 http://deux:2@HOTE/a"
+ },
+ {
+  "nom": "-u et Authorization",
+  "commande": "curl -u un:1 -H 'Authorization: Bearer abc.def' http://HOTE/a"
+ },
+ {
+  "nom": "--oauth2-bearer",
+  "commande": "curl --oauth2-bearer abc.def http://HOTE/a"
+ },
+ {
+  "nom": "Authorization Basic",
+  "commande": "curl -H 'authorization: Basic dW46MQ==' http://HOTE/a"
+ },
+ {
+  "nom": "secrets partout",
+  "commande": "curl 'http://HOTE/a?token=abc123def&x=1' -H 'X-Api-Key: cle123456' -b 'session=s3ss10n' -d '{\"password\":\"a\\\"b\\\\u00e9\",\"n\":1}'"
+ },
+ {
+  "nom": "secrets de formulaire",
+  "commande": "curl http://HOTE/a -d 'user=ada&password=a%26b%2Bc+d'"
+ },
+ {
+  "nom": "sans -L",
+  "commande": "curl http://HOTE/redirige"
+ },
+ {
+  "nom": "-L",
+  "commande": "curl -L http://HOTE/redirige"
+ },
+ {
+  "nom": "-L avec corps",
+  "commande": "curl -L http://HOTE/redirige -d a=1"
+ },
+ {
+  "nom": "-L avec Authorization",
+  "commande": "curl -L http://HOTE/redirige -u ada:x"
+ },
+ {
+  "nom": "lignes suivies",
+  "commande": "$ curl -X POST http://HOTE/a \\\n>   -H 'X-Un: 1' \\\n>   -d 'a=1'",
+  "bash": "curl -X POST http://HOTE/a \\\n   -H 'X-Un: 1' \\\n   -d 'a=1'"
+ },
+ {
+  "nom": "guillemets mêlés",
+  "commande": "curl http://HOTE/a -d \"a=\\\"b\\\" \\$x \\z\"'c'\\''d'\\ e"
+ },
+ {
+  "nom": "marque de suite perdue",
+  "commande": "curl http://HOTE/a\n  -H 'X-Un: 1'\n  -d a=1",
+  "bash": "curl http://HOTE/a -H 'X-Un: 1' -d a=1"
+ },
+ {
+  "nom": "tube et suite",
+  "commande": "curl -s http://HOTE/a | jq . ; curl http://HOTE/b",
+  "bash": "curl -s http://HOTE/a"
+ },
+ {
+  "nom": "espaces insécables et chemin",
+  "commande": " /usr/bin/curl http://HOTE/a -d a=1",
+  "bash": "curl http://HOTE/a -d a=1"
+ },
+ {
+  "nom": "Chrome bash",
+  "commande": "curl --url 'http://HOTE/api/v1/clients?tri=nom&filtre\\[ville\\]=Paris&q=a%20b%2541' \\\n  -H 'Accept: application/json, text/plain, */*' \\\n  -H 'Accept-Language: fr-FR,fr;q=0.9,en;q=0.8' \\\n  -H 'Cache-Control: no-cache' \\\n  -H 'Connection: keep-alive' \\\n  -b 'session=abc; theme=sombre' \\\n  -H 'Content-Type: application/json' \\\n  -H 'Origin: http://localhost:3000' \\\n  -H 'Referer: http://localhost:3000/' \\\n  -H 'Sec-Fetch-Mode: cors' \\\n  -H 'User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/147.0.0.0 Safari/537.36' \\\n  -H 'X-Vide;' \\\n  -H 'sec-ch-ua: \"Chromium\";v=\"147\", \"Not.A/Brand\";v=\"8\"' \\\n  -H 'sec-ch-ua-platform: \"Linux\"' \\\n  --data-raw $'{\"nom\":\"L\\'été\",\"note\":\"un\\\\ndeux \\\\\"trois\\\\\" 100% %41 $x `y` \\u0021\",\"chemin\":\"C:\\\\\\\\tmp\",\"t\":\"{{nom}}\"}' \\\n  --insecure"
+ },
+ {
+  "nom": "Chrome cmd",
+  "commande": "curl --url ^\"http://HOTE/api/v1/clients?tri=nom^&filtre^\\[ville^\\]=Paris^&q=a^%^20b^%^2541^\" ^\n  -H ^\"Accept: application/json, text/plain, */*^\" ^\n  -H ^\"Accept-Language: fr-FR,fr;q=0.9,en;q=0.8^\" ^\n  -H ^\"Cache-Control: no-cache^\" ^\n  -H ^\"Connection: keep-alive^\" ^\n  -b ^\"session=abc; theme=sombre^\" ^\n  -H ^\"Content-Type: application/json^\" ^\n  -H ^\"Origin: http://localhost:3000^\" ^\n  -H ^\"Referer: http://localhost:3000/^\" ^\n  -H ^\"Sec-Fetch-Mode: cors^\" ^\n  -H ^\"User-Agent: Mozilla/5.0 ^(X11; Linux x86_64^) AppleWebKit/537.36 ^(KHTML, like Gecko^) Chrome/147.0.0.0 Safari/537.36^\" ^\n  -H ^\"X-Vide;^\" ^\n  -H ^\"sec-ch-ua: ^\"^\"Chromium^\"^\";v=^\"^\"147^\"^\", ^\"^\"Not.A/Brand^\"^\";v=^\"^\"8^\"^\"^\" ^\n  -H ^\"sec-ch-ua-platform: ^\"^\"Linux^\"^\"^\" ^\n  --data-raw ^\"^{^\"^\"nom^\"^\":^\"^\"L'ete^\"^\",^\"^\"note^\"^\":^\"^\"un^\\^\\ndeux ^\\^\\^\"^\"trois^\\^\\^\"^\" 100^% ^%^41 ^$x ^`y^` ^!^\"^\",^\"^\"chemin^\"^\":^\"^\"C:^\\^\\^\\^\\tmp^\"^\",^\"^\"t^\"^\":^\"^\"^{^{nom^}^}^\"^\"^}^\" ^\n  --insecure",
+  "bash": "curl --url 'http://HOTE/api/v1/clients?tri=nom&filtre\\[ville\\]=Paris&q=a%20b%2541' \\\n  -H 'Accept: application/json, text/plain, */*' \\\n  -H 'Accept-Language: fr-FR,fr;q=0.9,en;q=0.8' \\\n  -H 'Cache-Control: no-cache' \\\n  -H 'Connection: keep-alive' \\\n  -b 'session=abc; theme=sombre' \\\n  -H 'Content-Type: application/json' \\\n  -H 'Origin: http://localhost:3000' \\\n  -H 'Referer: http://localhost:3000/' \\\n  -H 'Sec-Fetch-Mode: cors' \\\n  -H 'User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/147.0.0.0 Safari/537.36' \\\n  -H 'X-Vide;' \\\n  -H 'sec-ch-ua: \"Chromium\";v=\"147\", \"Not.A/Brand\";v=\"8\"' \\\n  -H 'sec-ch-ua-platform: \"Linux\"' \\\n  --data-raw $'{\"nom\":\"L\\'ete\",\"note\":\"un\\\\ndeux \\\\\"trois\\\\\" 100% %41 $x `y` \\u0021\",\"chemin\":\"C:\\\\\\\\tmp\",\"t\":\"{{nom}}\"}' \\\n  --insecure"
+ },
+ {
+  "nom": "Edge bash",
+  "commande": "curl 'http://HOTE/api/v1/clients?tri=nom&filtre%5Bville%5D=Paris&q=a%20b%2541' \\\n  -H 'Accept: application/json, text/plain, */*' \\\n  -H 'Accept-Language: fr-FR,fr;q=0.9,en;q=0.8' \\\n  -H 'Cache-Control: no-cache' \\\n  -H 'Connection: keep-alive' \\\n  -H 'Content-Type: application/json' \\\n  -H 'Origin: http://localhost:3000' \\\n  -H 'Referer: http://localhost:3000/' \\\n  -H 'Sec-Fetch-Mode: cors' \\\n  -H 'User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/147.0.0.0 Safari/537.36' \\\n  -H 'X-Vide;' \\\n  -H 'sec-ch-ua: \"Chromium\";v=\"147\", \"Not.A/Brand\";v=\"8\"' \\\n  -H 'sec-ch-ua-platform: \"Linux\"' \\\n  -H 'Cookie: session=abc; theme=sombre' \\\n  --data-raw $'{\"nom\":\"L\\'été\",\"note\":\"un\\\\ndeux \\\\\"trois\\\\\" 100% %41 $x `y` \\u0021\",\"chemin\":\"C:\\\\\\\\tmp\",\"t\":\"{{nom}}\"}' \\\n  --compressed"
+ },
+ {
+  "nom": "Chrome cmd, ancienne forme",
+  "commande": "curl ^\"http://HOTE/api/v1/clients?tri=nom^&filtre^%^5Bville^%^5D=Paris^&q=a^%^20b^%^2541^\" ^\r\n  -H ^\"Accept: application/json, text/plain, */*^\" ^\r\n  -H ^\"Accept-Language: fr-FR,fr;q=0.9,en;q=0.8^\" ^\r\n  -H ^\"Cache-Control: no-cache^\" ^\r\n  -H ^\"Connection: keep-alive^\" ^\r\n  -H ^\"Content-Type: application/json^\" ^\r\n  -H ^\"Origin: http://localhost:3000^\" ^\r\n  -H ^\"Referer: http://localhost:3000/^\" ^\r\n  -H ^\"Sec-Fetch-Mode: cors^\" ^\r\n  -H ^\"User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/147.0.0.0 Safari/537.36^\" ^\r\n  -H ^\"X-Vide;^\" ^\r\n  -H ^\"sec-ch-ua: ^\\^\"Chromium^\\^\";v=^\\^\"147^\\^\", ^\\^\"Not.A/Brand^\\^\";v=^\\^\"8^\\^\"^\" ^\r\n  -H ^\"sec-ch-ua-platform: ^\\^\"Linux^\\^\"^\" ^\r\n  -H ^\"Cookie: session=abc; theme=sombre^\" ^\r\n  --data-raw ^\"^{^\\^\"nom^\\^\":^\\^\"L'été^\\^\",^\\^\"note^\\^\":^\\^\"un^\\^\\ndeux ^\\^\\^\\^\"trois^\\^\\^\\^\" 100^% ^%^41 ^$x `y` ^!^\\^\",^\\^\"chemin^\\^\":^\\^\"C:^\\^\\^\\^\\tmp^\\^\",^\\^\"t^\\^\":^\\^\"^{^{nom^}^}^\\^\"^}^\" ^\r\n  --compressed",
+  "bash": "curl 'http://HOTE/api/v1/clients?tri=nom&filtre%5Bville%5D=Paris&q=a%20b%2541' \\\n  -H 'Accept: application/json, text/plain, */*' \\\n  -H 'Accept-Language: fr-FR,fr;q=0.9,en;q=0.8' \\\n  -H 'Cache-Control: no-cache' \\\n  -H 'Connection: keep-alive' \\\n  -H 'Content-Type: application/json' \\\n  -H 'Origin: http://localhost:3000' \\\n  -H 'Referer: http://localhost:3000/' \\\n  -H 'Sec-Fetch-Mode: cors' \\\n  -H 'User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/147.0.0.0 Safari/537.36' \\\n  -H 'X-Vide;' \\\n  -H 'sec-ch-ua: \"Chromium\";v=\"147\", \"Not.A/Brand\";v=\"8\"' \\\n  -H 'sec-ch-ua-platform: \"Linux\"' \\\n  -H 'Cookie: session=abc; theme=sombre' \\\n  --data-raw $'{\"nom\":\"L\\'été\",\"note\":\"un\\\\ndeux \\\\\"trois\\\\\" 100% %41 $x `y` \\u0021\",\"chemin\":\"C:\\\\\\\\tmp\",\"t\":\"{{nom}}\"}' \\\n  --compressed"
+ },
+ {
+  "nom": "Firefox POSIX",
+  "commande": "curl 'http://HOTE/api/v1/clients?tri=nom&filtre%5Bville%5D=Paris&q=a%20b%2541' \\\n  --compressed \\\n  -X POST \\\n  -H 'Accept: application/json, text/plain, */*' \\\n  -H 'Accept-Language: fr-FR,fr;q=0.9,en;q=0.8' \\\n  -H 'Cache-Control: no-cache' \\\n  -H 'Connection: keep-alive' \\\n  -H 'Content-Type: application/json' \\\n  -H 'Origin: http://localhost:3000' \\\n  -H 'Referer: http://localhost:3000/' \\\n  -H 'Sec-Fetch-Mode: cors' \\\n  -H 'User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/147.0.0.0 Safari/537.36' \\\n  -H 'sec-ch-ua: \"Chromium\";v=\"147\", \"Not.A/Brand\";v=\"8\"' \\\n  -H 'sec-ch-ua-platform: \"Linux\"' \\\n  -H 'Cookie: session=abc; theme=sombre' \\\n  --data-raw $'{\"nom\":\"L\\'été\",\"note\":\"un\\\\ndeux \\\\\"trois\\\\\" 100% %41 $x `y` \\u0021\",\"chemin\":\"C:\\\\\\\\tmp\",\"t\":\"{{nom}}\"}'"
+ },
+ {
+  "nom": "Firefox Windows",
+  "commande": "curl ^\"http://HOTE/api/v1/clients?tri=nom^&filtre^%^5Bville^%^5D=Paris^&q=a^%^20b^%^2541^\" ^\n  --compressed ^\n  -X POST ^\n  -H ^\"Accept: application/json, text/plain, */*^\" ^\n  -H ^\"Accept-Language: fr-FR,fr;q=0.9,en;q=0.8^\" ^\n  -H ^\"Cache-Control: no-cache^\" ^\n  -H ^\"Connection: keep-alive^\" ^\n  -H ^\"Content-Type: application/json^\" ^\n  -H ^\"Origin: http://localhost:3000^\" ^\n  -H ^\"Referer: http://localhost:3000/^\" ^\n  -H ^\"Sec-Fetch-Mode: cors^\" ^\n  -H ^\"User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/147.0.0.0 Safari/537.36^\" ^\n  -H ^\"sec-ch-ua: ^\\^\"Chromium^\\^\";v=^\\^\"147^\\^\", ^\\^\"Not.A/Brand^\\^\";v=^\\^\"8^\\^\"^\" ^\n  -H ^\"sec-ch-ua-platform: ^\\^\"Linux^\\^\"^\" ^\n  -H ^\"Cookie: session=abc; theme=sombre^\" ^\n  --data-raw ^\"^{^\\^\"nom^\\^\":^\\^\"L'été^\\^\",^\\^\"note^\\^\":^\\^\"un^\\^\\ndeux ^\\^\\^\\^\"trois^\\^\\^\\^\" 100^% ^%^41 ^$x `y` ^!^\\^\",^\\^\"chemin^\\^\":^\\^\"C:^\\^\\^\\^\\tmp^\\^\",^\\^\"t^\\^\":^\\^\"^{^{nom^}^}^\\^\"^}^\"",
+  "bash": "curl 'http://HOTE/api/v1/clients?tri=nom&filtre%5Bville%5D=Paris&q=a%20b%2541' \\\n  --compressed \\\n  -X POST \\\n  -H 'Accept: application/json, text/plain, */*' \\\n  -H 'Accept-Language: fr-FR,fr;q=0.9,en;q=0.8' \\\n  -H 'Cache-Control: no-cache' \\\n  -H 'Connection: keep-alive' \\\n  -H 'Content-Type: application/json' \\\n  -H 'Origin: http://localhost:3000' \\\n  -H 'Referer: http://localhost:3000/' \\\n  -H 'Sec-Fetch-Mode: cors' \\\n  -H 'User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/147.0.0.0 Safari/537.36' \\\n  -H 'sec-ch-ua: \"Chromium\";v=\"147\", \"Not.A/Brand\";v=\"8\"' \\\n  -H 'sec-ch-ua-platform: \"Linux\"' \\\n  -H 'Cookie: session=abc; theme=sombre' \\\n  --data-raw $'{\"nom\":\"L\\'été\",\"note\":\"un\\\\ndeux \\\\\"trois\\\\\" 100% %41 $x `y` \\u0021\",\"chemin\":\"C:\\\\\\\\tmp\",\"t\":\"{{nom}}\"}'"
+ },
+ {
+  "nom": "navigateur, multipart",
+  "commande": "curl 'http://HOTE/envoi' -X POST -H 'Content-Type: multipart/form-data; boundary=----geckoformboundary7e' --data-binary $'------geckoformboundary7e\\r\\nContent-Disposition: form-data; name=\"nom\"\\r\\n\\r\\nAda\\r\\n------geckoformboundary7e--\\r\\n'"
+ },
+ {
+  "nom": "navigateur, émoji",
+  "commande": "curl 'http://HOTE/a' --data-raw $'\\ud83d\\ude00 l\\'\\u00e9t\\u00e9'",
+  "bash": "curl 'http://HOTE/a' --data-raw '😀 l'\\''été'"
+ },
+ {
+  "nom": "PowerShell",
+  "commande": "curl.exe 'http://HOTE/a?x=1&y=2' `\n  -H 'X-Titre: l''été' `\n  -H \"X-Prix: 5`$\" `\n  -d '{\\\"a\\\":\\\"b\\\"}'",
+  "bash": "curl 'http://HOTE/a?x=1&y=2' -H 'X-Titre: l'\\''été' -H 'X-Prix: 5$' -d '{\"a\":\"b\"}'"
+ },
+ {
+  "nom": "curl.exe dans cmd",
+  "commande": "C:\\Windows\\System32\\curl.exe -X POST \"http://HOTE/a?x=%20b\" -H \"X-Un: C:\\\\x\\y\" -d \"{\\\"a\\\":\\\"b\\\"}\"",
+  "bash": "curl -X POST 'http://HOTE/a?x=%20b' -H 'X-Un: C:\\\\x\\y' -d '{\"a\":\"b\"}'"
+ },
+ {
+  "nom": "extrait de Postman",
+  "commande": "curl --location --globoff --request PUT 'http://HOTE/a/42?page=1' \\\n--header 'Content-Type: application/x-www-form-urlencoded' \\\n--header 'Authorization: Basic dW46MQ==' \\\n--data-urlencode 'a=1' \\\n--data-urlencode 'b=deux mots'"
+ },
+ {
+  "nom": "extrait de Postman, multipart",
+  "commande": "curl --location 'http://HOTE/a' \\\n--form 'nom=\"Ada \\\"L\\\"\"' \\\n--form 'f=@\"notes.txt\"'",
+  "fichiers": {
+   "notes.txt": "N"
+  }
+ },
+ {
+  "nom": "documentation",
+  "commande": "curl http://HOTE/v1/charges \\\n  -u sk_test_abc: \\\n  -d amount=2000 \\\n  -d \"metadata[order_id]\"=6735"
+ },
+ {
+  "nom": "-G et échappements en majuscules",
+  "commande": "curl -G 'http://HOTE/a%2F?z=%2F' -d 'x=%2F&y=%zz%4' --url-query 'n=É'"
+ },
+ {
+  "nom": "-T, nom accentué",
+  "commande": "curl -T 'é+à.bin' 'http://HOTE/a%2F/?z=%2F'",
+  "fichiers": {
+   "é+à.bin": "X"
+  }
+ },
+ {
+  "nom": "--json et -G",
+  "commande": "curl -G http://HOTE/a --json '{\"a\":1}'"
+ },
+ {
+  "nom": "proxy",
+  "commande": "curl -x http://ada:mot%40passe@HOTE http://cible.test/a?b=1 -H 'X-Un: 1'"
+ },
+ {
+  "nom": "proxy et --proxy-user",
+  "commande": "curl --proxy HOTE -U ada:mot http://cible.test:8080/a"
+ },
+ {
+  "nom": "-T, nom accentué, sans paramètre",
+  "commande": "curl -T 'é+à.bin' 'http://HOTE/a%2F/'",
+  "fichiers": {
+   "é+à.bin": "X"
+  }
+ },
+ {
+  "nom": "--json et en-têtes retirés",
+  "commande": "curl http://HOTE/a --json '{}' -H 'Accept:' -H 'Content-Type:'"
+ },
+ {
+  "nom": "--oauth2-bearer et -u",
+  "commande": "curl --oauth2-bearer abc.def -u ada:x http://HOTE/a"
+ },
+ {
+  "nom": "-I et -d",
+  "commande": "curl -G -I http://HOTE/a -d a=1"
+ },
+ {
+  "nom": "-L et -X POST",
+  "commande": "curl -L -X POST http://HOTE/redirige -d a=1"
+ },
+ {
+  "nom": "-L et -X PUT",
+  "commande": "curl -L -X PUT http://HOTE/redirige -d a=1"
+ },
+ {
+  "nom": "-L et -X GET",
+  "commande": "curl -L -X GET http://HOTE/redirige"
+ },
+ {
+  "nom": "extrait de Postman, redirigé",
+  "commande": "curl --location --request POST 'http://HOTE/redirige' \\\n--header 'Content-Type: application/json' \\\n--data-raw '{\"a\": 1}'"
+ },
+ {
+  "nom": "Authorization retiré et -u",
+  "commande": "curl -u ada:x -H 'Authorization:' http://HOTE/a"
+ },
+ {
+  "nom": "Authorization retiré et --oauth2-bearer",
+  "commande": "curl --oauth2-bearer abc -H 'Authorization:' http://HOTE/a"
+ },
+ {
+  "nom": "chemin accentué",
+  "commande": "curl 'http://HOTE/été/%C3%A0/à?q=é#é'"
+ },
+ {
+  "nom": "chemin accentué, --path-as-is",
+  "commande": "curl --path-as-is 'http://HOTE/été/../à?q=é'"
+ },
+ {
+  "nom": "chemin accentué, -G",
+  "commande": "curl -G 'http://HOTE/été?q=é' -d b=É"
+ },
+ {
+  "nom": "chemin accentué, -T vers un dossier",
+  "commande": "curl -T envoi.bin http://HOTE/été/",
+  "fichiers": {
+   "envoi.bin": "xyz"
+  }
+ },
+ {
+  "nom": "sans schéma, une adresse dans un paramètre",
+  "commande": "curl 'HOTE/a?next=http://x&email=a@b.c'"
+ },
+ {
+  "nom": "sans schéma, identifiants, une adresse dans un paramètre",
+  "commande": "curl 'ada:mot@HOTE/a?next=http://x/'"
+ },
+ {
+  "nom": "identifiants dans l'adresse d'un paramètre",
+  "commande": "curl 'HOTE/api?cb=https://alice:pw@other.example/'"
+ },
+ {
+  "nom": "--data-urlencode, @ avant =",
+  "commande": "curl http://HOTE/a --data-urlencode 'x@y=1' --data-urlencode 'email=a@b.c' --url-query 'u@v=é'"
+ },
+ {
+  "nom": "PowerShell, une ligne",
+  "commande": "curl.exe -X POST \"http://HOTE/a\" -H \"Content-Type: application/json\" -d \"{`\"name`\":`\"x`\"}\"",
+  "bash": "curl -X POST 'http://HOTE/a' -H 'Content-Type: application/json' -d '{\"name\":\"x\"}'"
+ },
+ {
+  "nom": "PowerShell 5, une ligne",
+  "commande": "curl.exe \"http://HOTE/a\" -d \"{\\`\"nom\\`\":\\`\"x y\\`\"}\"",
+  "bash": "curl 'http://HOTE/a' -d '{\"nom\":\"x y\"}'"
+ },
+ {
+  "nom": "secret répété sous des noms banals",
+  "commande": "curl 'http://HOTE/a?x=abc.def%2B123' -H 'Authorization: Bearer abc.def+123' -H 'X-Debug: abc.def+123' -d '{\"echo\":\"abc.def+123\"}'"
+ },
+ {
+  "nom": "noms d'en-tête ailleurs",
+  "commande": "curl 'http://HOTE/a?authorization=Bearer%20abc&cookie=sid=1' -F 'Authorization=Bearer abc' -F 'cookie=sid=1' -H 'X-Authorization: Bearer abc'"
+ },
+ {
+  "nom": "identifiants d'une base de données",
+  "commande": "curl http://HOTE/a -d 'dsn=postgres://app:m&t@db:5432/app&url=http://b.test&email=ada@b.test'"
+ },
+ {
+  "nom": "secrets sur plusieurs lignes",
+  "commande": "curl http://HOTE/a --data-binary $'[section]\\r\\nuser = ada\\r\\npassword=a b&c\\nvoir token=\"d e\" ici'"
+ },
+ {
+  "nom": "cookies banals répétés",
+  "commande": "curl 'http://HOTE/fr-FR/eu-west-3?region=eu-west-3&tz=Europe/Paris&s=abc123def456' -H 'accept: */*' -b 'locale=fr-FR; region=eu-west-3; tz=Europe/Paris; sid=abc123def456'"
+ },
+ {
+  "nom": "mot de passe écrit comme l'hôte",
+  "commande": "curl -u ada:127.0.0.1 'http://HOTE/a/127.0.0.1'"
+ }
+]

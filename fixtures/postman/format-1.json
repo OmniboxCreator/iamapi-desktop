@@ -1,0 +1,20 @@
+{
+ "id": "3",
+ "name": "Format 1",
+ "description": "",
+ "order": [
+  "r1"
+ ],
+ "folders": [],
+ "timestamp": 1,
+ "requests": [
+  {
+   "id": "r1",
+   "name": "Lister",
+   "url": "http://HOTE/",
+   "method": "GET",
+   "headers": "",
+   "collectionId": "3"
+  }
+ ]
+}

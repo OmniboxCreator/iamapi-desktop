@@ -1,0 +1,24 @@
+info:
+  name: Requête décrite
+  type: http
+  seq: 1000
+  description: |-
+    Une description
+    sur deux lignes.
+
+http:
+  method: GET
+  url: "{{host}}/livres?tri=prix"
+  params:
+    - name: tri
+      value: prix
+      type: query
+      description: prix, titre ou date
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

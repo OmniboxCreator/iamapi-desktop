@@ -1,0 +1,66 @@
+//! Ce que l'utilisateur doit avoir accepté avant un envoi : chaque secret du coffre, et chaque serveur qui le recevrait (D-SEC-07).
+
+use super::{Context, Prepared, ScopeKind, scope};
+use crate::net;
+use crate::request::Recipient;
+use crate::store::RelPath;
+use crate::vars::Origin;
+
+/// Un secret du coffre, à la place que [`super::Source::secret`] lui connaît, et un serveur qui le recevrait.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Delivery {
+    pub scope: String,
+    pub name: String,
+    /// Voir [`Recipient::server`].
+    pub server: String,
+}
+
+impl Context {
+    /// Une valeur que l'appelant a lui-même donnée ([`Context::define`]) n'y est pas : elle n'est pas au coffre. Un secret externe y
+    /// est, sous l'environnement qui le déclare.
+    pub fn deliveries(&self, prepared: &Prepared) -> Vec<Delivery> {
+        let recipients = prepared.resolved.recipients.iter();
+        let deliveries = recipients.filter_map(|one| self.delivery(one));
+        deliveries.collect()
+    }
+
+    fn delivery(&self, one: &Recipient) -> Option<Delivery> {
+        Some(Delivery {
+            scope: self.scope_of(&one.origin)?,
+            name: one.name.clone(),
+            server: one.server.clone(),
+        })
+    }
+
+    /// Laisse une redirection emmener le corps et les en-têtes qui portent des secrets vers les serveurs acceptés pour chacun d'eux.
+    /// `accepted` : ceux que l'utilisateur a acceptés pour ce secret, `None` s'il a lui-même donné sa valeur.
+    pub fn let_secrets_follow(
+        &self,
+        prepared: &mut Prepared,
+        accepted: impl Fn(Option<&Delivery>) -> Vec<String>,
+    ) {
+        let resolved = &mut prepared.resolved;
+        let common = |is_carried: fn(&Recipient) -> bool| {
+            let carried = resolved.recipients.iter().filter(|one| is_carried(one));
+            net::common(carried.map(|one| accepted(self.delivery(one).as_ref())))
+        };
+        let of_body = common(|one| one.is_in_body);
+        let of_headers = common(|one| one.is_in_headers);
+        if let Some(servers) = &mut resolved.body_servers {
+            *servers = of_body;
+        }
+        if let Some(servers) = &mut resolved.header_servers {
+            *servers = of_headers;
+        }
+    }
+
+    fn scope_of(&self, origin: &Origin) -> Option<String> {
+        Some(match origin {
+            Origin::Runtime | Origin::Global => return None,
+            Origin::Request => self.own_scope.clone(),
+            Origin::Folder(folder) => scope(ScopeKind::Folder, &folder.path),
+            Origin::Environment(file) => scope(ScopeKind::Environment, &file.path),
+            Origin::Collection => scope(ScopeKind::Collection, &RelPath::default()),
+        })
+    }
+}

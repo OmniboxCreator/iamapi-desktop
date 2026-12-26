@@ -1,0 +1,3 @@
+# QuickJS avec nos correctifs, ici et dans app/src-tauri. Voir vendor/rquickjs-sys.py.
+[patch.crates-io]
+rquickjs-sys = { path = "vendor/rquickjs-sys" }
