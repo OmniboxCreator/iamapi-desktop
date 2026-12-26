@@ -6,7 +6,9 @@
 
 IamApi is an open-source desktop HTTP client. Paste a cURL command, inspect the response and save the request as YAML alongside your API code. No IamApi account or cloud sync required.
 
-> Development preview. Build from source and use test data. No official installer yet.
+**[Download for Windows x64 · v0.1.0 (.exe)](https://github.com/OmniboxCreator/iamapi-desktop/releases/download/v0.1.0/IamApi-0.1.0-windows-x64.exe)** · [Release notes & SHA-256](https://github.com/OmniboxCreator/iamapi-desktop/releases/tag/v0.1.0)
+
+> Unsigned preview · WebView2 required · Use test data.
 
 ![Creating a customer in staging and inspecting the 201 Created response · demo data, French interface](site/images/request.png)
 
@@ -63,7 +65,9 @@ For the browser demo use `npm run dev` in `app/`. It uses a simulated backend. T
 
 IamApi est un client HTTP de bureau libre. Collez une commande cURL, inspectez la réponse et gardez la requête dans un dossier YAML à côté du code de votre API. Aucun compte IamApi ni synchronisation cloud obligatoire.
 
-> Version de développement à compiler depuis les sources. Utilisez des données de test. Aucun installateur officiel pour le moment.
+**[Télécharger pour Windows x64 · v0.1.0 (.exe)](https://github.com/OmniboxCreator/iamapi-desktop/releases/download/v0.1.0/IamApi-0.1.0-windows-x64.exe)** · [Notes de version et SHA-256](https://github.com/OmniboxCreator/iamapi-desktop/releases/tag/v0.1.0)
+
+> Préversion non signée · WebView2 requis · Utilisez des données de test.
 
 ![Création d’un client en recette et réponse 201 Created · données de démonstration](site/images/request.png)
 
