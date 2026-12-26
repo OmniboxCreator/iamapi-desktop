@@ -1,24 +1,20 @@
 <!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>IamApi — Your APIs. Your data. Your machine.</title>
-<link rel="stylesheet" href="style.css"></head>
-<body>
-<nav><strong><span>&gt;_</span> IamApi</strong><a href="index.html">Français</a></nav>
-<main><section><h1>Your APIs.<br>Your data.<br>Your machine.</h1>
-<p>Organize requests in local collections, switch environments and inspect responses. An open-source desktop API client available in English and French.</p>
-<a class="button" href="https://github.com/OmniboxCreator/iamapi-desktop">View source</a>
-<a href="https://github.com/OmniboxCreator/iamapi-desktop/blob/main/SUPPORT.md">♡ Support IamApi</a>
-<p><a href="https://ko-fi.com/iamapi">Support on Ko-fi</a> · <a href="https://github.com/sponsors/OmniboxCreator">GitHub Sponsors ↗</a></p>
-</section>
-<pre><span>GET</span>   api.example.com/status
-
-<span>200 OK</span>   ·   24 ms
-────────────────────────
-{
-  "service": "catalog",
-  "status": <span>"ready"</span>,
-  "items": 42
-}</pre></main>
-<footer>Development preview · Build from source<a href="https://github.com/OmniboxCreator/iamapi-desktop/blob/main/LICENSE">MIT</a></footer>
-</body></html>
+<title>IamApi — Share requests. Keep credentials on your machine.</title><meta name="description" content="IamApi is an open-source desktop HTTP client. Paste a cURL command, inspect the response and save the request as YAML alongside your API code. No IamApi account or cloud sync required.">
+<meta property="og:image" content="https://omniboxcreator.github.io/iamapi-desktop/images/request.png">
+<link rel="stylesheet" href="style.css"></head><body>
+<nav><strong><span>&gt;_</span> IamApi</strong><a href="#roadmap">Roadmap</a><a href="index.html">Français</a></nav>
+<main><header><div><small>OPEN SOURCE　/　MIT　/　FR + EN</small>
+<h1>Share requests.<br><span>Keep credentials on your machine.</span></h1><p>IamApi is an open-source desktop HTTP client. Paste a cURL command, inspect the response and save the request as YAML alongside your API code. No IamApi account or cloud sync required.</p>
+<a class="button" href="https://github.com/OmniboxCreator/iamapi-desktop#build-from-source">Build IamApi ↗</a> <a href="#support">♡ Support IamApi</a>
+<aside>Development preview. Build from source and use test data. No official installer yet.</aside></div>
+<figure><a href="images/request.png"><img src="images/request.png" alt="Creating a customer in staging and inspecting the 201 Created response · demo data, French interface" fetchpriority="high"></a><figcaption>Creating a customer in staging and inspecting the 201 Created response · demo data, French interface</figcaption></figure></header>
+<section><h2>From a one-off request to a code review</h2><p>A POST fails in staging. Save the case in your collection and include the YAML file in the same Git commit as the fix. A teammate can review the change, open the folder and replay the request with their own credentials.</p><div class="grid"><article><h3>Bring your collections</h3><p>Open a Bruno OpenCollection YAML folder or import a Postman collection. The report shows which requests converted, which lost features and which were skipped. Legacy .bru files are unsupported.</p></article><article><h3>Keep credentials out of Git</h3><p>Store sensitive values in the local vault and reference variables in requests. Review files before sharing them, especially after an import.</p></article><article><h3>Trace what changed</h3><p>Switch from local to staging without duplicating requests. Read the outgoing body beside the JSON response, then inspect headers and the network timeline.</p></article><article><h3>Check the target before writing</h3><p>Mark an environment as sensitive. Before a production POST, a confirmation gives you time to check the destination and cancel.</p></article></div>
+<div class="grid"><figure><a href="images/main-eng.png"><img src="images/main-eng.png" alt="Start with a URL or a cURL command" loading="lazy"></a><figcaption>Start with a URL or a cURL command</figcaption></figure><figure><a href="images/confirmation-production.png"><img src="images/confirmation-production.png" alt="Production confirmation · demo in French" loading="lazy"></a><figcaption>Production confirmation · demo in French</figcaption></figure></div>
+<blockquote>Our goal is to keep everyday work offline, from preparing requests to reviewing files. Sending a request still requires access to the target network. Teams can inspect and adapt the MIT-licensed code in-house.</blockquote></section>
+<section id="roadmap"><h2>Roadmap</h2><p>Development priorities, with no guaranteed release dates.</p><div class="grid"><article><h3>Enterprise networks · in progress</h3><p>Validate Windows proxies, NTLM and Kerberos on real networks, expand client certificate testing and simplify management of allowed hosts per secret.</p></article><article><h3>Testing and CI</h3><p>Add no-code assertions, isolated scripts and collection runs driven by CSV or JSON. Replay those scenarios from the command line and generate reports.</p></article><article><h3>Documentation and protocols</h3><p>Expand imports and exports, generate documentation and add GraphQL, SSE, WebSocket, SOAP and gRPC support.</p></article><article><h3>Team workflows</h3><p>Bring Git operations into the app, organize multiple workspaces and refresh collections from OpenAPI while preserving local edits.</p></article></div></section>
+<section id="support"><h2>Support IamApi</h2><p>A reproducible issue, a patch or a voluntary donation helps development. Remove private data from examples before sharing.</p>
+<a class="button" href="https://ko-fi.com/iamapi">Ko-fi ↗</a>
+<a href="https://github.com/sponsors/OmniboxCreator">GitHub Sponsors ↗</a>
+</section></main><footer><a href="https://github.com/OmniboxCreator/iamapi-desktop">GitHub</a><a href="https://github.com/OmniboxCreator/iamapi-desktop/issues">Issues</a><a href="https://github.com/OmniboxCreator/iamapi-desktop/blob/main/LICENSE">MIT</a></footer></body></html>
