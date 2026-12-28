@@ -1,10 +1,10 @@
 # Roadmap · Feuille de route
 
-[0.2.0 Windows & Linux preview](https://github.com/OmniboxCreator/iamapi-desktop/releases/tag/v0.2.0) → **Enterprise networks · Réseaux d’entreprise** → Testing · Tests → Team workflows · Travail en équipe
+[0.3.0 Windows & Linux preview](https://github.com/OmniboxCreator/iamapi-desktop/releases/tag/v0.3.0) → **Enterprise networks · Réseaux d’entreprise** → Testing · Tests → Team workflows · Travail en équipe
 
 | Status · État | English | Français |
 |---|---|---|
-| 0.3.0 preview · Aperçu | Test responses with assertions and opt-in scripts. Revoke server access per secret. | Tester les réponses avec des assertions et scripts sur autorisation. Révoquer les accès par secret et par serveur. |
+| ✅ 0.3.0 | Test responses with assertions and opt-in scripts. Revoke server access per secret. | Tester les réponses avec des assertions et scripts sur autorisation. Révoquer les accès par secret et par serveur. |
 | ✅ 0.2.0 | Linux x64 packages, guided sample collection and manual checks for updates. | Paquets Linux x64, collection guidée et vérification manuelle des mises à jour. |
 | ✅ 0.1.0 | Send HTTP requests, paste cURL, inspect JSON and save YAML collections. Keep credentials in the local vault. | Envoyer des requêtes HTTP, coller du cURL, lire le JSON et enregistrer les collections YAML. Garder les secrets dans le coffre local. |
 | 🟡 In progress · En cours | Validate Windows proxies, NTLM, Kerberos and client certificates on enterprise networks. | Valider les proxys Windows, NTLM, Kerberos et les certificats client en entreprise. |

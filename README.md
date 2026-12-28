@@ -15,9 +15,9 @@
 
 IamApi is an open-source desktop HTTP client. Paste a cURL command, inspect the response and save the request as YAML alongside your API code. No IamApi account or cloud sync required.
 
-**[Download for Windows x64 · v0.2.0 (.exe)](https://github.com/OmniboxCreator/iamapi-desktop/releases/download/v0.2.0/IamApi-0.2.0-windows-x64.exe)** · [Release notes & SHA-256](https://github.com/OmniboxCreator/iamapi-desktop/releases/tag/v0.2.0)
+**[Download for Windows x64 · v0.3.0 (.exe)](https://github.com/OmniboxCreator/iamapi-desktop/releases/download/v0.3.0/IamApi-0.3.0-windows-x64.exe)** · [Release notes & SHA-256](https://github.com/OmniboxCreator/iamapi-desktop/releases/tag/v0.3.0)
 
-[Ubuntu 24.04 x64 (.deb)](https://github.com/OmniboxCreator/iamapi-desktop/releases/download/v0.2.0/IamApi-0.2.0-linux-x64.deb) · [Linux x64 (.tar.gz)](https://github.com/OmniboxCreator/iamapi-desktop/releases/download/v0.2.0/IamApi-0.2.0-linux-x64.tar.gz) · [Installation · Scoop · WinGet](docs/install.md)
+[Ubuntu 24.04 x64 (.deb)](https://github.com/OmniboxCreator/iamapi-desktop/releases/download/v0.3.0/IamApi-0.3.0-linux-x64.deb) · [Linux x64 (.tar.gz)](https://github.com/OmniboxCreator/iamapi-desktop/releases/download/v0.3.0/IamApi-0.3.0-linux-x64.tar.gz) · [Installation · Scoop · WinGet](docs/install.md)
 
 > Unsigned preview · WebView2 on Windows · Use test data.
 
@@ -82,9 +82,9 @@ For the browser demo use `npm run dev` in `app/`. It uses a simulated backend. T
 
 IamApi est un client HTTP de bureau libre. Collez une commande cURL, inspectez la réponse et gardez la requête dans un dossier YAML à côté du code de votre API. Aucun compte IamApi ni synchronisation cloud obligatoire.
 
-**[Télécharger pour Windows x64 · v0.2.0 (.exe)](https://github.com/OmniboxCreator/iamapi-desktop/releases/download/v0.2.0/IamApi-0.2.0-windows-x64.exe)** · [Notes de version et SHA-256](https://github.com/OmniboxCreator/iamapi-desktop/releases/tag/v0.2.0)
+**[Télécharger pour Windows x64 · v0.3.0 (.exe)](https://github.com/OmniboxCreator/iamapi-desktop/releases/download/v0.3.0/IamApi-0.3.0-windows-x64.exe)** · [Notes de version et SHA-256](https://github.com/OmniboxCreator/iamapi-desktop/releases/tag/v0.3.0)
 
-[Ubuntu 24.04 x64 (.deb)](https://github.com/OmniboxCreator/iamapi-desktop/releases/download/v0.2.0/IamApi-0.2.0-linux-x64.deb) · [Linux x64 (.tar.gz)](https://github.com/OmniboxCreator/iamapi-desktop/releases/download/v0.2.0/IamApi-0.2.0-linux-x64.tar.gz) · [Installation · Scoop · WinGet](docs/install.md)
+[Ubuntu 24.04 x64 (.deb)](https://github.com/OmniboxCreator/iamapi-desktop/releases/download/v0.3.0/IamApi-0.3.0-linux-x64.deb) · [Linux x64 (.tar.gz)](https://github.com/OmniboxCreator/iamapi-desktop/releases/download/v0.3.0/IamApi-0.3.0-linux-x64.tar.gz) · [Installation · Scoop · WinGet](docs/install.md)
 
 > Préversion non signée · WebView2 sous Windows · Utilisez des données de test.
 
