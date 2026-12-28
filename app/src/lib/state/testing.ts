@@ -45,7 +45,7 @@ export async function openWith(docs: Array<Doc>, commands: { [Name in keyof Api]
   const opened = { ...collection, environment }
   const startup = {
     language: 'fr',
-    version: '0.1.0',
+    version: '0.3.0',
     settings: { language: 'fr', theme: 'dark', zoom: 100, temporaryTabs: true, globalVariables: '', timeoutMs: 30_000 },
     session: { tabs: docs.map(tabOf), active: docs[0]?.id ?? null, expanded: {}, treeWidth: null, responsePosition: 'right', requestShare: [50, 50], responseFormat: 'pretty' },
     collections: [opened],

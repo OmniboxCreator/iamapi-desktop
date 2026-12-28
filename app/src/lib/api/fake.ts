@@ -48,7 +48,7 @@ function startup({ world, options, scenario, settings }: Core): Startup {
   }
   const language = options.get('language') === 'en' ? 'en' : 'fr'
   const failures = scenario === 'failing' ? [failure('ui.storage')] : []
-  return { version: '0.2.0', language, settings, session, collections: world.collections.map((c) => world.describe(c)), failures }
+  return { version: '0.3.0', language, settings, session, collections: world.collections.map((c) => world.describe(c)), failures }
 }
 
 /** Réglages `nom:valeur[:fois]` d'une option. Chaque lecture en consomme une fois. */

@@ -187,7 +187,7 @@ test('à propos : version, dossier des données, et vérification sur demande', 
   await app.type('réglages')
   await app.press('Enter')
   await section(app, 'À propos').click()
-  await expect(app.question).toContainText('IamApi 0.2.0')
+  await expect(app.question).toContainText('IamApi 0.3.0')
   await expect(app.question).toContainText('Sur clic')
   await expect(app.question).toContainText('aucune télémétrie')
   await app.question.getByRole('button', { name: 'Vérifier maintenant' }).click()
