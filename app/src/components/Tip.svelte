@@ -40,8 +40,8 @@
         </div>
         <dl>
           <dt>{t('ui.variables.variable')}</dt><dd class="mono">{tip.name}</dd>
-          {#if variable}<dt>{t('ui.variables.origin')}</dt><dd>{variable.secret ? t('ui.secret.where_short', { place: targetName(ws, variable.origin.path) }) : targetName(ws, variable.origin.path)}</dd>{/if}
-          {#if variable?.shadows.length}<dt>{t('ui.variables.replaces')}</dt><dd>{variable.shadows.map((origin) => targetName(ws, origin.path)).join(', ')}</dd>{/if}
+          {#if variable}<dt>{t('ui.variables.origin')}</dt><dd>{variable.secret ? t('ui.secret.where_short', { place: targetName(ws, variable.origin) }) : targetName(ws, variable.origin)}</dd>{/if}
+          {#if variable?.shadows.length}<dt>{t('ui.variables.replaces')}</dt><dd>{variable.shadows.map((origin) => targetName(ws, origin)).join(', ')}</dd>{/if}
         </dl>
       {/if}
     </div>

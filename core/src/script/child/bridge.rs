@@ -141,14 +141,30 @@ impl Bridge {
     }
 
     pub fn send(&self, ctx: &Ctx<'_>, request: Outgoing) -> Result<u32> {
+        self.enqueue(ctx, request.size(), |id| FromChild::Send { id, request })
+    }
+
+    pub fn run_request(&self, ctx: &Ctx<'_>, path: String) -> Result<u32> {
+        self.enqueue(ctx, path.len(), |id| FromChild::RunRequest { id, path })
+    }
+
+    fn enqueue(
+        &self,
+        ctx: &Ctx<'_>,
+        size: usize,
+        message: impl FnOnce(u32) -> FromChild,
+    ) -> Result<u32> {
         let id = self.open(ctx)?;
-        let size = request.size();
         if self.waits.borrow().sends.values().sum::<usize>() + size > FROM_CHILD {
             return Err(self.refuse(ctx, &too_large()));
         }
-        self.tell(ctx, &FromChild::Send { id, request })?;
+        self.tell(ctx, &message(id))?;
         self.waits.borrow_mut().sends.insert(id, size);
         Ok(id)
+    }
+
+    pub fn cookie(&self, ctx: &Ctx<'_>, value: String) -> Result<()> {
+        self.tell(ctx, &FromChild::Cookie(value))
     }
 
     fn tell(&self, ctx: &Ctx<'_>, message: &FromChild) -> Result<()> {

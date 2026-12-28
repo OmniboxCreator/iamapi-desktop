@@ -27,8 +27,7 @@ impl Host for Sending<'_> {
         let note = |event| {
             let _ = self.phases.send(event);
         };
-        let exchange = self.client.send(&resolved, None, &note).await?;
-        Incoming::read(&resolved, &exchange)
+        Incoming::send(self.client, &resolved, None, &note).await
     }
 }
 
@@ -200,10 +199,10 @@ async fn stuck(stage: Stage) -> (String, UnboundedReceiver<()>) {
             if stage == Stage::Body {
                 read_head(&mut stream).await;
                 let _ = stream.write_all(b"HTTP/1.1 200 OK\r\n\r\n").await;
-                while stream.write_all(&[b'z'; 16384]).await.is_ok() {}
-            } else {
-                let _ = tokio::io::copy(&mut stream, &mut tokio::io::sink()).await;
+                // Rester en téléchargement sans atteindre la limite de taille avant le délai.
+                let _ = stream.write_all(&[b'z'; 16384]).await;
             }
+            let _ = tokio::io::copy(&mut stream, &mut tokio::io::sink()).await;
             let _ = sender.send(());
         }
     };
@@ -336,4 +335,84 @@ async fn a_child_that_dies_stops_its_requests() {
     assert_eq!(outcome.failure.unwrap().error.code, Code::ScriptCrashed);
     assert!(!is_sound);
     assert_eq!(next(&mut told).await, "abandonné");
+}
+
+/// Le serveur laisse la connexion ouverte. Attendre la fin du corps donnerait un délai dépassé.
+#[tokio::test]
+async fn script_download_stops_before_eof_and_discards_the_partial_file() {
+    use async_compression::tokio::bufread::GzipEncoder;
+    use tokio::io::AsyncReadExt;
+
+    let bench = Bench::new();
+    for gzip in [false, true] {
+        let port = serve(move |mut stream| async move {
+            read_head(&mut stream).await;
+            let encoding = if gzip {
+                "Content-Encoding: gzip\r\n"
+            } else {
+                ""
+            };
+            let head = format!("HTTP/1.1 200 OK\r\n{encoding}Connection: close\r\n\r\n");
+            stream.write_all(head.as_bytes()).await.unwrap();
+            let mut bytes = tokio::io::repeat(b'x').take(MAX_BODY as u64 + 1);
+            if gzip {
+                let mut compressed = GzipEncoder::new(tokio::io::BufReader::new(bytes));
+                tokio::io::copy(&mut compressed, &mut stream).await.unwrap();
+            } else {
+                tokio::io::copy(&mut bytes, &mut stream).await.unwrap();
+            }
+            let _ = stream.read_u8().await;
+        })
+        .await;
+        let (phases, _events) = unbounded_channel();
+        let host = Sending {
+            client: &bench.client,
+            proxy: Proxy::Off,
+            phases,
+        };
+        let request = Outgoing {
+            method: "GET".into(),
+            url: format!("http://a.test:{port}/"),
+            headers: vec![],
+            body: None,
+            timeout: Some(10000),
+        };
+        let error = host.send(request).await.err().unwrap();
+        assert_eq!(error.code, Code::ScriptBodyTooLarge, "{error}");
+        assert_eq!(bench.stored(), 0);
+    }
+}
+
+#[tokio::test]
+async fn only_script_downloads_are_capped_and_cleaned_up() {
+    let bench = Bench::new();
+    for size in [MAX_BODY, MAX_BODY + 1] {
+        let (port, _) = answering(move |_| {
+            let mut answer =
+                format!("HTTP/1.1 200 OK\r\nContent-Length: {size}\r\n\r\n").into_bytes();
+            answer.resize(answer.len() + size, b'x');
+            answer
+        })
+        .await;
+        let request = Outgoing {
+            method: "GET".into(),
+            url: format!("http://a.test:{port}/"),
+            headers: vec![],
+            body: None,
+            timeout: None,
+        }
+        .resolve(&defaults(""))
+        .unwrap();
+        if size == MAX_BODY {
+            let reply = Incoming::send(&bench.client, &request, None, &|_| {})
+                .await
+                .unwrap();
+            assert_eq!(reply.body.len(), MAX_BODY);
+            assert_eq!(bench.stored(), 0);
+        } else {
+            let exchange = bench.client.send(&request, None, &|_| {}).await.unwrap();
+            assert_eq!(exchange.response.body.size, size as u64);
+            assert_eq!(bench.stored(), 1);
+        }
+    }
 }

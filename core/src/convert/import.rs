@@ -190,7 +190,7 @@ impl Import {
             let max = MAX_LEVELS.to_string();
             return Err(Error::new(Code::ImportTooDeep, [("max", max)]));
         }
-        let value: Value = serde_json::from_str(&text).map_err(|error| {
+        let value = crate::json::read(&text).map_err(|error| {
             let lines = text.split_inclusive('\n').take(error.line().max(1) - 1);
             let line = lines.map(str::len).sum::<usize>();
             syntax(text.as_bytes(), line + error.column().max(1) - 1)
@@ -360,7 +360,10 @@ impl Planner<'_> {
             above => shortened(&format!("{above} / {name}")),
         };
         if entry.is_lost || entry.kind == Part::Note {
-            let target = (!entry.is_lost).then(|| parent.path.to_string());
+            let target = (!entry.is_lost).then(|| match parent.path.as_str() {
+                "" => MANIFEST.to_owned(),
+                path => path.to_owned(),
+            });
             self.line(rank, source, target, false, Vec::new());
             return Ok(());
         }

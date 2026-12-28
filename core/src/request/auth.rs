@@ -136,7 +136,7 @@ fn logged(login: Login) -> (&'static str, Credential) {
 /// `toBrunoAuth(undefined)` donne `none`). `bru` 4.4.0 diffère : il saute un tel dossier et enverrait
 /// l'authentification de la collection là où l'application n'en montre aucune. Un dossier sans
 /// `folder.yml` ne dit rien : les deux le traversent.
-fn effective<'a>(chain: &Chain<'a>, http: &'a Http) -> Option<(&'a Auth, Origin)> {
+pub(crate) fn effective<'a>(chain: &Chain<'a>, http: &'a Http) -> Option<(&'a Auth, Origin)> {
     let no_file = Folder::default();
     let folders = chain.folders.iter().rev();
     let folders = folders

@@ -2,6 +2,7 @@
 
 mod bridge;
 mod engine;
+mod jwt;
 mod library;
 mod limits;
 mod natives;

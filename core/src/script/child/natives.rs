@@ -22,8 +22,17 @@ pub(super) fn all<'js>(
     let native = Object::new(ctx.clone())?;
     set_reports(&native, bridge)?;
     set_variables(&native, bridge)?;
+    set_mutations(&native, bridge)?;
     set_waits(&native, bridge)?;
     set_code(&native, bridge, libraries)?;
+    set(&native, "jwtIsEc", super::jwt::is_ec)?;
+    set(&native, "jwtSign", super::jwt::sign)?;
+    set(&native, "jwtVerify", super::jwt::verify)?;
+    set(&native, "nanoid", random_id)?;
+    set(&native, "randomWord", |ctx: Ctx<'js>| {
+        getrandom::u32().map_err(|_| Exception::throw_internal(&ctx, "random source unavailable"))
+    })?;
+    set(&native, "uuid", uuid_v4)?;
     Ok(native)
 }
 
@@ -54,6 +63,10 @@ fn set_reports<'js>(native: &Object<'js>, bridge: &Rc<Bridge>) -> Result<()> {
             named::<Level>(&ctx, level).map(|level| own.log(level, text))
         },
     )?;
+    let own = Rc::clone(bridge);
+    set(native, "cookie", move |ctx: Ctx<'js>, value: String| {
+        own.cookie(&ctx, value)
+    })?;
     let own = Rc::clone(bridge);
     set(native, "testStart", move |ctx: Ctx<'js>, name: String| {
         own.begin_test(&ctx, name)
@@ -90,6 +103,10 @@ fn set_variables<'js>(native: &Object<'js>, bridge: &Rc<Bridge>) -> Result<()> {
         },
     )?;
     let own = Rc::clone(bridge);
+    set(native, "secret", move |name: String| {
+        own.variables().secret(&name).map(|value| value.to_string())
+    })?;
+    let own = Rc::clone(bridge);
     set(
         native,
         "read",
@@ -99,6 +116,18 @@ fn set_variables<'js>(native: &Object<'js>, bridge: &Rc<Bridge>) -> Result<()> {
             Ok::<_, rquickjs::Error>(value.map(|value| value.to_string()))
         },
     )?;
+    let own = Rc::clone(bridge);
+    set(native, "all", move |ctx: Ctx<'js>, scope: String| {
+        named::<Scope>(&ctx, scope).map(|scope| own.variables().all(scope).to_string())
+    })?;
+    let own = Rc::clone(bridge);
+    set(native, "interpolate", move |ctx: Ctx<'js>, text: String| {
+        let rendered = own.variables().render(&text);
+        rendered.map_err(|error| own.refuse(&ctx, &error))
+    })
+}
+
+fn set_mutations<'js>(native: &Object<'js>, bridge: &Rc<Bridge>) -> Result<()> {
     let own = Rc::clone(bridge);
     set(
         native,
@@ -120,15 +149,6 @@ fn set_variables<'js>(native: &Object<'js>, bridge: &Rc<Bridge>) -> Result<()> {
     let own = Rc::clone(bridge);
     set(native, "clear", move |ctx: Ctx<'js>, scope: String| {
         named::<Scope>(&ctx, scope).map(|scope| own.variables().clear(scope))
-    })?;
-    let own = Rc::clone(bridge);
-    set(native, "all", move |ctx: Ctx<'js>, scope: String| {
-        named::<Scope>(&ctx, scope).map(|scope| own.variables().all(scope).to_string())
-    })?;
-    let own = Rc::clone(bridge);
-    set(native, "interpolate", move |ctx: Ctx<'js>, text: String| {
-        let rendered = own.variables().render(&text);
-        rendered.map_err(|error| own.refuse(&ctx, &error))
     })
 }
 
@@ -139,6 +159,10 @@ fn set_waits<'js>(native: &Object<'js>, bridge: &Rc<Bridge>) -> Result<()> {
     })?;
     let own = Rc::clone(bridge);
     set(native, "cancel", move |id: u32| own.cancel(id))?;
+    let own = Rc::clone(bridge);
+    set(native, "runRequest", move |ctx: Ctx<'js>, path: String| {
+        own.run_request(&ctx, path)
+    })?;
     let own = Rc::clone(bridge);
     set(native, "send", move |ctx: Ctx<'js>, request: String| {
         let request: Outgoing = valid(&ctx, serde_json::from_str(&request))?;
@@ -166,13 +190,20 @@ fn set_code<'js>(
         },
     )?;
     let (own, libraries) = (Rc::clone(bridge), Rc::clone(libraries));
-    set(native, "library", move |ctx: Ctx<'js>, name: String| {
-        let library = libraries.find::<Value>(&ctx, &name);
-        library.unwrap_or_else(|| {
-            let name = ("name", cited(&name));
-            Err(own.refuse(&ctx, &Error::new(Code::ScriptLibrary, [name])))
-        })
-    })?;
+    set(
+        native,
+        "library",
+        move |ctx: Ctx<'js>, name: String, package: Opt<bool>| {
+            let library = libraries.find::<Value>(&ctx, &name);
+            library.unwrap_or_else(|| {
+                if own.task.modules && package.0 == Some(true) {
+                    return Ok(Value::new_undefined(ctx));
+                }
+                let name = ("name", cited(&name));
+                Err(own.refuse(&ctx, &Error::new(Code::ScriptLibrary, [name])))
+            })
+        },
+    )?;
     set(
         native,
         "compile",
@@ -181,4 +212,32 @@ fn set_code<'js>(
             ctx.eval_with_options::<Function, _>(source, options(&path))
         },
     )
+}
+
+/// Seuls des identifiants sont remis au script. La taille est contrôlée ici,
+/// même si le prélude ou les fonctions globales ont été modifiés.
+fn random_id(ctx: Ctx<'_>, size: f64) -> Result<String> {
+    const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-";
+    if !(0.0..=4096.0).contains(&size) || size.fract() != 0.0 {
+        return Err(Exception::throw_range(
+            &ctx,
+            "nanoid: expected an integer from 0 to 4096",
+        ));
+    }
+    let mut bytes = vec![0; size as usize];
+    getrandom::fill(&mut bytes)
+        .map_err(|_| Exception::throw_internal(&ctx, "nanoid: random source unavailable"))?;
+    Ok(bytes
+        .into_iter()
+        .map(|b| char::from(ALPHABET[usize::from(b & 63)]))
+        .collect())
+}
+
+fn uuid_v4(ctx: Ctx<'_>) -> Result<String> {
+    let mut bytes = [0; 16];
+    getrandom::fill(&mut bytes)
+        .map_err(|_| Exception::throw_internal(&ctx, "uuid: random source unavailable"))?;
+    Ok(uuid::Builder::from_random_bytes(bytes)
+        .into_uuid()
+        .to_string())
 }

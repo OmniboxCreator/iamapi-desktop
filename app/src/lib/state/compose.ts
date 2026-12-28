@@ -41,13 +41,18 @@ export async function verifyTls(ws: Workspace, doc: OpenDocument, verify: boolea
  * Rend ce que l'utilisateur a accepté d'écrire, tel que la question le citait, et le contenu qu'elle concernait. `pick` : ce que
  * Rust dit que ce geste écrirait ; rien, et aucune question n'est posée. `null` : il renonce.
  */
-export async function mayWrite(ws: Workspace, doc: OpenDocument, pick: (context: Context) => Array<Write> | undefined, label: string) {
+export async function mayWrite(ws: Workspace, doc: OpenDocument, pick: (context: Context) => Array<Write> | undefined, label: string, answers: Array<[string, string]> = []) {
   const environment = ws.environmentOf(doc)
   if (!environment?.protected) return { writes: [], content: '' }
   await ws.contexts.preview(doc)
   // Un jeton expire sans que rien ne l'annonce.
   if (authKind(doc, ws.contexts.of(doc.id).preview) === 'oauth2') await ws.contexts.refresh(doc)
-  const context = ws.contexts.of(doc.id)
+  let context = ws.contexts.of(doc.id)
+  if (answers.length) {
+    const preview = await ws.attempt(ws.api.requestPreview({ doc: doc.id, revision: doc.confided, environment: environment.path, answers }))
+    if (!preview) return null
+    context = { ...context, preview }
+  }
   const accepted = { writes: pick(context) ?? [], content: JSON.stringify(doc.content) }
   if (!accepted.writes.length) return accepted
   const isRequest = ({ method, address }: Write) => method === context.preview?.method && address === context.preview.address

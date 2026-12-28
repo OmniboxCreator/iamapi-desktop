@@ -29,12 +29,28 @@ pub use signing::{AllowedProfile, AwsFiles, Signing};
 use crate::error::{Code, Error, Result};
 use crate::model::{self, Details, Folder, OpenCollection, Request, Setting, Text};
 use crate::vars::{Document, Scopes};
+use crate::vault::Secret;
+pub(crate) use auth::effective as effective_auth;
+pub(crate) use body::raw_type;
 pub use headers::header_text;
+pub(crate) use headers::is_credential;
 pub(crate) use proxy::account_secrets;
 use std::path::PathBuf;
 use std::time::Duration;
 use values::Values;
 pub(crate) use values::{distinct, names};
+
+/// Même masquage avant et après résolution des en-têtes d'un script.
+pub(crate) fn credentials<'a>(entries: impl Iterator<Item = (&'a str, &'a str)>) -> Vec<Secret> {
+    let scopes = Scopes::default();
+    let mut values = Values::new(&scopes);
+    for (name, value) in entries {
+        if headers::is_credential(name.trim()) || name.contains("{{") {
+            headers::hide_credential(name.trim(), value, &mut values);
+        }
+    }
+    distinct(values.secrets)
+}
 
 /// Une requête et tout ce dont elle hérite.
 pub struct Chain<'a> {

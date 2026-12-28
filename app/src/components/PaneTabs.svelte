@@ -51,6 +51,14 @@
   .count.bad { color: var(--bad) }
   .issues { display: flex; align-items: center; gap: 3px; font: var(--t1)/1 var(--mono) }
   .short { display: none }
+  @container (max-width: 650px) {
+    div:has(#request-scripts) {
+      .long { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+      .short { display: inline }
+      button { padding: 0 5px }
+      button[aria-selected='true']::after { inset-inline: 5px }
+    }
+  }
   @container (max-width: 470px) {
     /* Le nom complet reste celui que lit un lecteur d'écran. */
     .long { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }

@@ -21,12 +21,31 @@
 //!    [`Exchange::cookies`].
 
 mod deliveries;
+mod dotenv;
 mod external;
+mod hooks;
 mod load;
+pub use hooks::Hooks;
 #[cfg(test)]
 pub(crate) mod tests;
 
 pub use deliveries::Delivery;
+
+/// Environnement public de l’espace de travail. Aucune valeur n’est interprétée comme gabarit.
+pub fn parse_globals(text: &str) -> Option<serde_json::Map<String, Value>> {
+    if text.len() > 1 << 20 {
+        return None;
+    }
+    let Value::Object(map) = crate::json::read(text).ok()? else {
+        return None;
+    };
+    let valid = |name: &String| {
+        crate::script::valid_name(name)
+            && name != "process.env"
+            && !name.starts_with("process.env.")
+    };
+    map.keys().all(valid).then_some(map)
+}
 
 use crate::cookies::Jar;
 use crate::error::{Code, Error, Result};
@@ -71,6 +90,8 @@ pub struct Target<'a> {
 
 /// Une requête et tout ce dont elle dépend, figés. Pas de `Debug` : il porte des secrets.
 pub struct Context {
+    pending_secrets: Vec<PendingSecret>,
+    inputs: Option<hooks::Inputs>,
     collection: OpenCollection,
     folders: Vec<(Document, Folder)>,
     request: Request,
@@ -104,10 +125,33 @@ struct Declared {
     kind: Option<ValueType>,
 }
 
+struct PendingSecret {
+    scope: String,
+    name: String,
+    origin: Origin,
+    kind: Option<ValueType>,
+}
+
 impl Context {
+    /// Après déverrouillage, garder les documents figés et les effets des scripts déjà joués.
+    pub fn retry_vault(&mut self, source: &dyn Source) -> Result<()> {
+        for pending in &self.pending_secrets {
+            if let Some(secret) = source.secret(&pending.scope, &pending.name)? {
+                let value = vars::given(secret.expose(), pending.kind, true);
+                self.scopes.restore(&pending.origin, &pending.name, &value);
+                if let Some(placing) = &mut self.placing {
+                    placing.restore(&pending.origin, &pending.name, &value);
+                }
+            }
+        }
+        self.pending_secrets.clear();
+        self.vault = None;
+        Ok(())
+    }
+
     /// Sans lecteur de coffres externes, une référence employée refuse la préparation avec `external.unavailable`.
     pub fn load(source: &dyn Source, target: &Target) -> Result<Self> {
-        load::load(source, target, false)
+        load::load(source, target, false, false)
     }
 
     /// Variables que la requête peut employer. Pour un autre document, prendre `{}` comme requête et un chemin
@@ -127,11 +171,8 @@ impl Context {
         rendered.missing.is_empty().then_some(rendered.text)
     }
 
-    /// Variable d'exécution, plus forte que toutes les autres et littérale. Elle garde le type que les fichiers
-    /// déclarent. Un nom déclaré secret le reste, à quelque niveau que ce soit, et `cred.password` l'est si `cred`
-    /// l'est : sa valeur est masquée.
-    pub fn define(&mut self, name: &str, value: &str) {
-        let declared = self.declared.get(name).copied().unwrap_or_else(|| {
+    fn declaration(&self, name: &str) -> Declared {
+        self.declared.get(name).copied().unwrap_or_else(|| {
             let keys = vars::keys(name);
             let external = self.scopes.external(name).map(|(external, _)| external);
             let root = external.or(keys.first().map(|root| &**root));
@@ -140,14 +181,55 @@ impl Context {
                 is_secret: whole.is_some_and(|whole| whole.is_secret),
                 kind: None,
             }
-        });
+        })
+    }
+
+    /// Variable d'exécution, plus forte que toutes les autres et littérale. Elle garde le type que les fichiers
+    /// déclarent. Un nom déclaré secret le reste, à quelque niveau que ce soit, et `cred.password` l'est si `cred`
+    /// l'est : sa valeur est masquée.
+    pub fn define(&mut self, name: &str, value: &str) {
+        let declared = self.declaration(name);
         let value = vars::given(value, declared.kind, declared.is_secret);
         let name = name.to_owned();
+        if let Some(inputs) = &mut self.inputs {
+            inputs.runtime(&name, &value, declared.kind);
+        }
         let var = Var { name, value };
         if let Some(placing) = &mut self.placing {
             placing.add(Origin::Runtime, vec![var.clone()]);
         }
         self.scopes.add(Origin::Runtime, vec![var]);
+    }
+
+    /// Valeurs publiques partagées, de priorité inférieure à la collection.
+    pub fn add_globals(&mut self, values: &serde_json::Map<String, Value>) {
+        use crate::script::{Content, Scope, Variable};
+        let mut vars = Vec::with_capacity(values.len());
+        for (name, value) in values {
+            if let Some(inputs) = &mut self.inputs {
+                inputs.variables.push(Variable {
+                    scope: Scope::Global,
+                    name: name.clone(),
+                    value: Content::Literal(value.clone()),
+                });
+            }
+            vars.push(Var {
+                name: name.clone(),
+                value: vars::VarValue::Literal(value.clone()),
+            });
+        }
+        if let Some(placing) = &mut self.placing {
+            placing.add(Origin::Global, vars.clone());
+        }
+        self.scopes.add(Origin::Global, vars);
+    }
+
+    fn chain(&self) -> Chain<'_> {
+        Chain {
+            collection: &self.collection,
+            folders: &self.folders,
+            request: &self.request,
+        }
     }
 
     /// Requête telle qu'elle partirait, sans contacter personne. Les variables sans valeur y figurent, et une
@@ -156,12 +238,7 @@ impl Context {
         if let Some(defect) = &self.defect {
             return Err(defect.clone());
         }
-        let chain = Chain {
-            collection: &self.collection,
-            folders: &self.folders,
-            request: &self.request,
-        };
-        let mut resolved = request::resolve(&chain, &self.scopes, defaults)?;
+        let mut resolved = request::resolve(&self.chain(), &self.scopes, defaults)?;
         // Avant toute demande d'ouverture du coffre local ou de saisie d'une variable.
         if !self.reads_external
             && let Some(one) = resolved.missing.iter().find_map(|one| self.pending(one))
@@ -211,6 +288,17 @@ pub enum Ignored {
 }
 
 impl Prepared {
+    /// Questions sans réponse, dans l’ordre des premières références actives.
+    pub fn prompts(&self) -> impl Iterator<Item = &str> {
+        self.resolved
+            .missing
+            .iter()
+            .filter(|one| {
+                !one.secret && one.name.starts_with('?') && !one.name[1..].trim().is_empty()
+            })
+            .map(|one| one.name.as_str())
+    }
+
     /// Pose dans la requête le jeton OAuth 2.0 qu'elle attend, et le rend pour qu'il serve encore : `held` s'il est
     /// valable, sinon un nouveau. `None` : elle n'en demande pas. Refuse d'abord ce que [`Prepared::send`] refuserait,
     /// sans contacter personne.

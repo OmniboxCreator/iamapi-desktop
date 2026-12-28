@@ -599,3 +599,38 @@ fn a_placeholder_gives_its_value_or_nothing() {
         assert_eq!(value(name), None, "{name}");
     }
 }
+
+#[test]
+fn globals_are_public_literal_defaults() {
+    let source = Memory::default().file("opencollection.yml", declaring(&[plain("v", "local")]));
+    let mut context = source.load("r.yml", "", &get("http://h/{{v}}/{{row.id}}"));
+    let globals = parse_globals(r#"{"v":"shared","row":{"id":42},"raw":"{{v}}"}"#).unwrap();
+    context.add_globals(&globals);
+    assert_eq!(prepared(&context).resolved.url, "http://h/local/42");
+    assert_eq!(context.value("{{raw}}").unwrap(), "{{v}}");
+    for invalid in [
+        "[]",
+        "false",
+        r#"{"process.env":1}"#,
+        r#"{"process.env.HOME":1}"#,
+        r#"{"?q":1}"#,
+    ] {
+        assert!(parse_globals(invalid).is_none());
+    }
+    assert!(parse_globals(&" ".repeat((1 << 20) + 1)).is_none());
+}
+
+#[test]
+fn runtime_values_stay_literal_and_never_replace_vault_declarations() {
+    let source = Memory::default()
+        .file("opencollection.yml", declaring(&[hidden("s")]))
+        .with_secret("collection", "s", "protected");
+    let mut context = source.load("r.yml", "", &get("http://h/{{item.id}}/{{s}}"));
+    context.restore_runtime(&HashMap::from([
+        ("item".into(), json!({"id":"{{s}}"})),
+        ("s".into(), json!("other")),
+    ]));
+    let prepared = prepared(&context);
+    assert_eq!(prepared.resolved.url, "http://h/%7B%7Bs%7D%7D/protected");
+    assert_eq!(prepared.redactor().redact("protected"), "•••");
+}

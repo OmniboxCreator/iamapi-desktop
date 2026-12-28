@@ -92,3 +92,29 @@ fn a_body_may_follow_where_each_of_its_secrets_is_accepted() {
     context.let_secrets_follow(&mut given, accepted);
     assert_eq!(given.resolved.body_servers.as_deref().unwrap(), [""; 0]);
 }
+
+#[test]
+fn dotenv_is_separate_from_variables_and_redirect_grants() {
+    let dir = TempDir::new().unwrap();
+    let store = crate::store::Collection::init(dir.path(), "Test").unwrap();
+    std::fs::write(dir.path().join(".env"), "A=sentinelle\nB=non\n").unwrap();
+    let mut request = get("https://x.test/");
+    request["http"]["headers"] = json!([{"name":"X", "value":"{{process.env.A}}"}]);
+    let mut context = Memory::default().load("r.yml", "", &request);
+    context.define("process.env.A", "ordinaire");
+    assert_eq!(prepared(&context).dotenv_names().collect::<Vec<_>>(), ["A"]);
+    context.read_dotenv(&store, &["A".into()]).unwrap();
+    assert_eq!(context.value("{{process.env.B}}"), None);
+    assert_eq!(context.value("{{process.env.A[0]}}"), None);
+    let mut ready = prepared(&context);
+    assert_eq!(ready.redactor().redact("sentinelle"), "•••");
+    assert_eq!(context.deliveries(&ready)[0].scope, ".env");
+    context.let_secrets_follow(&mut ready, |delivery| {
+        if delivery.unwrap().scope == "collection" {
+            vec!["https://y.test".into()]
+        } else {
+            Vec::new()
+        }
+    });
+    assert!(ready.resolved.header_servers.unwrap().is_empty());
+}

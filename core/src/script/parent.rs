@@ -189,14 +189,28 @@ async fn conduct<W: AsyncWrite + Unpin, R: AsyncRead + Unpin>(
             return Err(protocol());
         }
         match message {
+            FromChild::Cookie(value) => report.cookie(&value),
             FromChild::Log { level, text } => report.log(level, text),
             FromChild::Test { name } => report.begin_test(name)?,
             FromChild::Verdict { rank, failure } => report.end_test(rank, failure)?,
+            FromChild::RunRequest { id, path } => {
+                let size = path.len();
+                if !sends.has_room(id, size) {
+                    return Err(protocol());
+                }
+                sends.0.push((id, size, Box::pin(host.run_request(path))));
+            }
             FromChild::Send { id, request } => {
                 let size = request.size();
                 if !sends.has_room(id, size) {
                     return Err(protocol());
                 }
+                report.credentials(
+                    request
+                        .headers
+                        .iter()
+                        .map(|(n, v)| (n.as_str(), v.as_str())),
+                );
                 sends.0.push((id, size, Box::pin(host.send(request))));
             }
             FromChild::Module { id, from, name } => {
@@ -246,6 +260,7 @@ fn task(job: &Job) -> Task {
         file: job.script.file.to_string(),
         code: job.script.code.clone(),
         is_french: job.lang == Lang::Fr,
+        modules: job.root.is_some(),
         variables: variables.collect(),
         input: Input {
             collection: job.collection.clone(),

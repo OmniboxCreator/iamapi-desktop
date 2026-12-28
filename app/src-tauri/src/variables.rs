@@ -60,9 +60,8 @@ impl Shell {
             }
             vars::Origin::Folder(at) => (DocKind::Folder, read(at.path.join("folder.yml").ok())),
             vars::Origin::Environment(at) => (DocKind::Environment, read(Some(at.path.clone()))),
-            vars::Origin::Collection | vars::Origin::Global => {
-                (DocKind::Collection, read(StorePath::new(MANIFEST).ok()))
-            }
+            vars::Origin::Global => return HashMap::new(),
+            vars::Origin::Collection => (DocKind::Collection, read(StorePath::new(MANIFEST).ok())),
         };
         file.map(|file| employed_texts(lines(kind, &file)))
             .unwrap_or_default()

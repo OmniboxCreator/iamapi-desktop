@@ -27,6 +27,9 @@ const LOCALIZED: [&str; 4] = [
 /// Rempli au fil de l'eau : un script tué garde son journal et ses tests.
 pub(super) struct Report<'j> {
     job: &'j Job,
+    credentials: Vec<Secret>,
+    credential_bytes: usize,
+    placeholders: HashSet<String>,
     journal: Vec<Line>,
     is_full: bool,
     /// Octets du journal, ligne de trop comprise.
@@ -53,6 +56,9 @@ impl<'j> Report<'j> {
     pub fn new(job: &'j Job) -> Self {
         Self {
             job,
+            credentials: Vec::new(),
+            credential_bytes: 0,
+            placeholders: HashSet::new(),
             journal: Vec::new(),
             is_full: false,
             told: 0,
@@ -123,16 +129,71 @@ impl<'j> Report<'j> {
         self.stopped = Some(error);
     }
 
+    /// Avant même la décision de l'hôte, car le journal ou l'extrait peuvent
+    /// répéter un identifiant d'un envoi refusé. Budget partagé entre tous les envois.
+    pub fn credentials<'a>(&mut self, headers: impl Iterator<Item = (&'a str, &'a str)>) {
+        for (name, value) in headers {
+            if !crate::request::is_credential(name.trim()) && !name.contains("{{") {
+                continue;
+            }
+            if self.credential_bytes > MAX_SECRETS {
+                return;
+            }
+            self.credential_bytes += value.len();
+            if self.credential_bytes > MAX_SECRETS {
+                return;
+            }
+            // bru.cookies.get renvoie la valeur seule, sans le nom du cookie.
+            if name.trim().eq_ignore_ascii_case("cookie") {
+                let pairs = value.split(';').filter_map(|pair| pair.split_once('='));
+                self.credentials
+                    .extend(pairs.map(|(_, text)| Secret::new(text.trim())));
+            }
+            let mut rest = value;
+            while let Some((_, key, after)) = crate::vars::next_placeholder(rest) {
+                let name = key.trim();
+                self.placeholders.insert(name.to_owned());
+                if let Some(root) = crate::vars::keys(name).first() {
+                    self.placeholders.insert(root.to_string());
+                }
+                rest = after;
+            }
+            self.credentials
+                .extend(crate::request::credentials(std::iter::once((name, value))));
+        }
+    }
+
+    pub fn cookie(&mut self, value: &str) {
+        if self.credential_bytes <= MAX_SECRETS && !value.is_empty() {
+            self.credential_bytes += value.len();
+            self.credentials.push(Secret::new(value));
+        }
+    }
+
     pub fn outcome(mut self) -> Outcome {
         let done = std::mem::take(&mut self.done);
         let variables = self.changes(done.variables);
+        let job = self.job;
+        self.credentials(
+            job.request
+                .headers
+                .iter()
+                .map(|(n, v)| (n.as_str(), v.as_str())),
+        );
+        self.credentials(
+            done.left
+                .request
+                .headers
+                .iter()
+                .filter_map(|(name, v)| Some((name.as_str(), v.as_deref()?))),
+        );
         let secrets = self.secrets(&variables);
         let mut notices = self.notices(done.locale);
         if secrets.is_none() {
             let kib = ("kib", (MAX_SECRETS >> 10).to_string());
             notices.push(Error::new(Code::ScriptSecrets, [kib]));
         }
-        let redactor = secrets.map(|secrets| Redactor::new(&secrets));
+        let redactor = secrets.as_ref().map(Redactor::new);
         let places = Places::new(&self.job.script, &self.modules, redactor);
         let stopped = self.stopped.take().map(|error| places.limit(error));
         let tests = self.tests.iter().map(|(name, verdict)| Test {
@@ -155,6 +216,7 @@ impl<'j> Report<'j> {
             journal: journal.collect(),
             notices,
             variables,
+            protected: secrets,
             request: done.left.request,
             body: done.left.body,
         }
@@ -180,7 +242,12 @@ impl<'j> Report<'j> {
         let known = known.filter(|one| matches!(one.value, Content::Secret(..) | Content::Missing));
         let secrets: HashSet<_> = known.map(|one| &*one.name).collect();
         let changes = written.into_iter().map(|one| Change {
-            secret: secrets.contains(&*one.name),
+            secret: secrets.contains(&*one.name)
+                || one
+                    .name
+                    .match_indices('.')
+                    .take_while(|(i, _)| *i <= 255)
+                    .any(|(i, _)| secrets.contains(&one.name[..i])),
             scope: one.scope,
             name: one.name,
             value: one.value,
@@ -189,10 +256,33 @@ impl<'j> Report<'j> {
     }
 
     /// Ceux que le script a reçus, et ceux qu'il a écrits. `None` : il en a trop écrit pour les masquer.
-    fn secrets(&self, variables: &[Change]) -> Option<Vec<Secret>> {
-        let mut written = Vec::new();
-        for value in variables.iter().filter(|one| one.secret) {
+    fn secrets(&mut self, variables: &[Change]) -> Option<Vec<Secret>> {
+        if self.credential_bytes > MAX_SECRETS {
+            return None;
+        }
+        let mut written = std::mem::take(&mut self.credentials);
+        for value in variables
+            .iter()
+            .filter(|one| one.secret || self.placeholders.contains(&one.name))
+        {
             hide(value.value.as_ref().unwrap_or(&Value::Null), &mut written);
+        }
+        for one in &self.job.variables {
+            if !self.placeholders.contains(&one.name) {
+                continue;
+            }
+            match &one.value {
+                Content::Literal(value) => hide(value, &mut written),
+                Content::Template(text, kind) => {
+                    written.push(Secret::new(text));
+                    if *kind == Some(crate::model::ValueType::Object)
+                        && let Ok(value) = json::read(text)
+                    {
+                        hide(&value, &mut written);
+                    }
+                }
+                Content::Missing | Content::Secret(..) => {}
+            }
         }
         let size: usize = written.iter().map(|secret| secret.expose().len()).sum();
         if size > MAX_SECRETS {
@@ -215,9 +305,8 @@ impl<'j> Report<'j> {
 fn is_plausible(one: &Written) -> bool {
     let is_writable = !matches!(one.scope, Scope::Folder | Scope::Request);
     let is_deleted = one.value.is_none();
-    let is_allowed = |c: char| c.is_ascii_alphanumeric() || "-_.".contains(c);
     // Un nom venu d'un fichier peut contenir autre chose : un script peut le supprimer, pas l'écrire.
-    is_writable && (is_deleted || !one.name.is_empty() && one.name.chars().all(is_allowed))
+    is_writable && (is_deleted || super::valid_name(&one.name))
 }
 
 /// Chaque texte et chaque nombre.

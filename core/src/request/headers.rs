@@ -142,7 +142,7 @@ pub fn header_text(value: &[u8]) -> String {
 }
 
 /// En-tête qui porte des identifiants, d'où que vienne sa valeur.
-pub(super) fn is_credential(name: &str) -> bool {
+pub(crate) fn is_credential(name: &str) -> bool {
     CREDENTIALS.iter().any(|known| same(known, name))
 }
 

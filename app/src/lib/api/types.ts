@@ -55,6 +55,7 @@ export type Settings = {
   zoom: number
   /** Un simple clic dans l'arbre ouvre un onglet que le clic suivant remplace. */
   temporaryTabs: boolean
+  globalVariables: string
   /** 0 : sans limite. */
   timeoutMs: number
   followRedirects: boolean
@@ -147,6 +148,7 @@ export type ResponsePosition = 'right' | 'bottom'
 // ---- Collections et arbre
 
 export type Collection = {
+  scriptScope: string
   id: CollectionId
   name: string
   /** Dossier choisi par l'utilisateur. À afficher : aucune commande ne l'accepte. */
@@ -303,11 +305,11 @@ export type Origin = {
   level: Level
   /** Nom du dossier ou de l'environnement ; vide sinon. */
   name: string
-  /** Document qui la déclare. `null` : le document affiché lui-même. */
+  /** Document qui la déclare. `null` : le document affiché lui-même ou les réglages globaux. */
   path: RelPath | null
 }
 
-export type Level = 'request' | 'folder' | 'environment' | 'collection'
+export type Level = 'request' | 'folder' | 'environment' | 'collection' | 'global'
 
 /**
  * Où écrire une variable, vu du document affiché : `null` pour lui-même, sinon le chemin d'un de ses dossiers, de
@@ -432,7 +434,11 @@ export type Write = { method: string; address: string }
 /** `authorize` : le navigateur du système attend l'accord de l'utilisateur. */
 export type Phase = 'authorize' | 'dns' | 'connect' | 'proxy' | 'tls' | 'send' | 'wait' | 'download'
 
+export type Check = { name: string; failure: string | null }
+
 export type Exchange = {
+  checks: Array<Check>
+  tables: Array<string>
   response: ResponseId
   /** Celui de l'envoi, même si l'environnement actif a changé depuis. */
   environment: Environment | null

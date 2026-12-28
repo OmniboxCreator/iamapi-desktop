@@ -86,16 +86,6 @@
     "- /http/auth/type: \"oauth2\""
    ]
   },
-  "scripts : signalés, pas repris (voir `convert::postman`)": {
-   "boutique: ": [
-    "- /request/scripts/0/code: \"bru.setVar(\\\"t\\\", Date.now());\"",
-    "- /request/scripts/0/type: \"before-request\""
-   ],
-   "boutique: Articles / Lister": [
-    "- /runtime/scripts/0/code: \"test(\\\"répond\\\", () => expect(res.getStatus()).to.equal(200));\"",
-    "- /runtime/scripts/0/type: \"after-response\""
-   ]
-  },
   "exemple sans corps : Bruno lui écrit un texte vide": {
    "boutique: Articles / Lister": [
     "- /examples/1/response/body/data: \"\"",
@@ -233,11 +223,6 @@
   "GraphQL : phase 7": {
    "boutique/Corps/GraphQL.yml": [
     "+ refusée : request.kind"
-   ]
-  },
-  "variable dynamique : phase 4": {
-   "boutique/Dynamique.yml": [
-    "+ refusée : request.missing_variables"
    ]
   }
  }

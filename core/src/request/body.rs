@@ -69,7 +69,7 @@ fn type_header(value: String) -> Header {
     Header::automatic("Content-Type", value, HeaderOrigin::Body)
 }
 
-fn raw_type(kind: RawKind) -> &'static str {
+pub(crate) fn raw_type(kind: RawKind) -> &'static str {
     match kind {
         RawKind::Json => "application/json",
         RawKind::Text => "text/plain",

@@ -21,7 +21,7 @@ const ENVIRONMENTS: &str = "environments";
 
 pub struct Files {
     /// `None` : fichier isolé.
-    collection: Option<Collection>,
+    pub collection: Option<Collection>,
     /// Dossier réel de la collection, vide pour un fichier isolé.
     pub root: PathBuf,
     /// Son fichier principal, tel que l'utilisateur le désigne.

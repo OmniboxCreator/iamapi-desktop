@@ -69,6 +69,7 @@ record! {
 record! {
     pub struct Script {
         kind: Option<ScriptType> = "type",
+        disabled: bool = "disabled",
         code: Text = "code",
     }
 }
@@ -326,6 +327,7 @@ macro_rules! toggles {
     )*};
 }
 toggles!(
+    Script,
     Entry,
     Param,
     MultipartField,

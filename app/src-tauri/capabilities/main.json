@@ -52,6 +52,8 @@
     "allow-settings-inherited",
     "allow-files-pick",
     "allow-files-allow",
+    "allow-secret-servers",
+    "allow-server-revoke",
     "allow-files-forget",
     "allow-proxy-allow",
     "allow-variables-list",

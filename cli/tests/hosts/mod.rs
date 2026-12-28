@@ -90,3 +90,102 @@ fn a_secret_body_does_not_follow_a_redirection_elsewhere() {
         assert_eq!(requests(&received).len(), 2);
     }
 }
+
+#[test]
+fn the_final_script_destination_is_checked_and_unlock_does_not_repeat_hooks() {
+    let (port, received) = serve(ok);
+    let bench = Bench::with_secret(SENTINEL);
+    bench.accept("collection", "s", "http://api.test");
+    let hooks = r#"runtime:
+  scripts:
+    - type: before-request
+      code: |
+        console.log('once')
+        req.setUrl('http://other.test/')
+    - type: before-request
+      disabled: true
+      code: throw Error('disabled')
+"#;
+    bench.request(
+        "r.yml",
+        "GET",
+        "http://api.test/",
+        &format!("{BEARER}{hooks}"),
+    );
+    let shown = run(&bench, port, &["r.yml", "--scripts"]);
+    assert_eq!(shown.code, 1, "{}", shown.errors);
+    assert_eq!(shown.errors.matches("once").count(), 1, "{}", shown.errors);
+    assert!(
+        shown.errors.contains("http://other.test"),
+        "{}",
+        shown.errors
+    );
+    assert!(requests(&received).is_empty());
+}
+
+#[test]
+fn dotenv_is_explicit_literal_masked_and_never_uses_the_process_environment() {
+    let (port, received) = serve(ok);
+    let bench = Bench::with_collection();
+    let host = "http://api.test";
+    bench.request(
+        "r.yml",
+        "GET",
+        host,
+        "  headers:\n    - name: X-Test\n      value: '{{process.env.HOME}}'\n",
+    );
+    bench.write(
+        ".env",
+        "# essai\nexport HOME='sentinelle#{{x}}' # fin\nOTHER=ne-pas-lire\n",
+    );
+    let run = |args: &[&str]| {
+        let result = run(&bench, port, args);
+        assert!(!result.errors.contains("sentinelle"), "{}", result.errors);
+        result
+    };
+    assert_eq!(run(&["r.yml", "--allow-host", host]).code, 1);
+    assert_eq!(
+        run(&["r.yml", "--allow-dotenv", "OTHER", "--allow-host", host]).code,
+        1
+    );
+    assert_eq!(run(&["r.yml", "--allow-dotenv", "HOME"]).code, 1);
+    assert_eq!(received.try_iter().count(), 0);
+    let args = [
+        "r.yml",
+        "-v",
+        "--allow-host",
+        host,
+        "--allow-dotenv",
+        "HOME",
+        "--var",
+        "x=non",
+    ];
+    let result = run(&args);
+    assert_eq!(result.code, 0, "{}", result.errors);
+    let sent = String::from_utf8(received.try_recv().unwrap()).unwrap();
+    assert!(sent.contains("sentinelle#{{x}}"));
+    for contents in [
+        "HOME='sentinelle\n",
+        "OTHER=sentinelle\n",
+        "HOME=sentinelle\nbroken",
+    ] {
+        bench.write(".env", contents);
+        assert_eq!(run(&args).code, 1);
+    }
+    assert_eq!(received.try_iter().count(), 0);
+}
+
+#[cfg(unix)]
+#[test]
+fn dotenv_rejects_even_a_link_inside_the_collection() {
+    let bench = Bench::with_collection();
+    bench.request("r.yml", "GET", "http://api.test", BEARER);
+    bench.write("other", "HOME=private");
+    std::os::unix::fs::symlink("other", bench.root().join(".env")).unwrap();
+    let result = bench.run(&["r.yml", "--allow-dotenv", "HOME"]);
+    assert_eq!(result.code, 1);
+    assert_eq!(
+        result.errors.trim_end(),
+        text(Code::StoreOutside, [("path", ".env")])
+    );
+}

@@ -142,7 +142,7 @@ fn an_incomplete_configuration_says_what_is_missing() {
     .ok();
 
     let missing: Vec<_> = resolved.missing.iter().map(|one| &*one.name).collect();
-    assert_eq!(missing, ["sso", "$guid", "secret"]);
+    assert_eq!(missing, ["sso", "secret"]);
     assert!(resolved.secrets.is_empty());
 
     for flow in [Value::Null, json!("device_code")] {

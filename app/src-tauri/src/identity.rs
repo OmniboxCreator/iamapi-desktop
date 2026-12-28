@@ -66,6 +66,11 @@ impl Shell {
         }
         (choices.folder, choices.real) = (Some(folder), now);
         self.keep_collection(space, &inside);
+        if !is_same {
+            self.emit(AppEvent::CollectionChanged {
+                collection: space.describe(&inside),
+            });
+        }
         drop(inside);
         if before.is_some() {
             self.tell_agreement(space, true);
@@ -138,8 +143,12 @@ impl Shell {
         let asked = space.lock().asked_about(uuid);
         let found = self.vault(|vault| renewed::attach(vault, uuid, root, asked));
         let mut inside = space.lock();
-        inside.choices.uuid = Some(uuid);
-        self.keep_collection(space, &inside);
+        if inside.choices.uuid.replace(uuid) != Some(uuid) {
+            self.keep_collection(space, &inside);
+            self.emit(AppEvent::CollectionChanged {
+                collection: space.describe(&inside),
+            });
+        }
         let Ok((found, former)) = found else {
             // L'état du coffre le dit déjà. La demande sera refaite au premier secret, ou à son ouverture.
             return false;

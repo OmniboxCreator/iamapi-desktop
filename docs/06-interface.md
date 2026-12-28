@@ -227,6 +227,14 @@ Prouvé par de vrais arrêts à un moment quelconque d'un renommage de dossier a
 
 OAuth 2.0 : sans jeton valide, `request_send` en demande un (phase `authorize`) puis envoie. La clé du cache réunit collection, environnement, empreinte de la configuration résolue et portée : changer d'environnement ne peut pas ressortir l'ancien jeton (D-AUTH-01).
 
+### Scripts et tests
+
+L’autorisation des scripts vaut pour la collection pendant la session. La lecture des modules locaux nécessite un accord supplémentaire. Un script peut lire les en-têtes et le corps de la requête préparée, modifier l’envoi et consulter la réponse.
+
+- `ui.scripts.failed` indique qu’un script a interrompu l’envoi.
+- `ui.scripts.runtime_limit` indique que les variables de session dépassent 1 Mio ou 1 024 noms. Les modifications de cet envoi sont écartées.
+- `ui.scripts.limit` signale un résultat tronqué à 1 000 entrées ou 1 Mio par envoi.
+
 ## 8. Erreurs, fils, accord des types
 
 **Erreurs.** `Failure` est l'`Error` du cœur plus `field`. Tauri rejette avec un simple texte une commande inconnue, non permise ou mal appelée : `failureOf` en fait un `ui.internal`, et tout `catch` passe par lui. Rust calcule `field` en un seul endroit : `path` des codes `model.*` ; `/http/url` pour `request.url_*` ; `/http/headers/<position − 1>/name` pour `request.header_name` ; de même pour l'authentification et le corps. Un défaut hérité garde `field` nul, son texte cite le niveau. Un fichier joint refusé (`request.file_*`) vise son chemin : `/http/body/data/<rang>/value/<rang>` dans un multipart, `/http/body/data/<rang>/filePath` pour un binaire, `/http/body/<variante>/body/…` s'il y a des variantes. `oauth.missing` vise le champ que cite son paramètre (`/http/auth/credentials/clientId`), `oauth.url_scheme` l'adresse fautive, `oauth.callback_url` et `oauth.port` `callbackUrl` ; sous `/request/auth` dans un dossier ou la collection ; nul pour ce que répond le serveur.

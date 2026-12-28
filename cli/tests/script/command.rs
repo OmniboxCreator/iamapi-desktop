@@ -12,7 +12,7 @@ fn shown(bench: &Bench, args: &[&str]) -> Shown {
 }
 
 const SETTING: &str = r#"{
-  "variables": { "Environment": { "base": "http://{{hote}}", "hote": "h" } },
+  "variables": { "Runtime": { "process.env.REGION": "eu" }, "Environment": { "base": "http://{{hote}}", "hote": "h" } },
   "secrets": { "Environment": { "jeton": "s3cr3t-long", "absent": null } },
   "request": { "method": "PUT", "headers": [["X-A", "b"]] },
   "response": { "status": 418, "body": "{\"id\":7}" }
@@ -25,7 +25,9 @@ fn a_script_plays_with_a_dummy_request_and_response() {
     bench.write("lib.js", "module.exports = 'module'");
     bench.write(
         "a.js",
-        "console.log(bru.getEnvVar('base'), req.getMethod(), res.status, res.body.id, require('./lib'), typeof bru.getEnvVar('absent'));
+        "expect(bru.getProcessEnv('REGION')).to.equal('eu');
+         expect(bru.getProcessEnv('PATH')).to.equal(undefined);
+         console.log(bru.getEnvVar('base'), req.getMethod(), res.status, res.body.id, require('./lib'), typeof bru.getEnvVar('absent'));
          console.log('é\\u001b[2J\\nligne', bru.getEnvVar('jeton')); test('bon', () => {});",
     );
     let done = shown(&bench, &["a.js", "--with", "r.json"]);
@@ -99,6 +101,59 @@ fn the_command_really_sends_and_stops_at_its_deadline() {
         (done.code, &*done.output, &*done.errors),
         (1, &b"avant\n"[..], &*expected)
     );
+}
+
+#[test]
+fn a_named_request_stays_in_the_script_collection() {
+    let (port, sent) = serve(|_| {
+        b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 8\r\n\r\n{\"id\":7}"
+            .to_vec()
+    });
+    let bench = Bench::with_collection();
+    bench.write(
+        "main.js",
+        r"
+        const answer = await bru.runRequest('auth/login')
+        expect(answer.status).to.equal(200)
+        expect(answer.data.id).to.equal(7)
+        expect(answer.size).to.equal(8)
+        await bru.runRequest('auth/login.yml')
+        const paths = ['../auth/login', '/auth/login', 'absent', 'before', 'missing', 'trace',
+          'private', 'key', 'query', 'environments/auth.yml', 'reserved/folder']
+        for (const path of paths) {
+          try { await bru.runRequest(path) } catch { continue }
+          throw new Error(path)
+        }
+    ",
+    );
+    let url = format!("http://127.0.0.1:{port}/login");
+    bench.request("auth/login.yml", "GET", &url, "");
+    bench.request("trace.yml", "TRACE", &url, "");
+    bench.request("query.yml", "GET", &format!("{url}?api_key=x"), "");
+    bench.request("environments/auth.yml", "GET", &url, "");
+    bench.request("reserved/folder.yml", "GET", &url, "");
+    for (name, header) in [("key.yml", "X-Api-Key"), ("private.yml", "Authorization")] {
+        let headers = format!("  headers:\n    - name: {header}\n      value: private\n");
+        bench.request(name, "GET", &url, &headers);
+    }
+    bench.request(
+        "missing.yml",
+        "GET",
+        &format!("{url}/{{{{process.env.PATH}}}}"),
+        "",
+    );
+    bench.request(
+        "before.yml",
+        "GET",
+        &url,
+        "runtime:\n  scripts:\n    - type: before-request\n      code: throw new Error()\n",
+    );
+    let done = shown(&bench, &["main.js"]);
+    assert_eq!(done.code, 0, "{}", done.errors);
+    for _ in 0..2 {
+        assert!(sent.try_recv().unwrap().starts_with(b"GET /login HTTP/1.1"));
+    }
+    assert!(sent.try_recv().is_err());
 }
 
 #[test]

@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.3.0 · Windows & Linux preview
+
+- Run assertions and inspect test results and tables alongside responses. Enable JavaScript only for collections you trust. Local modules require separate permission.
+- Use global variables, generated values and prompts. Global settings store values in plain text. Keep credentials in the vault and review or revoke approved servers per secret.
+- Import supported Postman response checks and variable operations. Review skipped scripts and check the destination before sending.
+- Close 0.2.0 before replacing the application. Back up your collections and local data folder first. Existing collections may contain scripts. Execution is opt-in.
+
+- Exécutez des assertions et consultez les tests et tableaux avec la réponse. Activez JavaScript uniquement pour les collections de confiance. Les modules locaux exigent une autorisation distincte.
+- Utilisez des variables globales, générées ou saisies à chaque envoi. Les réglages globaux sont enregistrés en clair. Gardez les secrets dans le coffre et consultez ou révoquez les serveurs autorisés pour chaque secret.
+- Importez les vérifications de réponse et opérations sur les variables Postman prises en charge. Relisez les scripts ignorés et vérifiez la destination avant l’envoi.
+- Sauvegardez vos collections et vos données locales, puis fermez la version 0.2.0 avant de remplacer l’application. Les collections existantes peuvent contenir des scripts. Leur exécution nécessite votre accord.
+
 ## 0.2.0 · Windows & Linux preview
 
 - First Linux x64 packages for Ubuntu 24.04, alongside the portable Windows executable.

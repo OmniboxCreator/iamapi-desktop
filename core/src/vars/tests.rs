@@ -326,19 +326,45 @@ fn an_empty_value_is_not_missing() {
     assert!(rendered.missing.is_empty());
 }
 
-/// Réservés jusqu'à leur arrivée : une variable qui porte ce nom ne doit pas répondre à leur place.
 #[test]
-fn dynamic_and_process_names_have_no_value_yet() {
+fn dynamic_values_are_generated_only_in_templates() {
+    let vars = scope(vec![
+        template("$guid", "x"),
+        template("nested", "{{$guid}}"),
+        literal("raw", "{{$guid}}"),
+    ]);
+    let render = || {
+        vars.render("{{nested}} {{raw}} {{$randomInt}} {{$timestamp}} {{$isoTimestamp}} {{$randomEmail}} {{$randomFirstName}}").unwrap()
+    };
+    let result = render();
+    assert!(result.missing.is_empty());
+    let fields: Vec<_> = result.text.split(' ').collect();
+    assert_eq!(
+        uuid::Uuid::parse_str(fields[0]).unwrap().get_version_num(),
+        4
+    );
+    assert_eq!(fields[1], "{{$guid}}");
+    assert!(fields[2].parse::<u16>().unwrap() <= 1000);
+    assert!(fields[3].parse::<i64>().unwrap() > 0);
+    assert_eq!(fields[4].len(), 24);
+    assert!(fields[4].ends_with('Z'));
+    assert!(fields[5].ends_with("@example.org"));
+    assert!(!fields[6].is_empty());
+    assert!(!render().text.starts_with(fields[0]));
+}
+
+#[test]
+fn names_reserved_for_dynamic_and_process_variables_cannot_be_shadowed() {
     let vars = || {
         vec![
-            template("$guid", "x"),
+            template("$unknown", "x"),
             template("process", json!({"env": {"HOME": "x"}})),
             template("process.env.HOME", "x"),
             template("process.environment", "ok"),
         ]
     };
     for name in [
-        "$guid",
+        "$unknown",
         "process.env",
         "process.env.HOME",
         "process.env['HOME']",

@@ -1,11 +1,13 @@
 //! Variables : portées, priorités, substitution de `{{nom}}`.
 
+mod dynamic;
 mod json;
 mod path;
 mod render;
 #[cfg(test)]
 mod tests;
 
+pub(crate) use dynamic::generator;
 pub use json::Json;
 pub(crate) use path::keys;
 pub(crate) use render::{Spent, next_placeholder};
@@ -135,6 +137,8 @@ pub struct Listed {
 #[derive(Clone, Default)]
 pub struct Scopes {
     defined: HashMap<String, Defined>,
+    /// Seules les clés autorisées du .env, hors des portées ordinaires et des scripts.
+    pub(crate) dotenv: HashMap<String, VarValue>,
     /// Noms des secrets externes.
     external: HashSet<String>,
 }
@@ -157,6 +161,25 @@ struct Found<'s, 'p> {
 }
 
 impl Scopes {
+    /// Ne pas écraser une redéfinition plus proche ni un secret externe.
+    pub(crate) fn restore(&mut self, origin: &Origin, name: &str, value: &VarValue) {
+        let external = self
+            .defined
+            .get(&format!("{EXTERNAL}{name}"))
+            .is_some_and(|one| one.origin == *origin);
+        if let Some(one) = self.defined.get_mut(name)
+            && one.origin == *origin
+            && matches!(one.value, VarValue::MissingSecret)
+            && !external
+        {
+            one.value = value.clone();
+        }
+    }
+
+    pub(crate) fn forget(&mut self, name: &str) {
+        self.defined.remove(name);
+    }
+
     /// À rang égal (dossiers, environnements « extends »), la dernière liste ajoutée gagne : ajouter
     /// le parent avant l'enfant.
     ///
@@ -274,6 +297,15 @@ impl Scopes {
 
     /// Nom entier d'abord, dans toutes les portées ; puis clé d'un secret externe ; sinon chemin dans un objet.
     fn find<'p>(&self, placeholder: &'p str) -> Option<Found<'_, 'p>> {
+        if let Some((name, value)) = self.dotenv.get_key_value(placeholder) {
+            return Some(Found {
+                name,
+                value,
+                origin: &Origin::Collection,
+                path: Vec::new(),
+                key: None,
+            });
+        }
         let former = placeholder.strip_prefix(EXTERNAL);
         let cited = former.unwrap_or(placeholder);
         let mut path = path::keys(cited);
@@ -326,8 +358,7 @@ impl Defined {
     }
 }
 
-/// Variables dynamiques et variables de processus, pas encore servies : une variable qui porte ce nom
-/// ne répond pas à leur place.
+/// Les variables ordinaires ne peuvent remplacer un nom réservé.
 fn is_reserved(placeholder: &str, path: &[Cow<'_, str>]) -> bool {
     placeholder.starts_with('$')
         || matches!(path, [root, key, ..] if root == "process" && key == "env")
@@ -434,7 +465,7 @@ pub(crate) fn given(text: &str, kind: Option<ValueType>, is_secret: bool) -> Var
 ///
 /// Un objet dont le JSON est invalide garde son texte, comme chez Bruno : `{"id": {{id}}}` ne devient
 /// du JSON qu'une fois substitué, et une faute de frappe reste visible dans ce qui part.
-fn typed(kind: Option<ValueType>, text: &str) -> Json {
+pub(crate) fn typed(kind: Option<ValueType>, text: &str) -> Json {
     match kind {
         Some(ValueType::Object) => Json::parse(text).unwrap_or_else(|| text.into()),
         Some(ValueType::Number | ValueType::Boolean | ValueType::Null) => Json::scalar(text),

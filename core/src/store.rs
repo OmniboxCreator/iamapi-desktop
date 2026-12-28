@@ -171,6 +171,31 @@ impl Collection {
         Snapshot::of(&self.load(path)?.1)
     }
 
+    /// Un script ne peut désigner qu'une requête visible, sans alias vers un autre fichier.
+    pub(crate) fn read_script_request(&self, path: &RelPath) -> Result<Value> {
+        let parent = path.parent();
+        let same = |name: &str| path.name().eq_ignore_ascii_case(name);
+        if path.as_str().split('/').any(|part| part.starts_with('.'))
+            || path.as_str().eq_ignore_ascii_case(MANIFEST)
+            || parent.as_str().eq_ignore_ascii_case(ENVIRONMENTS)
+            || (same(SETTINGS) && !parent.as_str().is_empty())
+        {
+            return Err(Error::new(Code::ScriptRestricted, []));
+        }
+        let file = path::locate(&self.root, path)?;
+        if file != self.root.path().join(path.as_str()) {
+            return Err(Error::new(Code::ScriptRestricted, []));
+        }
+        let text = disk::text(&self.root, &file, path)?;
+        Ok(Snapshot::of(&text)?.value)
+    }
+
+    /// Lecture explicite à la racine uniquement, sans suivre un lien, même interne.
+    pub(crate) fn dotenv(&self) -> Result<String> {
+        let path = RelPath::new(".env")?;
+        disk::text(&self.root, &self.root.path().join(".env"), &path)
+    }
+
     /// Texte brut, même s'il n'est pas du YAML valide.
     pub fn read_text(&self, path: &RelPath) -> Result<(String, Hash)> {
         let text = self.load(path)?.1;

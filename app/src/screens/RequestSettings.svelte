@@ -10,6 +10,7 @@
   import { verifyTls } from '../lib/state/compose'
   import { useWorkspace } from '../lib/state/context'
   import type { OpenDocument } from '../lib/state/documents.svelte'
+  import SecretServers from './SecretServers.svelte'
   import AllowedFiles from './AllowedFiles.svelte'
   import AutomaticHeaders from './AutomaticHeaders.svelte'
 
@@ -127,6 +128,12 @@
       <dd><p class="note">{t('ui.certificates.declared', { count: certificates, file: 'opencollection.yml' })}</p></dd>
     {/if}
     {#if doc.kind === 'collection' && ws.collectionOf(doc)}
+      <dt>{t('ui.server.allowed')}</dt>
+      <dd>
+        {#key ws.collectionOf(doc)!.id}
+          <SecretServers collection={ws.collectionOf(doc)!.id} />
+        {/key}
+      </dd>
       <dt>{t('ui.files.allowed')}</dt>
       <dd><AllowedFiles collection={ws.collectionOf(doc)!} /></dd>
       {#if ws.collectionOf(doc)!.allowedCertificates.length}

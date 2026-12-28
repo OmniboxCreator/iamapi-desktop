@@ -109,6 +109,11 @@ impl<'s> Renderer<'s> {
     }
 
     fn resolve(&mut self, placeholder: &str) -> Result<Option<String>> {
+        if let Some(generate) = generator(placeholder) {
+            return generate().map(Some).map_err(|error| {
+                Error::new(Code::VarsRandom, []).caused_by(std::io::Error::other(error))
+            });
+        }
         let Some(found) = self.scopes.find(placeholder) else {
             return Ok(self.unknown(placeholder));
         };

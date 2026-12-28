@@ -25,7 +25,7 @@
   /** Illisibles : le dire, plutôt que « aucune ». Un parent d'environnement en cause se dit déjà sous « Hérite de ». */
   const trouble = $derived(unread && !(doc.kind === 'environment' && unread.code.startsWith('run.environment_')) ? unread : null)
   /** Ses propres secrets ont leur ligne au-dessus ; ses autres valeurs se relisent ici remplies, pour une requête. */
-  const others = $derived([...(variables?.values() ?? [])].filter((variable) => variable.origin.path !== null || (doc.kind === 'request' && !variable.secret)))
+  const others = $derived([...(variables?.values() ?? [])].filter((variable) => variable.origin.level === 'global' || variable.origin.path !== null || (doc.kind === 'request' && !variable.secret)))
   const title = $derived(doc.kind === 'request' ? t('ui.variables.all') : doc.kind === 'collection' ? t('ui.variables.stronger') : t('ui.variables.inherited'))
   let table: ReturnType<typeof KeyValueTable> | undefined = $state()
   const certificates = $derived(doc.kind === 'environment' ? declaredCertificates(doc.kind, doc.value) : 0)
@@ -94,7 +94,7 @@
           <tr>
             <td class="mono">{variable.name}</td>
             <td class="mono">{#if variable.secret}<SecretValue {doc} {variable} isBare />{:else}{variable.value}{/if}</td>
-            <td>{targetName(ws, variable.origin.path)}</td>
+            <td>{targetName(ws, variable.origin)}</td>
           </tr>
         {/each}
       </tbody>

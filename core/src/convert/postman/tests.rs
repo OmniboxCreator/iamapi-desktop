@@ -200,12 +200,8 @@ fn names_never_collide_nor_escape() {
 type Said = (&'static str, ImportStatus, &'static [&'static str]);
 
 const SAID_OF_THE_SHOP: [Said; 9] = [
-    (
-        "Pre-request Script",
-        Ignored,
-        &["import.script name=Pre-request"],
-    ),
-    ("Articles / Lister", Degraded, &["import.script name=Tests"]),
+    ("Pre-request Script", Converted, &[]),
+    ("Articles / Lister", Converted, &[]),
     ("Articles / Lister / 200 OK", Converted, &[]),
     ("Corps / Corps désactivé", Degraded, &["import.body_unsent"]),
     (
@@ -232,14 +228,7 @@ const SAID_OF_THE_SHOP: [Said; 9] = [
             "import.setting name=followOriginalHttpMethod",
         ],
     ),
-    (
-        "Dynamique",
-        Degraded,
-        &[
-            "import.dynamic name={{$guid}}",
-            "import.dynamic name={{$randomFirstName}}",
-        ],
-    ),
+    ("Dynamique", Converted, &[]),
 ];
 
 const SAID_OF_THE_DAMAGED: [Said; 14] = [
@@ -317,7 +306,7 @@ fn what_is_not_taken_is_said() {
         let reasons: Vec<_> = reasons.iter().map(ToString::to_string).collect();
         assert_eq!(line(plan, source), (*status, reasons), "{source}");
     }
-    // Le texte des scripts n'est nulle part.
+    // Aucun appel Postman ne reste dans les scripts traduits.
     assert!(
         shop.files
             .iter()
@@ -522,13 +511,7 @@ fn an_environment_becomes_one_file_with_a_line_per_variable() {
             .all(|line| line.target.as_deref() == Some(path) && !line.request)
     );
     assert!(plan.lines[0].renamed);
-    assert_eq!(
-        line(&plan, "date"),
-        (
-            ImportStatus::Degraded,
-            vec!["import.dynamic name={{$isoTimestamp}}".into()]
-        )
-    );
+    assert_eq!(line(&plan, "date"), (Converted, vec![]));
 
     let name = &file(&plan, path)["name"];
     assert_eq!(name, "Recette- EU", "Bruno montre le nom du fichier");
@@ -622,5 +605,92 @@ fn other_files_are_refused_with_a_reason() {
         r#"{"info":{"schema":"https://schema.getpostman.com/json/collection/v3.0.0/collection.json"},"item":[]}"#,
     ] {
         assert_eq!(refused(other.as_bytes()), "import.format", "{other}");
+    }
+}
+
+#[test]
+fn postman_scripts_are_translated_at_their_own_level() {
+    let shop = plan("boutique.json");
+    let collection = file(&shop, "opencollection.yml");
+    assert_eq!(
+        collection["request"]["scripts"][0]["code"],
+        r#"bru.setVar("t", Date.now());"#
+    );
+    let list = file(&shop, "Articles/Lister.yml");
+    assert_eq!(
+        list["runtime"]["scripts"][0]["code"],
+        r#"test("répond", () => expect(res.getStatus()).to.equal(200));"#
+    );
+    let folder = json!({"name":"A","item":[],"event":[{
+        "listen":"test","script":{"exec":[
+            "pm.environment.set('id', pm.response.json().data.id);",
+            "pm.test('code', function () { pm.expect(pm.response.code).to.equal(201); });"
+        ]}
+    }]});
+    let plan = planned(&with_items(json!([folder])));
+    let folder = file(&plan, "A/folder.yml");
+    assert_eq!(folder["request"]["scripts"][0]["type"], "after-response");
+    let code = folder["request"]["scripts"][0]["code"].as_str().unwrap();
+    assert!(
+        code.contains(r#"bru.setEnvVar("id", jsonBody().data.id);"#),
+        "{code}"
+    );
+    assert!(code.contains("to.equal(201)"));
+}
+
+#[test]
+fn scoped_variables_and_response_checks_are_translated() {
+    let events = json!([
+        {"listen":"prerequest","script":{"exec":[
+            "pm.variables.set('a', pm.environment.get('source'));",
+            "pm.collectionVariables.set('b', pm.globals.get('g'));",
+            "pm.globals.unset('old');"
+        ]}},
+        {"listen":"test","script":{"exec":[
+            "pm.environment.set('id', pm.response.json().data[0].id);",
+            "pm.test('id', () => pm.expect(pm.response.json().data[0].id).to.equal(42));",
+            "pm.test('ok', () => pm.response.to.have.header('Content-Type'));",
+            "pm.test('temps', function () { pm.expect(pm.response.responseTime).to.be.below(500); });"
+        ]}}
+    ]);
+    let request = json!({"name":"a","request":"https://a.test/","event":events});
+    let plan = planned(&with_items(json!([request])));
+    let scripts = &file(&plan, "a.yml")["runtime"]["scripts"];
+    assert_eq!(
+        scripts[0]["code"],
+        r#"bru.setVar("a", bru.getEnvVar("source"));
+bru.setCollectionVar("b", bru.getGlobalEnvVar("g"));
+bru.deleteGlobalEnvVar("old");"#
+    );
+    assert_eq!(
+        scripts[1]["code"],
+        r#"const jsonBody = () => { const body = res.getBody(); expect(body).to.be.json; return body; };
+bru.setEnvVar("id", jsonBody().data[0].id);
+test("id", () => expect(jsonBody().data[0].id).to.equal(42));
+test("ok", () => expect(res.getHeaders()).to.have.own.property("content-type"));
+test("temps", () => expect(res.getResponseTime()).to.below(500));"#
+    );
+}
+
+#[test]
+fn unsupported_events_are_never_partially_copied_or_run() {
+    for code in [
+        "pm.variables.set('a', pm.variables.get('b'));",
+        "pm.environment.unset('b'); pm.variables.set('a', pm.response.json()[foo()]);",
+        "pm.variables.set('a', pm.response.json()[0].__proto__);",
+        "pm.test('x', () => pm.expect(pm.response.responseTime).to.be.below(010));",
+        "pm.test('x', () => pm.response.to.have.header('x?'));",
+        "pm.test('x', () => pm.response.to.have.header('x', 'secret'));",
+        "pm.test('x', () => pm.response.to.have.status(600));",
+        "pm.variables.set('a', Date.now()); fetch('SENT-1')",
+        "pm.environment.set('password', 'SENT-2');",
+        "pm.test('ok', () => pm.response.to.have.status(200)); evil();",
+        "pm.test('x\");evil();//', () => pm.response.to.have.status(200));",
+        "pm.variables.set('a', pm.response.json().constructor.constructor('SENT-3')());",
+    ] {
+        let request = json!({"name":"a","request":"https://a.test/","event":[{"listen":"test","script":{"exec":code}}]});
+        let plan = planned(&with_items(json!([request])));
+        assert_eq!(line(&plan, "a").1, ["import.script name=Tests"]);
+        assert!(file(&plan, "a.yml")["runtime"]["scripts"].is_null());
     }
 }

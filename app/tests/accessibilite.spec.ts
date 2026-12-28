@@ -89,9 +89,10 @@ for (const environment of ['Local', 'Production', 'Sans environnement'])
 
 test('volets de la requête, menu, recherche et questions', async ({ app, page }) => {
   await app.open()
-  for (const name of ['Paramètres', 'En-têtes', 'Authentification', 'Variables']) {
+  for (const name of ['Paramètres', 'En-têtes', 'Authentification', 'Scripts', 'Tests', 'Variables']) {
     await app.requestTab(name).click()
     // Les outils d'une ligne n'apparaissent qu'au survol.
+    if (name === 'Tests') await page.getByText('Ajouter une assertion').click()
     if (name === 'En-têtes') await page.locator('[data-row="1"]').hover()
     await check(app)
   }

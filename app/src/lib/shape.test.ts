@@ -20,6 +20,8 @@ test.each([
   [{ http: { auth: { type: 'oauth2', tokenConfig: { placement: 'header' } } } }, '/http/auth'],
   [{ settings: 'x' }, '/settings'],
   [{ settings: { omitHeaders: 'Accept' } }, '/settings/omitHeaders'],
+  [{ runtime: { scripts: [{ code: ['oops'] }] } }, '/runtime/scripts'],
+  [{ runtime: { assertions: [null] } }, '/runtime/assertions'],
   [{ runtime: { variables: 'x' } }, '/runtime/variables'],
   [{ runtime: { variables: [{ name: 'a', value: [null] }] } }, '/runtime/variables'],
 ])('%j ne se montre pas en formulaire', (file, pointer) => {

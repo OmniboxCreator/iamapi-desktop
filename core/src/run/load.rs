@@ -55,8 +55,15 @@ pub(super) const MAX_LOCATION: usize = 4096;
 /// Clés que ces champs contiennent, et qui n'y changent rien.
 const TOLD: [&str; 3] = ["description", "title", "keepAliveInterval"];
 
-pub(super) fn load(source: &dyn Source, target: &Target, reads_external: bool) -> Result<Context> {
+pub(super) fn load(
+    source: &dyn Source,
+    target: &Target,
+    reads_external: bool,
+    scripted: bool,
+) -> Result<Context> {
     let mut loader = Loader {
+        pending_secrets: Vec::new(),
+        inputs: scripted.then(|| super::hooks::Inputs::new(target)),
         source,
         scopes: Scopes::default(),
         ignored: BTreeSet::new(),
@@ -82,6 +89,8 @@ pub(super) fn load(source: &dyn Source, target: &Target, reads_external: bool) -
     let folders = loader.folders(target.path)?;
     let request = loader.request(target);
     Ok(Context {
+        pending_secrets: loader.pending_secrets,
+        inputs: loader.inputs,
         collection,
         folders,
         request,
@@ -106,6 +115,8 @@ fn own_scope(target: &Target) -> String {
 }
 
 struct Loader<'s> {
+    pending_secrets: Vec<super::PendingSecret>,
+    inputs: Option<super::hooks::Inputs>,
     source: &'s dyn Source,
     scopes: Scopes,
     ignored: BTreeSet<Ignored>,
@@ -303,7 +314,19 @@ impl Loader<'_> {
             self.ignored.extend(unread.map(|(_, ignored)| *ignored));
             self.has_unserved_external |= concerns(file, issue, EXTERNALS);
         }
-        issues.into_iter().find(|issue| is_sent(file, issue))
+        issues.into_iter().find(|issue| {
+            is_sent(file, issue)
+                || (self.inputs.is_some()
+                    && [
+                        "/runtime/scripts",
+                        "/request/scripts",
+                        "/runtime/assertions",
+                        "/runtime/actions",
+                        "/request/actions",
+                    ]
+                    .iter()
+                    .any(|field| concerns(file, issue, field)))
+        })
     }
 
     /// Relève ce que cette version ne fait pas encore.
@@ -311,7 +334,7 @@ impl Loader<'_> {
         let found = [
             (
                 Ignored::Scripts,
-                scripts.iter().any(|script| !script.code.trim().is_empty()),
+                model::active(scripts).any(|script| !script.code.trim().is_empty()),
             ),
             (Ignored::Actions, model::active(actions).next().is_some()),
         ];
@@ -321,6 +344,9 @@ impl Loader<'_> {
 
     /// À appeler du niveau le plus éloigné au plus proche.
     fn declare(&mut self, origin: Origin, scope: &str, variables: &[Variable]) {
+        if let Some(inputs) = &mut self.inputs {
+            inputs.declare(&origin, variables);
+        }
         for variable in model::active(variables) {
             let (is_secret, kind) = match &variable.content {
                 VariableContent::Secret(kind) => (true, *kind),
@@ -334,6 +360,18 @@ impl Loader<'_> {
             declared.kind = kind;
         }
         let vars = vars::from_model(variables, |name| self.secret(scope, name));
+        if self.vault.borrow().is_some() {
+            for variable in model::active(variables) {
+                if let VariableContent::Secret(kind) = variable.content {
+                    self.pending_secrets.push(super::PendingSecret {
+                        scope: scope.to_owned(),
+                        name: variable.name.to_string(),
+                        origin: origin.clone(),
+                        kind,
+                    });
+                }
+            }
+        }
         self.scopes.add(origin, vars);
     }
 

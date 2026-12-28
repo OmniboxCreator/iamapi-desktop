@@ -13,6 +13,8 @@ pub struct Shot {
     pub confirmed: Vec<Write>,
     pub insecure: bool,
     pub allow_missing: bool,
+    pub scripts: Option<String>,
+    pub answers: Vec<(String, String)>,
 }
 
 impl Default for Shot {
@@ -23,6 +25,8 @@ impl Default for Shot {
             confirmed: Vec::new(),
             insecure: false,
             allow_missing: false,
+            scripts: None,
+            answers: Vec::new(),
         }
     }
 }
@@ -88,7 +92,7 @@ impl Bench {
     pub fn preview(&self, doc: &Doc, environment: Option<&str>) -> Result<Preview, Failure> {
         let revision = self.shell.doc_read(doc.id.clone()).unwrap().revision;
         self.shell
-            .request_preview(doc.id.clone(), revision, environment.map(path))
+            .request_preview(doc.id.clone(), revision, environment.map(path), Vec::new())
     }
 
     pub fn shoot(&self, doc: &Doc, shot: Shot) -> Result<Exchange, Failure> {
@@ -101,6 +105,8 @@ impl Bench {
             shot.confirmed,
             shot.insecure,
             shot.allow_missing,
+            shot.scripts,
+            shot.answers,
         ))
     }
 

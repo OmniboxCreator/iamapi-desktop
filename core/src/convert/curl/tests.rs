@@ -303,10 +303,10 @@ fn variables_of_a_template_stay_variables() {
 #[test]
 fn a_dynamic_variable_of_a_template_is_reported() {
     assert_eq!(
-        reasons("curl '{{base}}/{{$guid}}'"),
+        reasons("curl '{{base}}/{{$guid}}/{{$randomCity}}'"),
         [
             "import.variable name={{base}}",
-            "import.dynamic name={{$guid}}"
+            "import.dynamic name={{$randomCity}}"
         ]
     );
 }

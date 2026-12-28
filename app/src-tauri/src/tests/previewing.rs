@@ -688,3 +688,46 @@ fn measures_a_keystroke_in_a_large_collection() {
     iamapi_core::net::Client::new(iamapi_core::net::ClientOptions::new(bench.data())).unwrap();
     println!("magasin de certificats : {:?}", start.elapsed());
 }
+
+#[test]
+fn globals_apply_to_all_collections_below_their_own_variables() {
+    let bench = Bench::new();
+    let settings = Settings {
+        global_variables: r#"{"version":1,"account":{"id":42},"flag":false}"#.into(),
+        ..Settings::default()
+    };
+    bench.shell.settings_save(settings.clone(), None).unwrap();
+    let mut invalid = settings.clone();
+    invalid.global_variables = "[]".into();
+    let refused = bench.shell.settings_save(invalid, None).unwrap_err();
+    assert_eq!(refused.code, "ui.settings.globals_invalid");
+    assert_eq!(
+        bench.shell.settings().global_variables,
+        settings.global_variables
+    );
+
+    let text = request(
+        "GET",
+        "https://api.test/{{version}}/{{account.id}}/{{flag}}",
+        "",
+    );
+    let collection = bench.open_with(&[("r.yml", &text), ("opencollection.yml", MANIFEST)]);
+    let doc = bench.doc(&collection, "r.yml");
+    assert_eq!(
+        bench.preview(&doc, None).unwrap().address,
+        "https://api.test/2/42/false"
+    );
+    let variables = bench.shell.variables_list(doc.id.clone()).unwrap();
+    let entry = |name| variables.iter().find(|var| var.name == name).unwrap();
+    assert_eq!(entry("flag").origin.level, Level::Global);
+    assert!(entry("flag").origin.path.is_none());
+    assert_eq!(entry("version").shadows[0].level, Level::Global);
+
+    bench.write("autre", &[("r.yml", &text)]);
+    let other = bench.open(&bench.path("autre"));
+    let doc = bench.doc(&other, "r.yml");
+    assert_eq!(
+        bench.preview(&doc, None).unwrap().address,
+        "https://api.test/1/42/false"
+    );
+}

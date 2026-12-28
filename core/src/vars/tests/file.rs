@@ -206,3 +206,11 @@ fn secrets_come_from_the_given_function_or_are_missing() {
     );
     assert_eq!(missing_names(&rendered), [("absent", true)]);
 }
+
+#[test]
+fn raw_value_key_preserves_object_fields_and_number_spelling() {
+    let source = r#"{"nested":{"$serde_json::private::RawValue":"null","amount":1.10}}"#;
+    for vars in public_and_secret("v", Some(ValueType::Object), source) {
+        assert_eq!(text(vars, "{{v.nested.amount}}"), "1.10");
+    }
+}

@@ -38,10 +38,7 @@ struct Sending {
 impl Host for Sending {
     async fn send(&self, request: Outgoing) -> Result<Incoming> {
         let resolved = request.resolve(&self.defaults)?;
-        Incoming::read(
-            &resolved,
-            &self.client.send(&resolved, None, &|_| {}).await?,
-        )
+        Incoming::send(&self.client, &resolved, None, &|_| {}).await
     }
 }
 
@@ -145,6 +142,16 @@ async fn the_examples_of_the_documentation_do_what_bruno_does() {
     let examples = Path::new(env!("CARGO_MANIFEST_DIR")).join("../fixtures/scripts");
     let mut expected: Map<String, Value> =
         serde_json::from_str(include_str!("../../../fixtures/scripts/releve.json")).unwrap();
+    // Le jeton reste dans la variable et l’en-tête du relevé. Seul le journal le masque.
+    expected.get_mut("avant-jeton.js").unwrap()["console"][0][1] =
+        json!(r#"200 OK {"access_token":"•••","expires_in":3600}"#);
+    let headers = &mut expected.get_mut("avant-requete.js").unwrap()["console"][3][1];
+    *headers = json!(
+        headers
+            .as_str()
+            .unwrap()
+            .replace("Bearer cle-de-recette", "•••")
+    );
     let address = server();
     let folder = tempfile::tempdir().unwrap();
     let host = Sending {

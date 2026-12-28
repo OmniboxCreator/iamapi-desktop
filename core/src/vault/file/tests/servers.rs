@@ -65,3 +65,32 @@ fn a_moved_secret_brings_its_own_servers() {
     assert_eq!(exposed(&vault, &owner, "deux").as_deref(), Some("un"));
     assert_eq!(servers(&vault, &owner, "deux"), [HERE]);
 }
+
+#[test]
+fn revocation_is_persistent_and_scoped() {
+    let bench = Bench::new();
+    let mut vault = bench.open();
+    let owner = owner(&mut vault, ID, &bench.collection("a"));
+    for name in ["jeton", "cle"] {
+        vault.set(&owner, "dev", name, Secret::new("v")).unwrap();
+        for server in [HERE, "http://api.test", THERE] {
+            vault
+                .accept(&owner, &[(place(name), server.to_owned())])
+                .unwrap();
+        }
+    }
+    vault.revoke(&owner, &place("jeton"), HERE).unwrap();
+    let mut vault = bench.open();
+    assert_eq!(servers(&vault, &owner, "jeton"), [THERE]);
+    assert_eq!(servers(&vault, &owner, "cle").len(), 3);
+    vault.revoke(&owner, &place("jeton"), THERE).unwrap();
+    let vault = bench.open();
+    let rules = vault.server_rules(&owner).unwrap();
+    assert!(rules.contains(&(place("jeton"), vec![], true)));
+    assert!(
+        rules
+            .iter()
+            .any(|(at, _, revoked)| *at == place("cle") && !revoked)
+    );
+    assert_eq!(exposed(&vault, &owner, "jeton").as_deref(), Some("v"));
+}

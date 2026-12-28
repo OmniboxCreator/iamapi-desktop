@@ -229,6 +229,7 @@ fn a_new_request_is_ordered_and_omits_what_is_absent() {
         runtime: Runtime {
             scripts: vec![Script {
                 kind: Some(ScriptType::Tests),
+                disabled: false,
                 code: "t()".into(),
             }],
             ..Runtime::default()

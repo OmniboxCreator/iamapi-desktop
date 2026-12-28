@@ -48,7 +48,7 @@ function startup({ world, options, scenario, settings }: Core): Startup {
   }
   const language = options.get('language') === 'en' ? 'en' : 'fr'
   const failures = scenario === 'failing' ? [failure('ui.storage')] : []
-  return { version: '0.2.0', language, settings, session, collections: world.collections.map((c) => world.describe(c)), failures }
+  return { version: '0.3.0', language, settings, session, collections: world.collections.map((c) => world.describe(c)), failures }
 }
 
 /** Réglages `nom:valeur[:fois]` d'une option. Chaque lecture en consomme une fois. */
@@ -133,6 +133,9 @@ export function createFake(options: URLSearchParams): Api {
       const { hasPassword } = core.settings.proxy
       if (proxyPassword) world.needVault(null)
       const clientCertificates = settings.clientCertificates.map((one) => ({ ...one, hasPassphrase: one.passphrase === null ? one.hasPassphrase : one.passphrase !== '', passphrase: null }))
+      world.globals = Object.entries(JSON.parse(settings.globalVariables || '{}')).map(([name, value]) => ({
+        name, value: typeof value === 'string' ? value : JSON.stringify(value),
+      }))
       return (core.settings = { ...settings, clientCertificates, proxy: { ...settings.proxy, hasPassword: proxyPassword === null ? hasPassword : proxyPassword !== '' } })
     },
     proxyScriptPick: async () => core.options.get('pick')?.split('|')[0] ?? null,

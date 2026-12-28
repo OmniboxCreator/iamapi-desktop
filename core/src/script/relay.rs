@@ -14,6 +14,16 @@ use std::time::Duration;
 /// Refusées aux pages d'un navigateur aussi. TRACE fait renvoyer la requête reçue, avec ce que `net` y a ajouté.
 const REFUSED: [&str; 3] = ["TRACE", "TRACK", "CONNECT"];
 
+fn check_method(method: &str) -> Result<()> {
+    if REFUSED.contains(&method) {
+        return Err(Error::new(
+            Code::ScriptMethod,
+            [("method", method.to_owned())],
+        ));
+    }
+    Ok(())
+}
+
 impl Outgoing {
     /// Requête prête à partir, avec les réglages de `defaults` : proxy, certificats, redirections, délai si le script n'en donne pas.
     ///
@@ -51,12 +61,7 @@ impl Outgoing {
             request: &Request::from_value(&request).value,
         };
         let mut resolved = request::resolve(&chain, &scopes, defaults)?;
-        if REFUSED.contains(&&*resolved.method) {
-            return Err(Error::new(
-                Code::ScriptMethod,
-                [("method", resolved.method)],
-            ));
-        }
+        check_method(&resolved.method)?;
         if let Some(milliseconds) = self.timeout {
             // Zéro : sans limite, comme dans axios.
             let timeout = (milliseconds > 0).then(|| Duration::from_millis(milliseconds));
@@ -67,11 +72,24 @@ impl Outgoing {
 }
 
 impl Incoming {
+    /// Après contrôle des destinataires par l'hôte, envoie la requête et limite le corps dès la réception.
+    pub async fn send(
+        client: &net::Client,
+        request: &Resolved,
+        jar: Option<&crate::cookies::Jar>,
+        events: &(dyn Fn(net::Event) + Send + Sync),
+    ) -> Result<Self> {
+        check_method(&request.method)?;
+        let exchange = client
+            .send_to(request, jar, events, net::Destination::Script)
+            .await?;
+        let result = Self::read(request, &exchange);
+        let _ = fs::remove_file(&exchange.response.body.path);
+        result
+    }
+
     /// Réponse à `request`. Bloquant : lit le corps gardé sur le disque. Comme chez Bruno, il est lu en UTF-8, quoi qu'annonce le
     /// serveur. Un compte de proxy ou une preuve d'identité que cette réponse répéterait est masqué.
-    ///
-    /// shortcut: un corps trop grand n'est refusé qu'une fois reçu en entier sur le disque, à lever quand `net` saura arrêter une réception à
-    /// [`MAX_BODY`].
     pub fn read(request: &Resolved, exchange: &Exchange) -> Result<Self> {
         let response = &exchange.response;
         if response.body.size > MAX_BODY as u64 {
@@ -106,7 +124,7 @@ fn kept_back(request: &Resolved, exchange: &Exchange) -> Vec<Secret> {
     found
 }
 
-pub(super) fn too_large() -> Error {
+pub(crate) fn too_large() -> Error {
     let mib = ("mib", (MAX_BODY >> 20).to_string());
     Error::new(Code::ScriptBodyTooLarge, [mib])
 }

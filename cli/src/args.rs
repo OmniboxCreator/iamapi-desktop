@@ -10,7 +10,7 @@ use std::time::Duration;
 
 pub enum Command {
     Help,
-    Run(Options),
+    Run(Box<Options>),
     Script(ScriptOptions),
 }
 
@@ -28,7 +28,11 @@ pub struct ScriptOptions {
 pub struct Options {
     pub file: PathBuf,
     pub environment: Option<String>,
+    pub globals: serde_json::Map<String, serde_json::Value>,
+    pub dotenv: Vec<String>,
     pub variables: Vec<(String, String)>,
+    pub scripts: bool,
+    pub script_modules: bool,
     pub is_insecure: bool,
     /// `hôte:port` du proxy que la collection a le droit d'imposer.
     pub allowed_proxy: Option<String>,
@@ -50,6 +54,11 @@ impl Options {
     fn set(&mut self, name: &str, value: impl FnOnce() -> Option<OsString>) -> Result<()> {
         let value = || value().ok_or_else(|| refused(Code::CliOptionValue, name));
         match name {
+            "--globals" => {
+                self.globals = iamapi_core::run::parse_globals(&text(value()?, name)?)
+                    .ok_or_else(|| Error::new(Code::CliOptionGlobals, []))?;
+            }
+            "--allow-dotenv" => self.dotenv.push(text(value()?, name)?),
             "--env" => self.environment = Some(text(value()?, name)?),
             "--var" => self.variables.push(variable(text(value()?, name)?)?),
             "--output" => {
@@ -75,6 +84,8 @@ impl Options {
                     self.allowed_vaults.push(vault);
                 }
             }
+            "--scripts" => self.scripts = true,
+            "--script-modules" => self.script_modules = true,
             "--insecure" => self.is_insecure = true,
             "--fail" => self.fails_on_status = true,
             "-v" => self.is_verbose = true,
@@ -108,7 +119,17 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Command> {
             Some((name, value)) => (name, Some(OsString::from(value))),
             None => (written, None),
         };
-        let is_alone = ["-h", "--help", "--", "--insecure", "--fail", "-v"].contains(&name);
+        let is_alone = [
+            "-h",
+            "--help",
+            "--",
+            "--insecure",
+            "--scripts",
+            "--script-modules",
+            "--fail",
+            "-v",
+        ]
+        .contains(&name);
         if is_alone && value.is_some() {
             // `--insecure=false` ne doit pas couper le contrôle du certificat.
             return Err(refused(Code::CliOptionAlone, name));
@@ -120,7 +141,7 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Command> {
         }
     }
     options.file = single(files)?;
-    Ok(Command::Run(options))
+    Ok(Command::Run(Box::new(options)))
 }
 
 fn script(mut args: impl Iterator<Item = OsString>) -> Result<Command> {
@@ -202,7 +223,7 @@ mod tests {
 
     fn options(args: &[&str]) -> Options {
         match parsed(args) {
-            Ok(Command::Run(options)) => options,
+            Ok(Command::Run(options)) => *options,
             Ok(_) => panic!("autre commande : {args:?}"),
             Err(error) => panic!("{args:?} : {error}"),
         }

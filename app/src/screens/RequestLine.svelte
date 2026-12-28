@@ -122,6 +122,12 @@
       <!-- Mène au réglage qui coupe ce contrôle : celui de toutes les requêtes passe avant. -->
       <button type="button" class="alert warn" data-tip={t(ws.settings.verifyTls ? 'ui.request.unverified_text' : 'ui.request.unverified_all_text')} onclick={() => (ws.settings.verifyTls ? (ws.requestTab = 'settings') : showSettings(ws, 'sending'))}><Icon name="unlock" /><span class="names">{t('ui.request.unverified')}</span></button>
     {/if}
+    {#if context.preview?.ignored?.some(item => item !== 'externalSecrets')}
+      {const enabled = $derived(!!ws.scriptScope(doc))}
+      <button type="button" class={['alert', { warn: !enabled }]} onclick={() => (ws.requestTab = 'scripts')}>
+        <Icon name={enabled ? 'check' : 'alert'} /><span class="names">{t(enabled ? 'ui.scripts.active' : 'ui.scripts.skipped')}</span>
+      </button>
+    {/if}
     {#if proxy?.allowed}
       {const text = $derived(t('ui.request.collection_proxy', { address: proxy.address }))}
       <span class="alert" data-tip={text}><Icon name="server" /><span class="names">{text}</span></span>

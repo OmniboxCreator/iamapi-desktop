@@ -478,3 +478,16 @@ fn measure_ten_thousand_requests() {
         start.elapsed() - read
     );
 }
+
+#[test]
+fn raw_value_key_does_not_replace_a_postman_request() {
+    let items = json!([{
+        "$serde_json::private::RawValue": "null",
+        "name": "Exemple",
+        "request": "http://a.test/"
+    }]);
+    let source = with_items(items).to_string();
+    let import = Import::read(source.as_bytes()).unwrap();
+    let plan = import.plan("x", None).unwrap();
+    assert_eq!(plan.lines[0].source, "Exemple");
+}

@@ -88,6 +88,7 @@ encoding_rs = "0.8.44"
 memchr = "2.8.4"
 
 # -- script --
+jsonwebtoken = { version = "12", features = ["aws_lc_rs"] }
 # Corrigé par `.cargo/config.toml`. Ni `loader` (`import()` doit rester sans effet), ni `rust-alloc` (la limite de mémoire
 # n'agirait plus). Version exacte : le bytecode et nos correctifs en dépendent.
 rquickjs = { version = "=0.15.0", default-features = false, features = ["std"] }
@@ -130,7 +131,7 @@ proptest = { version = "1.12", default-features = false, features = ["std"] }
 p12-keystore = "0.4.3"
 rcgen = { version = "0.14.12", default-features = false, features = ["aws_lc_rs"] }
 
-# -- script : comme dans l'application, où Tauri active cette fonction, voir `script/json.rs` --
+# -- Comme dans l'application, où Tauri active cette fonction, voir `src/json.rs` --
 serde_json = { version = "1.0.157", features = ["raw_value"] }
 
 # -- oauth : l'option SO_EXCLUSIVEADDRUSE, pour jouer un autre programme --

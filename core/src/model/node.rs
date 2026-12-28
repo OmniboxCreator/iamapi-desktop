@@ -199,6 +199,17 @@ macro_rules! tagged {
             Unknown(Masked<Value>),
         }
 
+        impl $name {
+            /// Discriminant connu, sans sérialiser le contenu du document.
+            pub fn known_type(&self) -> Option<&'static str> {
+                match self {
+                    $(Self::$word => Some($word_text),)*
+                    $(Self::$variant(_) => Some($tag),)*
+                    Self::Unknown(_) => None,
+                }
+            }
+        }
+
         impl Node for $name {
             fn read(value: &Value, reader: &mut Reader) -> Option<Self> {
                 $(if value.as_str() == Some($word_text) {

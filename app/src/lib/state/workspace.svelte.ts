@@ -24,13 +24,14 @@ import { Sends } from './sends.svelte'
 import { Tabs } from './tabs.svelte'
 import { TokenRequests } from './tokens.svelte'
 
-export type ResponseTab = 'body' | 'headers' | 'timeline'
+export type ResponseTab = 'body' | 'headers' | 'timeline' | 'checks'
 
 const DEFAULT_SETTINGS: Settings = {
   language: 'system',
   theme: 'dark',
   zoom: 100,
   temporaryTabs: true,
+  globalVariables: '',
   timeoutMs: 30_000,
   followRedirects: true,
   maxRedirects: 5,
@@ -57,6 +58,19 @@ export class Workspace {
   settings = $state.raw<Settings>(DEFAULT_SETTINGS)
   systemScheme = $state<Scheme>('dark')
   collections = $state.raw<Array<Collection>>([])
+  readonly scripted = new SvelteMap<CollectionId, string>()
+  readonly scriptModules = new SvelteSet<CollectionId>()
+
+  allowScripts(id: CollectionId, modules = false) {
+    this.scripted.set(id, crypto.randomUUID())
+    if (modules) this.scriptModules.add(id)
+    else this.scriptModules.delete(id)
+  }
+
+  revokeScripts(id: CollectionId) {
+    this.scripted.delete(id)
+    this.scriptModules.delete(id)
+  }
   readonly trees = new SvelteMap<CollectionId, Array<TreeNode>>()
   /** Lignes de l'arbre, repliées ou non. Une seule fois pour tous : les préparer coûte sur 10 000 lignes. */
   readonly rows = $derived(allRows(this.collections.map((collection) => ({ collection, nodes: this.trees.get(collection.id) ?? [] }))))
@@ -96,7 +110,7 @@ export class Workspace {
     () => (this.doc ? this.contexts.of(this.doc.id).variables : null),
     ({ text, variable }) => this.dialogs.announce(variable?.name ?? text),
   )
-  readonly gate = new Gate(() => ({ vault: this.vault, isClosing: this.#isClosing, collectionOf: (cited) => this.#collectionCited(cited) }))
+  readonly gate = new Gate(() => ({ scriptsOf: (doc) => this.scriptScope(this.documents.get(doc)), vault: this.vault, isClosing: this.#isClosing, collectionOf: (cited) => this.#collectionCited(cited) }))
   readonly layout: Layout
   readonly documents: Documents
   readonly contexts: Contexts
@@ -136,6 +150,13 @@ export class Workspace {
   get doc(): OpenDocument | null {
     return this.documents.get(this.tabs.active)
   }
+  scriptScope(doc: OpenDocument | null): string | null {
+    const collection = this.collectionOf(doc)
+    if (!collection || !this.scripted.has(collection.id)) return null
+    const prefix = this.scriptModules.has(collection.id) ? 'modules:' : ''
+    return `${this.scripted.get(collection.id)}:${prefix}${collection.scriptScope}`
+  }
+
   collectionOf(doc: OpenDocument | null): Collection | null {
     return this.collections.find((collection) => collection.id === doc?.collection) ?? null
   }
@@ -242,6 +263,7 @@ export class Workspace {
     const before = this.collections[at]
     this.collections = at < 0 ? [...this.collections, collection] : this.collections.with(at, collection)
     const { type } = collection.state
+    if (before?.root !== collection.root || before.scriptScope !== collection.scriptScope || before.state.type !== type) this.revokeScripts(collection.id)
     const isThere = type !== 'loading' && type !== 'unreachable'
     if (isThere && !this.trees.has(collection.id)) void this.loadTree(collection.id)
     // De retour, elle peut enfin montrer l'onglet qui l'attendait.
@@ -603,6 +625,7 @@ export class Workspace {
     const writing = this.#settingsWrite.then(async () => {
       const before = this.settings
       const saved = await this.api.settingsSave({ settings: { ...before, ...change }, proxyPassword })
+      if (before.globalVariables !== saved.globalVariables) this.contexts.invalidate()
       // Le coffre a pu se faire attendre : un autre réglage changé depuis reste, et part à la suite.
       this.#apply(before === this.settings ? saved : { ...this.settings, ...change, proxy: saved.proxy, clientCertificates: saved.clientCertificates })
     })

@@ -79,6 +79,8 @@ pub(super) struct Task {
     pub code: String,
     /// `true` : en français.
     pub is_french: bool,
+    #[serde(default)]
+    pub modules: bool,
     pub variables: Vec<Known>,
     pub input: Input,
 }
@@ -116,6 +118,7 @@ pub(super) enum Content {
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) enum FromChild {
+    Cookie(String),
     Log {
         level: Level,
         text: String,
@@ -132,6 +135,10 @@ pub(super) enum FromChild {
     Send {
         id: u32,
         request: Outgoing,
+    },
+    RunRequest {
+        id: u32,
+        path: String,
     },
     /// `require(name)`, depuis un module du dossier `from`.
     Module {
