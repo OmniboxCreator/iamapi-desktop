@@ -44,7 +44,7 @@
     if (isOwn) return undefined
     // Son nom vient de changer : le cœur ne l'a pas encore relue, et sait où est sa valeur.
     if (!listed && variable.disabled !== true) return ''
-    return listed ? t('ui.variables.replaced_by', { place: targetName(ws, listed.origin.path) }) : undefined
+    return listed ? t('ui.variables.replaced_by', { place: targetName(ws, listed.origin) }) : undefined
   })
 
   function showVariants(event: MouseEvent) {

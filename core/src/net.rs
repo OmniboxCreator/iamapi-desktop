@@ -102,6 +102,12 @@ impl ClientOptions {
     }
 }
 
+#[derive(Clone, Copy)]
+pub(crate) enum Destination {
+    User,
+    Script,
+}
+
 pub struct Client {
     options: ClientOptions,
     tls: Tls,
@@ -212,12 +218,33 @@ impl Client {
         jar: Option<&Jar>,
         events: &(dyn Fn(Event) + Send + Sync),
     ) -> Result<Exchange> {
+        self.send_to(request, jar, events, Destination::User).await
+    }
+
+    pub(crate) async fn send_to(
+        &self,
+        request: &Resolved,
+        jar: Option<&Jar>,
+        events: &(dyn Fn(Event) + Send + Sync),
+        destination: Destination,
+    ) -> Result<Exchange> {
         let trace = Trace::new(events);
         let exchange = async {
             if request.grant.is_some() {
                 return Err(Error::new(Code::OauthTokenNeeded, []));
             }
-            self.follow(request, jar, &trace).await
+            let (mut hops, answer) = self.follow(request, jar, &trace).await?;
+            trace.begin(Phase::Download);
+            let head = answer.head.clone();
+            let first_byte = answer.first_byte;
+            let body = store::save(answer, &self.options, destination).await?;
+            if let Some(last) = hops.last_mut() {
+                last.timings.download = first_byte.elapsed();
+            }
+            Ok(Exchange {
+                hops,
+                response: Response { head, body },
+            })
         };
         trace.within(request.settings.timeout, exchange).await
     }
@@ -248,7 +275,7 @@ impl Client {
         request: &Resolved,
         jar: Option<&Jar>,
         trace: &Trace<'_>,
-    ) -> Result<Exchange> {
+    ) -> Result<(Vec<Hop>, Answer)> {
         let mut step = Step::first(request);
         let mut login = Dialogue::with_server(request)?;
         // Une requête lancée par l'utilisateur est du même site, jusqu'à la première redirection qui en
@@ -275,9 +302,9 @@ impl Client {
                 Some(_) => redirect::next(&step, &answer.head, request.settings.forward_auth)?,
             };
             let Some((mut next, removed)) = next else {
-                return self
-                    .finish(request, (sent, host), answer, hops, trace)
-                    .await;
+                hops.push(Hop::new(sent, &answer, &request.proxy));
+                check_cookies(&hops, &[], &host)?;
+                return Ok((hops, answer));
             };
             redirect::keep_secrets(&step, &next, request)?;
             if step.is_signed && !next.is_signed {
@@ -302,29 +329,6 @@ impl Client {
             trace.emit(Event::Redirect { removed });
             (step, sent) = (next, following);
         }
-    }
-
-    async fn finish(
-        &self,
-        request: &Resolved,
-        (step, host): (Step, String),
-        answer: Answer,
-        mut hops: Vec<Hop>,
-        trace: &Trace<'_>,
-    ) -> Result<Exchange> {
-        hops.push(Hop::new(step, &answer, &request.proxy));
-        check_cookies(&hops, &[], &host)?;
-        trace.begin(Phase::Download);
-        let head = answer.head.clone();
-        let first_byte = answer.first_byte;
-        let body = store::save(answer, &self.options).await?;
-        if let Some(last) = hops.last_mut() {
-            last.timings.download = first_byte.elapsed();
-        }
-        Ok(Exchange {
-            hops,
-            response: Response { head, body },
-        })
     }
 }
 

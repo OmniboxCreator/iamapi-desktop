@@ -135,7 +135,7 @@ export class Contexts {
   async #readPreview(doc: OpenDocument): Promise<Partial<Context>> {
     if (doc.kind !== 'request' || doc.content.type !== 'value') return { preview: null, failure: null }
     try {
-      return { preview: await this.#api.requestPreview({ doc: doc.id, revision: doc.confided, environment: this.#environmentOf(doc) }), failure: null }
+      return { preview: await this.#api.requestPreview({ doc: doc.id, revision: doc.confided, environment: this.#environmentOf(doc), answers: [] }), failure: null }
     } catch (reason) {
       return { preview: null, failure: failureOf(reason) }
     }

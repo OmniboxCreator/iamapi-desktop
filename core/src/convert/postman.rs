@@ -5,12 +5,12 @@
 //! L'application elle-même n'a pas été essayée. Le format est lu avec tolérance : un élément mal formé est signalé, il n'arrête
 //! pas les autres.
 //!
-//! **Scripts et exemples.** Un script Postman appelle `pm.*`, que Bruno ne connaît pas : recopié, il ferait échouer l'envoi
-//! dans Bruno. Il est donc signalé, pas repris. Un exemple, lui, est repris : Bruno le montre et n'en fait rien.
+//! Les scripts reconnus en entier deviennent des appels Bruno. Tout autre script est signalé sans recopier son code.
 
 mod auth;
 mod environment;
 mod request;
+mod scripts;
 #[cfg(test)]
 mod tests;
 
@@ -67,21 +67,26 @@ fn collection(value: &Value) -> Result<Import> {
     cite(value, &mut reader.taken);
     let info = &value["info"];
     let behavior = Behavior::default();
+    let mut events = scripts::read(&value["event"]);
     let (mut top, behavior) =
-        reader.defaults(value, &info["description"], &Value::Null, None, &behavior)?;
+        reader.defaults(value, &info["description"], &mut events, None, &behavior)?;
     top.name = name(&info["name"], &Mask::new(&top.secrets));
     reader.entries.push(top);
-    for script in scripts(&value["event"]) {
-        let reasons = vec![Error::new(
-            Code::ImportScript,
-            [("name", script.to_owned())],
-        )];
-        let name = if script == TESTS {
-            script
+    for event in events {
+        let name = if event.name == TESTS {
+            TESTS
         } else {
             "Pre-request Script"
         };
-        reader.lost(0, name, Part::Note, reasons);
+        if event.script.is_some() {
+            reader.entries.push(note(0, name.to_owned()));
+        } else {
+            let reasons = vec![Error::new(
+                Code::ImportScript,
+                [("name", event.name.to_owned())],
+            )];
+            reader.lost(0, name, Part::Note, reasons);
+        }
     }
     reader.items(&value["item"], 0, &behavior)?;
     let kind = ImportKind::PostmanCollection;
@@ -142,10 +147,14 @@ impl Reader {
         parent: usize,
         behavior: &Behavior,
     ) -> Result<(usize, Behavior)> {
-        let (description, events) = (&item["description"], &item["event"]);
+        let description = &item["description"];
+        let mut events = scripts::read(&item["event"]);
         let inherited = Some(Auth::Inherit);
         let (mut entry, behavior) =
-            self.defaults(item, description, events, inherited, behavior)?;
+            self.defaults(item, description, &mut events, inherited, behavior)?;
+        let mut notes = Notes::default();
+        scripts::report(&events, &mut notes);
+        entry.reasons.extend(notes.list);
         entry.parent = parent;
         entry.name = name(&item["name"], &Mask::new(&entry.secrets));
         if !item["request"].is_null() {
@@ -179,16 +188,13 @@ impl Reader {
         &mut self,
         source: &Value,
         description: &Value,
-        events: &Value,
+        events: &mut [scripts::Event],
         unsaid: Option<Auth>,
         behavior: &Behavior,
     ) -> Result<(Entry, Behavior)> {
         let mut notes = Notes::default();
         listed(&source["item"], "item", &mut notes);
         listed(&source["event"], "event", &mut notes);
-        for script in scripts(events) {
-            notes.name(Code::ImportScript, "name", script);
-        }
         let behavior = behavior.with(&source["protocolProfileBehavior"], &mut notes);
         let auth = match &source["auth"] {
             Value::Null => unsaid,
@@ -199,6 +205,7 @@ impl Reader {
         let variables = variables(list, &self.redeclared, &mut hider, &mut notes);
         let defaults = Folder {
             request: RequestDefaults {
+                scripts: events.iter().filter_map(|e| e.script.clone()).collect(),
                 auth,
                 variables,
                 ..RequestDefaults::default()
@@ -214,6 +221,7 @@ impl Reader {
             fields.shift_remove("info");
         }
         hider.document(&mut value);
+        scripts::check(events, &mut value, "request");
         note_dynamic(&value["request"], &mut notes);
         let secrets = hider.found;
         self.hidden += secrets.len();
@@ -243,9 +251,8 @@ impl Reader {
             return self.lost(parent, &name, Part::Request, notes.list);
         };
         listed(&item["event"], "event", &mut notes);
-        for script in scripts(&item["event"]) {
-            notes.name(Code::ImportScript, "name", script);
-        }
+        let mut events = scripts::read(&item["event"]);
+        request.runtime.scripts = events.iter().filter_map(|e| e.script.clone()).collect();
         let responses = listed(&item["response"], "response", &mut notes);
         let mut examples: Vec<_> = responses.iter().map(request::example).collect();
         request.info.seq = Some(0);
@@ -258,7 +265,9 @@ impl Reader {
             examples.fill(None);
             written = self.write(&mut request, item, &mut notes);
         }
-        let (value, secrets, mask) = written;
+        let (mut value, secrets, mask) = written;
+        scripts::check(&mut events, &mut value, "runtime");
+        scripts::report(&events, &mut notes);
         self.hidden += secrets.len();
         let own = name(&item["name"], &mask);
         if let Err(error) = yaml::emit(&value) {
@@ -480,33 +489,10 @@ fn variable(
 
 const TESTS: &str = "Tests";
 
-/// Scripts qui contiennent du code, sous le nom que Postman leur donne à l'écran.
-fn scripts(events: &Value) -> Vec<&'static str> {
-    let events = events.as_array().into_iter().flatten();
-    let has_code = |event: &&Value| {
-        let script = &event["script"];
-        let lines = script["exec"]
-            .as_array()
-            .map_or(std::slice::from_ref(&script["exec"]), Vec::as_slice);
-        // `src` : l'adresse où le lire.
-        let mut lines = lines.iter().chain([&script["src"]]);
-        lines.any(|line| !text(line).trim().is_empty())
-    };
-    let names = events
-        .filter(has_code)
-        .map(|event| match event["listen"].as_str() {
-            Some("prerequest") => "Pre-request",
-            _ => TESTS,
-        });
-    names.collect()
-}
-
-/// Variables dynamiques du document : aucune n'est encore remplie.
-///
-/// shortcut: toutes sont signalées, garder celles que `vars` saura remplir (F-VAR, phase 4).
+/// Seules les variables dynamiques inconnues restent sans valeur après import.
 pub(super) fn note_dynamic(value: &Value, notes: &mut Notes) {
     placeholders(value, &mut |name| {
-        if name.starts_with('$') {
+        if name.starts_with('$') && crate::vars::generator(name).is_none() {
             notes.name(Code::ImportDynamic, "name", &format!("{{{{{name}}}}}"));
         }
     });

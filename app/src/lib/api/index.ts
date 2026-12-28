@@ -195,7 +195,7 @@ export interface Commands {
   /** Les nombres et les `{{…}}` ressortent intacts. Rejette avec `convert.syntax`, comme `Preview.bodyFailure`. */
   bodyFormat(args: { text: string; kind: 'json' | 'xml' }): Promise<string>
   /** `environment` : celui que montre l'écran. `ui.environment_changed` si ce n'est pas l'actif. */
-  requestPreview(args: { doc: DocId; revision: number; environment: RelPath | null }): Promise<Preview>
+  requestPreview(args: { doc: DocId; revision: number; environment: RelPath | null; answers: Array<[string, string]> }): Promise<Preview>
   /**
    * Ce que ce document (requête, dossier ou collection) reçoit des niveaux au-dessus de lui, puis de l'application, qu'il
    * écrive lui-même ces réglages ou non.
@@ -208,6 +208,9 @@ export interface Commands {
   filesPick(args: { doc: DocId; many: boolean }): Promise<Array<string>>
   /** Après `request.file_outside` : question du système, posée par Rust. Vrai si ce fichier est autorisé. */
   filesAllow(args: { doc: DocId; revision: number }): Promise<boolean>
+  /** Portée, nom et serveur. Aucune valeur du coffre. */
+  secretServers(args: { collection: CollectionId }): Promise<Array<[string, string, string]>>
+  serverRevoke(args: { collection: CollectionId; scope: string; name: string; server: string }): Promise<void>
   /** Retire un accord. `file` : rang dans `Collection.allowedFiles`. */
   filesForget(args: { collection: CollectionId; file: number; certificate: boolean }): Promise<void>
   /**
@@ -281,6 +284,9 @@ export interface Commands {
     confirmed: Array<Write>
     insecure: boolean
     allowMissing: boolean
+    /** Seule collection dont les scripts sont autorisés pour cet envoi. */
+    scripts: string | null
+    answers: Array<[string, string]>
   }): Promise<Exchange>
   /**
    * La promesse de l'envoi est rejetée avec `ui.cancelled`. Deux commandes peuvent se croiser : Rust retient un

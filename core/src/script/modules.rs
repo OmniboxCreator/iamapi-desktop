@@ -19,13 +19,53 @@ pub(super) struct Module {
     pub text: String,
 }
 
+/// Les paquets non embarqués sont cherchés seulement dans le node_modules de la collection.
+fn package_path(root: &Path, collection: &Collection, name: &str) -> Result<String> {
+    let refused = |code| Error::new(code, [("name", cited(name))]);
+    if name.is_empty() || RelPath::new(name).is_err() {
+        return Err(refused(Code::ScriptLibrary));
+    }
+    let package = format!("node_modules/{name}");
+    if name.split('/').count() > 1 + usize::from(name.starts_with('@')) {
+        return Ok(package);
+    }
+    let manifest = RelPath::new(&format!("{package}/package.json"))?;
+    let text = match collection.read_text(&manifest) {
+        Ok((text, _)) => text,
+        Err(error) if matches!(error.code, Code::StoreMissing | Code::StoreKind) => {
+            return Ok(package);
+        }
+        Err(error) if error.code == Code::StoreOutside => {
+            return Err(refused(Code::ScriptModuleOutside));
+        }
+        Err(error) => return Err(error),
+    };
+    if text.len() > MAX_BODY {
+        return Err(super::relay::too_large());
+    }
+    if !real(root, &manifest).is_some_and(|path| path.name().ends_with(".json")) {
+        return Err(refused(Code::ScriptModuleKind));
+    }
+    let metadata = crate::json::read(text.trim_start_matches('\u{feff}'))
+        .map_err(|_| refused(Code::ScriptModuleKind))?;
+    let main = metadata["main"].as_str().unwrap_or("index.js");
+    join(&package, main).ok_or_else(|| refused(Code::ScriptModuleOutside))
+}
+
 /// Bloquant. `name` tel que donné à `require` par un fichier du dossier `from`.
 pub(super) fn load(root: &Path, from: &str, name: &str) -> Result<Module> {
     let refused = |code| Error::new(code, [("name", cited(name))]);
     let outside = || refused(Code::ScriptModuleOutside);
-    let written = join(from, name).ok_or_else(outside)?;
     let collection = Collection::open(root)?;
-    let mut absent = Code::ScriptModuleMissing;
+    let (written, mut absent) =
+        if name.starts_with(['.', '/', '\\']) || name.as_bytes().get(1) == Some(&b':') {
+            (
+                join(from, name).ok_or_else(outside)?,
+                Code::ScriptModuleMissing,
+            )
+        } else {
+            (package_path(root, &collection, name)?, Code::ScriptLibrary)
+        };
     for suffix in SUFFIXES {
         // Un nom que Windows lirait autrement n'est essayé nulle part.
         let path = format!("{written}{suffix}");

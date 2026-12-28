@@ -35,6 +35,7 @@ const DATA: Record<string, Check> = {
 const isBody: Check = (value) => isTyped(value) && has({ data: DATA[(value as { type: string }).type] ?? (() => true) })(value)
 const isVariant: Check = (value) => isObject(value) && ((value as { body?: unknown }).body === undefined || isBody((value as { body?: unknown }).body))
 
+const isScripts = isList(has({ type: isText, code: value => typeof value === 'string', disabled: value => typeof value === 'boolean' }))
 const isLines = isList((row) => isPair(row) && isText((row as { value?: unknown }).value ?? null))
 const isOAuth2 = has({ credentials: isObject, resourceOwner: isObject, pkce: isObject, tokenConfig: has({ placement: isObject }) })
 const isAuth: Check = (value) => typeof value === 'string' || (isTyped(value) && ((value as { type: string }).type !== 'oauth2' || isOAuth2(value)))
@@ -51,6 +52,7 @@ const PARENT: Array<[pointer: string, Check]> = [
   ['/request/headers', isLines],
   ['/request/auth', isAuth],
   ['/request/variables', isList(isVariable)],
+  ['/request/scripts', isScripts],
   ['/request/settings', isObject],
   ['/request/settings/http', isObject],
   ['/request/settings/http/omitHeaders', isList(isText)],
@@ -66,6 +68,8 @@ const SHAPES: Record<DocKind, Array<[pointer: string, Check]>> = {
     ['/http/auth', isAuth],
     ['/runtime', isObject],
     ['/runtime/variables', isList(isVariable)],
+    ['/runtime/scripts', isScripts],
+    ['/runtime/assertions', isList(has({ expression: isText, operator: isText, value: isText, disabled: value => typeof value === 'boolean' }))],
     ['/settings', isObject],
     ['/settings/omitHeaders', isList(isText)],
   ],

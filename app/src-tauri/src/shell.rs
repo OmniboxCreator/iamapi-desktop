@@ -50,6 +50,11 @@ pub struct Ground {
     failures: Vec<Failure>,
 }
 
+fn valid_globals(settings: &Settings) -> bool {
+    settings.global_variables.is_empty()
+        || iamapi_core::run::parse_globals(&settings.global_variables).is_some()
+}
+
 impl Ground {
     pub fn open(data: DataDir) -> Result<Self, Unusable> {
         let mut failures: Vec<_> = data.shared.iter().cloned().collect();
@@ -62,7 +67,8 @@ impl Ground {
             read => {
                 let settings = read
                     .ok()
-                    .and_then(|text| serde_json::from_slice(&text).ok());
+                    .and_then(|text| serde_json::from_slice(&text).ok())
+                    .filter(valid_globals);
                 settings.unwrap_or_else(|| {
                     failures.push(Failure::ui("ui.settings_unreadable"));
                     Settings::default()
@@ -282,6 +288,9 @@ impl Shell {
         mut settings: Settings,
         proxy_password: Option<String>,
     ) -> Result<Settings, Failure> {
+        if !valid_globals(&settings) {
+            return Err(Failure::ui("ui.settings.globals_invalid"));
+        }
         settings.zoom = settings.zoom.clamp(*ZOOM.start(), *ZOOM.end());
         // D'abord : un fichier fautif, ou une phrase de passe fausse, et rien n'est changé.
         self.certificates_save(&mut settings)?;
@@ -292,7 +301,10 @@ impl Shell {
         let refused = || Failure::ui("ui.settings_write");
         let file = self.data.join(SETTINGS);
         // Illisible au démarrage : laissé intact jusqu'ici, puis mis de côté.
-        let is_damaged = |text: Vec<u8>| serde_json::from_slice::<Settings>(&text).is_err();
+        let is_damaged = |text: Vec<u8>| {
+            !serde_json::from_slice::<Settings>(&text)
+                .is_ok_and(|settings| valid_globals(&settings))
+        };
         if fs::read(&file).is_ok_and(is_damaged) {
             fs::rename(&file, self.data.join("reglages.illisible.json")).map_err(|_| refused())?;
         }
@@ -449,7 +461,7 @@ impl Shell {
         i18n::text(self.lang(), key, params).unwrap_or_else(|| key.to_owned())
     }
 
-    fn lang(&self) -> Lang {
+    pub(crate) fn lang(&self) -> Lang {
         lang(hold(&self.settings).language)
     }
 }

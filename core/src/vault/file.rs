@@ -83,6 +83,9 @@ struct Entry {
     /// Serveurs où l'utilisateur a accepté de l'envoyer depuis ce poste : voir [`Vault::accept`].
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     servers: Vec<String>,
+    /// Retirer le dernier accord ne rend pas le privilège du premier envoi.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    revoked: bool,
     #[serde(flatten)]
     other: Map<String, Value>,
 }

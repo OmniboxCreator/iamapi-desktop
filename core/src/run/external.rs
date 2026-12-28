@@ -13,7 +13,7 @@ impl Context {
     /// Comme [`Context::load`], pour un appelant qui traite [`Context::wanted`] avant de proposer une saisie.
     /// Aucun coffre externe n'est contacté avant [`Context::fetch`].
     pub fn load_with_external(source: &dyn Source, target: &Target) -> Result<Self> {
-        super::load::load(source, target, true)
+        super::load::load(source, target, true, false)
     }
 
     /// Secret externe que désigne cette variable, au nom et à l'origine que rendent [`Context::variables`] et

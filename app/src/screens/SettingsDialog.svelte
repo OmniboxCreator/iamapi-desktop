@@ -32,7 +32,7 @@
   let certificates: ReturnType<typeof CertificateSettings> | undefined = $state()
   let content: HTMLElement | undefined = $state()
 
-  const PLACES: Record<Field, Section> = { timeout: 'sending', maxRedirects: 'sending', mode: 'proxy', host: 'proxy', port: 'proxy', username: 'proxy', script: 'proxy', certificates: 'certificates' }
+  const PLACES: Record<Field, Section> = { globalVariables: 'sending', timeout: 'sending', maxRedirects: 'sending', mode: 'proxy', host: 'proxy', port: 'proxy', username: 'proxy', script: 'proxy', certificates: 'certificates' }
   const wrongIn = (place: Section) => Object.keys(problems).filter((name) => PLACES[name as Field] === place).length
   const SECTIONS: Array<{ id: Section; label: Key }> = [
     { id: 'look', label: 'ui.settings.look' },
@@ -82,7 +82,7 @@
   <div class="sections" bind:this={content}>
     {#each SECTIONS as { id } (id)}
       <div class="section" role="tabpanel" id={shown === id ? 'settings-panel' : undefined} aria-labelledby="settings-{id}" hidden={shown !== id}>
-        {#if id === 'look'}<AppearanceSettings />{:else if id === 'sending'}<SendingSettings bind:form {problems} />{:else if id === 'proxy'}<ProxySettings bind:this={proxy} bind:form {problems} {field} />{:else if id === 'certificates'}<CertificateSettings bind:this={certificates} bind:form {problems} />{:else}<AboutApplication />{/if}
+        {#if id === 'look'}<AppearanceSettings />{:else if id === 'sending'}<SendingSettings bind:form {problems} {field} />{:else if id === 'proxy'}<ProxySettings bind:this={proxy} bind:form {problems} {field} />{:else if id === 'certificates'}<CertificateSettings bind:this={certificates} bind:form {problems} />{:else}<AboutApplication />{/if}
       </div>
     {/each}
   </div>

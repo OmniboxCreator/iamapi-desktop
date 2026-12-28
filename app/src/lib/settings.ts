@@ -4,10 +4,11 @@ import type { CertificateAuthority, CertificateSetting, ProxyAuth, ProxyMode, Pr
 import type { Key } from './i18n.svelte'
 
 export type Section = 'look' | 'sending' | 'proxy' | 'certificates' | 'about'
-export type Field = 'timeout' | 'maxRedirects' | 'mode' | 'host' | 'port' | 'username' | 'script' | 'certificates'
+export type Field = 'globalVariables' | 'timeout' | 'maxRedirects' | 'mode' | 'host' | 'port' | 'username' | 'script' | 'certificates'
 
 /** Les réglages d'envoi, tels que les champs les montrent. */
 export type Form = {
+  globalVariables: string
   timeout: string
   followRedirects: boolean
   maxRedirects: string
@@ -42,9 +43,10 @@ export const PROXY_AUTHS: Array<{ id: ProxyAuth; label: string }> = [
 /** Employé quand le port reste vide (`core::request`). */
 export const USUAL_PORT: Record<ProxyProtocol, number> = { http: 80, https: 443, socks4: 1080, socks5: 1080 }
 
-export const toForm = ({ timeoutMs, followRedirects, maxRedirects, verifyTls, proxy, certificateAuthority, clientCertificates }: Settings): Form => ({
+export const toForm = ({ globalVariables, timeoutMs, followRedirects, maxRedirects, verifyTls, proxy, certificateAuthority, clientCertificates }: Settings): Form => ({
   authority: certificateAuthority && { ...certificateAuthority },
   certificates: clientCertificates.map((one) => ({ ...one })),
+  globalVariables,
   timeout: String(timeoutMs),
   followRedirects,
   maxRedirects: String(maxRedirects),
@@ -73,8 +75,22 @@ const isHost = (text: string) => IPV6.test(text) || /^[^\s/@:[\]]+$/.test(text)
 /** Adresse sans compte, ou chemin entier : depuis quel dossier partirait un chemin relatif ? */
 const isScript = (text: string) => /^(?:https?:\/\/[^\s/?#@]+(?:[/?#]\S*)?|file:\/\/\S+)$/i.test(text) || /^(?:\/|[a-z]:[\\/]|\\\\)[^\n]+$/i.test(text)
 
+function validGlobals(text: string): boolean {
+  if (!text) return true
+  if (new TextEncoder().encode(text).length > 1 << 20) return false
+  try {
+    const value = JSON.parse(text)
+    return value !== null && typeof value === 'object' && !Array.isArray(value) &&
+      Object.keys(value).every((key) => /^[a-zA-Z0-9._-]+$/.test(key) && key !== 'process.env' && !key.startsWith('process.env.'))
+  } catch {
+    return false
+  }
+}
+
 /** `change` : ce qui se lit ; un champ refusé y garde sa valeur d'avant, et `problems` dit pourquoi. */
-export function readForm(form: Form, before: Settings): { change: Pick<Settings, 'timeoutMs' | 'followRedirects' | 'maxRedirects' | 'verifyTls' | 'proxy' | 'certificateAuthority' | 'clientCertificates'>; problems: Partial<Record<Field, Key>> } {
+export function readForm(form: Form, before: Settings): { change: Pick<Settings, 'globalVariables' | 'timeoutMs' | 'followRedirects' | 'maxRedirects' | 'verifyTls' | 'proxy' | 'certificateAuthority' | 'clientCertificates'>; problems: Partial<Record<Field, Key>> } {
+  const globals = form.globalVariables.trim()
+  const valid = validGlobals(globals)
   const timeoutMs = whole(form.timeout, 0, LARGEST)
   const maxRedirects = whole(form.maxRedirects, 0, LARGEST)
   const isManual = form.mode === 'manual'
@@ -84,6 +100,7 @@ export function readForm(form: Form, before: Settings): { change: Pick<Settings,
   const script = form.script.trim()
   return {
     change: {
+      globalVariables: valid ? globals : before.globalVariables,
       timeoutMs: timeoutMs ?? before.timeoutMs,
       followRedirects: form.followRedirects,
       maxRedirects: maxRedirects ?? before.maxRedirects,
@@ -103,6 +120,7 @@ export function readForm(form: Form, before: Settings): { change: Pick<Settings,
       },
     },
     problems: {
+      ...(!valid && { globalVariables: 'ui.settings.globals_invalid' as const }),
       ...(form.certificates.some(isIncomplete) && { certificates: 'ui.settings.certificate_incomplete' as const }),
       ...(timeoutMs === null && { timeout: 'ui.settings.not_whole' as const }),
       ...(maxRedirects === null && { maxRedirects: 'ui.settings.not_whole' as const }),

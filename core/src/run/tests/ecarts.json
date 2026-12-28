@@ -46,16 +46,20 @@
       ],
       "Implicite.yml": [
         "+ authorization: Bearer acces-1"
+      ],
+      "Code avec PKCE.yml": [
+        "+ POST /jeton HTTP/1.1",
+        "+ accept: application/json",
+        "+ content-length: 171",
+        "+ content-type: application/x-www-form-urlencoded",
+        "+ host: HOTE",
+        "+ grant_type=authorization_code&code=code-1&redirect_uri=http%3A%2F%2F127.0.0.1%3A8990%2Fretour&code_verifier=VERIFIER&client_id=boutique",
+        "+ authorization: Bearer acces-1"
       ]
     },
     "`autoFetchToken: false` et aucun jeton : refusée, `bru` l'envoie sans jeton": {
       "Mot de passe.yml": [
         "+ refusée : oauth.token_needed"
-      ]
-    },
-    "variable dynamique `$guid` dans `state` : phase 4": {
-      "Code avec PKCE.yml": [
-        "+ refusée : request.missing_variables"
       ]
     }
   },

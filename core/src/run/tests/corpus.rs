@@ -137,7 +137,15 @@ pub(super) fn sent(raw: &str) -> Vec<String> {
     let headers = headers
         .into_iter()
         .map(|(name, value)| format!("{name}: {value}"));
-    let parts = [line].into_iter().chain(headers).chain([body.to_owned()]);
+    let body = match body.split_once("&code_verifier=") {
+        Some((before, rest)) => {
+            let (verifier, after) = rest.split_once('&').unwrap();
+            assert_eq!(verifier.len(), 43);
+            format!("{before}&code_verifier=VERIFIER&{after}")
+        }
+        None => body.to_owned(),
+    };
+    let parts = [line].into_iter().chain(headers).chain([body]);
     let neutral = |text: String| match &boundary {
         Some(boundary) => text.replace(boundary, "LIMITE"),
         None => text,

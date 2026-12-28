@@ -330,6 +330,8 @@ fn silent_servers_do_not_hold_the_others_back() {
             Vec::new(),
             false,
             false,
+            None,
+            Vec::new(),
         );
         tauri::async_runtime::spawn(call)
     });

@@ -3,7 +3,7 @@
 use super::connection::{Answer, Connection};
 use super::decode::{Coding, Reader, codings, decoder, drain};
 use super::message::ends_chunked;
-use super::{ClientOptions, StoredBody};
+use super::{ClientOptions, Destination, StoredBody};
 use crate::error::{Code, Error, Result};
 use crate::request::header_text;
 use bytes::Bytes;
@@ -24,7 +24,11 @@ use tokio_util::io::StreamReader;
 const NAME_LENGTH: usize = 24;
 
 /// Le fichier incomplet disparaît avec le futur ou l'erreur : il n'est gardé qu'à la fin.
-pub(super) async fn save(answer: Answer, options: &ClientOptions) -> Result<StoredBody> {
+pub(super) async fn save(
+    answer: Answer,
+    options: &ClientOptions,
+    destination: Destination,
+) -> Result<StoredBody> {
     let Answer {
         inner, connection, ..
     } = answer;
@@ -38,7 +42,7 @@ pub(super) async fn save(answer: Answer, options: &ClientOptions) -> Result<Stor
     let mut raw = StreamReader::new(BodyDataStream::new(raw));
     let decoding = decoder(&codings, Box::new(&mut raw), options.max_decompressed);
     let body = decoding.await.map_err(failed)?;
-    let size = write(body, File::from_std(file), failed).await?;
+    let size = write(body, File::from_std(file), destination, failed).await?;
     // Un décodeur s'arrête souvent avant la fin du message, or elle seule révèle une coupure.
     drain(Box::new(&mut raw)).await.map_err(failed)?;
     let end_unconfirmed = ends_on_close && connection.probe.marks().unannounced_end;
@@ -79,6 +83,7 @@ pub(super) async fn read(answer: Answer, max: u64) -> Result<Vec<u8>> {
 async fn write(
     mut body: Reader<'_>,
     mut file: File,
+    destination: Destination,
     failed: impl Fn(io::Error) -> Error,
 ) -> Result<u64> {
     let mut size = 0;
@@ -87,6 +92,11 @@ async fn write(
         let length = chunk.len();
         if length == 0 {
             break;
+        }
+        if matches!(destination, Destination::Script)
+            && size + length as u64 > crate::script::MAX_BODY as u64
+        {
+            return Err(crate::script::too_large());
         }
         file.write_all(chunk).await.map_err(unwritable)?;
         body.consume(length);

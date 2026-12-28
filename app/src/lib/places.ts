@@ -3,21 +3,21 @@
 
 import type { DocKind, Failure } from './api'
 
-export type Part = 'params' | 'body' | 'headers' | 'auth' | 'variables' | 'settings'
+export type Part = 'params' | 'body' | 'headers' | 'auth' | 'variables' | 'scripts' | 'tests' | 'settings'
 
-const PARENT = { headers: '/request/headers', auth: '/request/auth', variables: '/request/variables', settings: '/request/settings/http' }
+const PARENT = { headers: '/request/headers', auth: '/request/auth', variables: '/request/variables', scripts: '/request/scripts', settings: '/request/settings/http' }
 const PLACES: Record<DocKind, Partial<Record<Part, string>>> = {
-  request: { params: '/http/params', body: '/http/body', headers: '/http/headers', auth: '/http/auth', variables: '/runtime/variables', settings: '/settings' },
+  request: { params: '/http/params', body: '/http/body', headers: '/http/headers', auth: '/http/auth', variables: '/runtime/variables', scripts: '/runtime/scripts', tests: '/runtime/assertions', settings: '/settings' },
   folder: PARENT,
   collection: PARENT,
   environment: { variables: '/variables' },
 }
 
-/** Volets de chaque document, dans l'ordre. Scripts et Tests s'ajoutent en phase 4 : pas d'onglet vide d'ici là. */
+/** Volets de chaque document, dans l'ordre. */
 export const PARTS: Record<DocKind, Array<Part>> = {
-  request: ['params', 'body', 'headers', 'auth', 'variables', 'settings'],
-  folder: ['headers', 'auth', 'variables', 'settings'],
-  collection: ['headers', 'auth', 'variables', 'settings'],
+  request: ['params', 'body', 'headers', 'auth', 'variables', 'scripts', 'tests', 'settings'],
+  folder: ['headers', 'auth', 'variables', 'scripts', 'settings'],
+  collection: ['headers', 'auth', 'variables', 'scripts', 'settings'],
   environment: ['variables'],
 }
 

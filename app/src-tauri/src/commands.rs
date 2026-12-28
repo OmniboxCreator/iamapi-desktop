@@ -120,10 +120,12 @@ commands! {
 
     body_format(text: String, kind: BodySyntax) -> String;
 
-    request_preview(doc: DocId, revision: u32, environment: Option<RelPath>) -> Preview;
+    request_preview(doc: DocId, revision: u32, environment: Option<RelPath>, answers: Vec<(String, String)>) -> Preview;
     settings_inherited(doc: DocId) -> InheritedSettings;
     files_pick(doc: DocId, many: bool) -> Vec<String>;
     files_allow(doc: DocId, revision: u32) -> bool;
+    secret_servers(collection: CollectionId) -> Vec<(String, String, String)>;
+    server_revoke(collection: CollectionId, scope: String, name: String, server: String) -> ();
     files_forget(collection: CollectionId, file: u32, certificate: bool) -> ();
     proxy_allow(doc: DocId, revision: u32) -> bool;
 
@@ -138,7 +140,7 @@ commands! {
     token_forget(doc: DocId) -> ();
     authorization_copy(send: SendId) -> ();
 
-    #[waits] request_send(doc: DocId, revision: u32, environment: Option<RelPath>, send: SendId, confirmed: Vec<Write>, insecure: bool, allow_missing: bool) -> Exchange;
+    #[waits] request_send(doc: DocId, revision: u32, environment: Option<RelPath>, send: SendId, confirmed: Vec<Write>, insecure: bool, allow_missing: bool, scripts: Option<String>, answers: Vec<(String, String)>) -> Exchange;
     send_cancel(send: SendId) -> ();
 
     response_view(response: ResponseId, format: ResponseFormat, reveal: bool, columns: usize) -> ResponseView;

@@ -164,6 +164,14 @@ export function preview(chain: Chain, scopes: Scopes, facts: Facts, mask: string
   const body = sized(chain.request, { render: (part) => scopes.render(part), sizeOf: facts.sizeOf })
   const real = scopes.render(bodyText(chain.request))
   const syntax = Array.isArray(http.body) || real.trim() === '' ? null : http.body?.type
+  const layers = [chain.request.runtime, ...chain.parents.map(parent => parent.file.request)]
+  const ignored: Preview['ignored'] = []
+  for (const kind of ['scripts', 'actions', 'assertions'] as const) {
+    if (layers.some(layer => {
+      const rows = layer?.[kind]
+      return Array.isArray(rows) && rows.some(row => row && !row.disabled && (kind !== 'scripts' || row.code?.trim?.()))
+    })) ignored.push(kind)
+  }
   const proxy = collectionProxy(chain, scopes, facts, mask)
   return {
     // Comme le cœur l'envoie, quelle que soit la casse du fichier.
@@ -177,6 +185,6 @@ export function preview(chain: Chain, scopes: Scopes, facts: Facts, mask: string
     proxy: isThisMachine(address) ? null : proxy,
     proxyByScript: facts.isByScript && !proxy && !isThisMachine(address),
     missing: [...scopes.missing.values()],
-    ignored: [],
+    ignored,
   }
 }

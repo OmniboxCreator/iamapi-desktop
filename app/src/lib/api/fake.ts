@@ -133,6 +133,9 @@ export function createFake(options: URLSearchParams): Api {
       const { hasPassword } = core.settings.proxy
       if (proxyPassword) world.needVault(null)
       const clientCertificates = settings.clientCertificates.map((one) => ({ ...one, hasPassphrase: one.passphrase === null ? one.hasPassphrase : one.passphrase !== '', passphrase: null }))
+      world.globals = Object.entries(JSON.parse(settings.globalVariables || '{}')).map(([name, value]) => ({
+        name, value: typeof value === 'string' ? value : JSON.stringify(value),
+      }))
       return (core.settings = { ...settings, clientCertificates, proxy: { ...settings.proxy, hasPassword: proxyPassword === null ? hasPassword : proxyPassword !== '' } })
     },
     proxyScriptPick: async () => core.options.get('pick')?.split('|')[0] ?? null,

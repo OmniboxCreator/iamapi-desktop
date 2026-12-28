@@ -114,7 +114,11 @@ const factsOf = ({ world, options, settings }: Core, open: Open): Facts => ({
   isAllowed: (proxy) => open.collection?.proxies.has(proxy) ?? false,
   isByScript: settings.proxy.mode === 'script',
 })
-const resolved = (core: Core, open: Open) => preview(chainOf(core.world, open), scopesOf(core.world, open), factsOf(core, open))
+const resolved = (core: Core, open: Open, answers: Array<[string, string]> = []) => {
+  const scopes = scopesOf(core.world, open)
+  scopes.answers = new Map(answers)
+  return preview(chainOf(core.world, open), scopes, factsOf(core, open))
+}
 
 /** Ce que cet envoi écrirait, dans l'ordre. */
 const writesOf = (core: Core, open: Open, { method, address }: ReturnType<typeof preview>): Array<Write> => [...core.tokens.needed(open), ...(SAFE.includes(method) ? [] : [{ method, address }])]
@@ -127,11 +131,11 @@ export const previewCommands = (core: Core) =>
       if (fault) throw fault
       return indentJson(text)
     },
-    async requestPreview({ doc, revision, environment }) {
+    async requestPreview({ doc, revision, environment, answers }) {
       const open = core.world.document(doc)
       core.world.check(open, revision)
       if ((open.collection?.environment ?? null) !== environment) throw failure('ui.environment_changed')
-      const result = resolved(core, open)
+      const result = resolved(core, open, answers)
       if (result.address && !result.missing.length && !HAS_HOST.test(result.address)) throw NO_HOST
       const elsewhere = (name: string) => (open.collection?.environments ?? []).filter((env) => env.segment !== environment && holds(core, open.collection!.id, env, name)).map(nameOf)
       const verifyTls = !open.unchecked.has(serverOf(result.address) ?? '')
@@ -167,6 +171,8 @@ export const previewCommands = (core: Core) =>
       if (core.options.get('refuse')) return false
       return allowing(core, open, () => resolved(core, open))
     },
+    async secretServers() { return [] },
+    async serverRevoke() { return unavailable() },
     async filesForget({ collection, file }) {
       core.world.disk.forget(collection, file)
       core.world.emit({ type: 'collectionChanged', collection: core.world.describe(core.world.collection(collection)) })
@@ -228,18 +234,21 @@ async function phases(core: Core, send: SendId, durations: Array<number>, addres
 
 export const sendCommands = (core: Core) =>
   ({
-    async requestSend({ doc, revision, environment, send, confirmed, insecure, allowMissing }) {
+    async requestSend({ doc, revision, environment, send, confirmed, insecure, allowMissing, scripts, answers }) {
       // Annulé avant d'être connu : les deux commandes se sont croisées.
       if (core.cancelled.delete(send)) throw failure('ui.cancelled')
       const open = core.world.document(doc)
       core.world.check(open, revision)
       const collection = open.collection && core.world.describe(open.collection)
+      const scope = scripts?.replace(/^[0-9a-f-]{36}:/i, '')
+      if (scripts !== null && scope !== collection?.scriptScope && scope !== `modules:${collection?.scriptScope}`) throw failure('ui.doc_stale')
       if ((collection?.environment ?? null) !== environment) throw failure('ui.environment_changed')
       const active = collection?.environments.find((env) => env.path === environment) ?? null
       const chain = chainOf(core.world, open)
       const facts = factsOf(core, open)
       if (preview(chain, scopesOf(core.world, open), facts).missing.some((variable) => variable.secret)) core.world.needVault(open.collection)
       const scopes = scopesOf(core.world, open)
+      scopes.answers = new Map(answers)
       const masked = preview(chain, scopes, facts)
       refuseUnconfirmed(open, writesOf(core, open, masked), confirmed)
       if (masked.missing.length && !allowMissing) throw failure('request.missing_variables', { names: masked.missing.map((m) => m.name).join(', ') })
@@ -257,6 +266,11 @@ export const sendCommands = (core: Core) =>
       return {
         ...exchange(id, masked, given, active, sentAt, isInsecure && core.scenario === 'certificate'),
         ...route(core, masked),
+        tables: scripts && core.options.has('checks') ? ['Clients\nid | nom\n1 | <img src=x>'] : [],
+        checks: scripts && core.options.has('checks') ? [
+          { name: 'res.status', failure: null },
+          { name: 'res.body.id', failure: 'AssertionError: expected 42 to equal 7\nclient.yml:2:4' },
+        ] : [],
         proxySetAside: core.settings.proxy.mode === 'manual' && isThisMachine(masked.address),
       }
     },
@@ -321,7 +335,7 @@ function route({ options }: Core, { proxy, proxyByScript }: ReturnType<typeof pr
   return { proxy: 'proxy.interne.example:3128', proxySource: 'script', scriptSkipped: null }
 }
 
-function exchange(id: string, sent: ReturnType<typeof preview>, given: Answer, environment: Exchange['environment'], sentAt: number, isInsecure: boolean): Omit<Exchange, 'proxy' | 'proxySource' | 'scriptSkipped' | 'proxySetAside'> {
+function exchange(id: string, sent: ReturnType<typeof preview>, given: Answer, environment: Exchange['environment'], sentAt: number, isInsecure: boolean): Omit<Exchange, 'proxy' | 'proxySource' | 'scriptSkipped' | 'proxySetAside' | 'checks' | 'tables'> {
   const isPlain = sent.address.startsWith('http:')
   const [dns, connect, tls, send, wait, download] = given.phases
   const size = given.size ?? new TextEncoder().encode(given.body).length

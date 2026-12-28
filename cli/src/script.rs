@@ -118,8 +118,10 @@ fn play(job: &Job) -> Result<Outcome> {
     let local = |error: io::Error| Error::new(Code::NetStore, []).caused_by(error);
     let folder = tempfile::tempdir().map_err(local)?;
     let host = Network {
+        root: job.root.clone(),
+        named: tokio::sync::Semaphore::new(4),
         client: Client::new(ClientOptions::new(folder.path()))?,
-        defaults: Defaults {
+        defaults: std::sync::Arc::new(Defaults {
             root: PathBuf::new(),
             allowed_files: Vec::new(),
             allowed_certificates: Vec::new(),
@@ -129,7 +131,7 @@ fn play(job: &Job) -> Result<Outcome> {
             max_redirects: MAX_REDIRECTS,
             verify_tls: true,
             proxy: Proxy::System,
-        },
+        }),
     };
     let mut runner = Runner::new()?;
     let runtime = tokio::runtime::Builder::new_current_thread()
@@ -149,17 +151,35 @@ fn play(job: &Job) -> Result<Outcome> {
 
 /// Envoie pour de vrai, avec les réglages d'une collection qui n'en dit rien.
 struct Network {
+    root: Option<PathBuf>,
+    named: tokio::sync::Semaphore,
     client: Client,
-    defaults: Defaults,
+    defaults: std::sync::Arc<Defaults>,
 }
 
 impl Host for Network {
+    async fn run_request(&self, path: String) -> Result<Incoming> {
+        // Une requête de quelques octets peut faire charger plusieurs Mio de YAML.
+        let _slot = self
+            .named
+            .acquire()
+            .await
+            .map_err(|_| Error::new(Code::ScriptEngine, []))?;
+        let root = self
+            .root
+            .clone()
+            .ok_or_else(|| Error::new(Code::ScriptRestricted, []))?;
+        let defaults = std::sync::Arc::clone(&self.defaults);
+        let resolved =
+            tokio::task::spawn_blocking(move || Outgoing::named(&root, &path, &defaults))
+                .await
+                .map_err(|_| Error::new(Code::ScriptEngine, []))??;
+        Incoming::send(&self.client, &resolved, None, &|_| {}).await
+    }
+
     async fn send(&self, request: Outgoing) -> Result<Incoming> {
         let resolved = request.resolve(&self.defaults)?;
-        Incoming::read(
-            &resolved,
-            &self.client.send(&resolved, None, &|_| {}).await?,
-        )
+        Incoming::send(&self.client, &resolved, None, &|_| {}).await
     }
 }
 
@@ -172,6 +192,23 @@ fn report(outcome: &Outcome, console: &Console) -> u8 {
             let _ = writeln!(output, "{}", console.clean(line));
         }
     }
+    results(outcome, console)
+}
+
+pub fn trace(outcome: &Outcome, console: &Console) {
+    for line in &outcome.journal {
+        if line.level == iamapi_core::script::Level::Table {
+            for row in console.masked(&line.text).lines() {
+                console.say(&format!("│ {row}"));
+            }
+        } else {
+            console.say(&line.text);
+        }
+    }
+    results(outcome, console);
+}
+
+fn results(outcome: &Outcome, console: &Console) -> u8 {
     for notice in &outcome.notices {
         console.tell(notice);
     }

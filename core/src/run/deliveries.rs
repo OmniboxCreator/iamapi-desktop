@@ -26,7 +26,11 @@ impl Context {
 
     fn delivery(&self, one: &Recipient) -> Option<Delivery> {
         Some(Delivery {
-            scope: self.scope_of(&one.origin)?,
+            scope: if self.scopes.dotenv.contains_key(&one.name) {
+                ".env".to_owned()
+            } else {
+                self.scope_of(&one.origin)?
+            },
             name: one.name.clone(),
             server: one.server.clone(),
         })

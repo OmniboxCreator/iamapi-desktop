@@ -107,7 +107,7 @@ const PAIRS: [(&str, &str); 12] = [
 const HARMLESS: [&str; 3] = ["page", "continuation", "cursor"];
 
 /// Une valeur mise sous ce nom est-elle un secret ?
-pub(in crate::convert) fn is_telling(name: &str) -> bool {
+pub(crate) fn is_telling(name: &str) -> bool {
     let words = words(name);
     let Some((last, before)) = words.split_last() else {
         return false;

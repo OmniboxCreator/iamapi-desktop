@@ -6,6 +6,7 @@ pub mod error;
 pub mod external;
 pub mod files;
 pub mod i18n;
+mod json;
 pub mod model;
 pub mod net;
 pub mod oauth;

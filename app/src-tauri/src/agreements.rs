@@ -99,6 +99,39 @@ impl Shell {
         Ok(true)
     }
 
+    pub fn secret_servers(
+        &self,
+        collection: CollectionId,
+    ) -> Result<Vec<(String, String, String)>, Failure> {
+        let space = self.space(&collection)?;
+        let Some(owner) = self.reader(&space)? else {
+            return Ok(Vec::new());
+        };
+        let known = self.vault(|vault| vault.servers(&owner))?;
+        let mut rows = Vec::new();
+        for ((scope, name), servers) in known {
+            for server in servers {
+                rows.push((scope.clone(), name.clone(), server));
+            }
+        }
+        rows.sort();
+        Ok(rows)
+    }
+
+    pub fn server_revoke(
+        &self,
+        collection: CollectionId,
+        scope: String,
+        name: String,
+        server: String,
+    ) -> Result<(), Failure> {
+        let space = self.space(&collection)?;
+        if let Some(owner) = self.reader(&space)? {
+            self.vault(|vault| vault.revoke(&owner, &(scope, name), &server))?;
+        }
+        Ok(())
+    }
+
     pub fn files_forget(
         &self,
         collection: CollectionId,
@@ -118,6 +151,43 @@ impl Shell {
         self.keep_collection(&space, &inside);
         drop(inside);
         self.tell_agreement(&space, true);
+        Ok(())
+    }
+
+    /// Accord pour cet envoi. Ni le fichier ni ses valeurs ne passent par la webview.
+    pub(crate) fn agree_dotenv(
+        &self,
+        space: &Space,
+        doc: &DocId,
+        outgoing: &mut Outgoing,
+    ) -> Result<(), Failure> {
+        let names: Vec<_> = outgoing
+            .prepared
+            .dotenv_names()
+            .map(str::to_owned)
+            .collect();
+        if names.is_empty() || space.root.is_none() {
+            return Ok(());
+        }
+        let store = self.ready(space)?.store()?.clone();
+        for key in &names {
+            if !self.agree(space, doc, "ui.dotenv.read", &[("key", key)])? {
+                return Err(Failure::ui("ui.cancelled"));
+            }
+        }
+        outgoing.context.read_dotenv(&store, &names)?;
+        outgoing.prepare_again()?;
+        let redactor = outgoing.prepared.redactor();
+        for target in outgoing.context.deliveries(&outgoing.prepared) {
+            if target.scope != ".env" {
+                continue;
+            }
+            let server = redactor.redact(&target.server);
+            let about = [("key", target.name.as_str()), ("server", &*server)];
+            if server != target.server || !self.agree(space, doc, "ui.dotenv.send", &about)? {
+                return Err(Failure::ui("ui.server_refused").with("server", server.into_owned()));
+            }
+        }
         Ok(())
     }
 
@@ -141,15 +211,22 @@ impl Shell {
         let Some(owner) = self.reader(space)? else {
             return Ok(());
         };
-        let known = self.vault(|vault| vault.servers(&owner))?;
-        let mut known: HashMap<Place, Vec<String>> = known.into_iter().collect();
+        let rules = self.vault(|vault| vault.server_rules(&owner))?;
+        let mut known = HashMap::new();
+        let mut revoked = std::collections::HashSet::new();
+        for (place, servers, was_revoked) in rules {
+            if was_revoked {
+                revoked.insert(place.clone());
+            }
+            known.insert(place, servers);
+        }
         let reading = Reading::new(self, space, doc);
         let place = |one: &Delivery, known: &HashMap<Place, _>| {
             reading.place(&one.scope, &one.name, |place| known.contains_key(place))
         };
         let placed = deliveries.iter();
         let placed = placed.filter_map(|one| Some((place(one, &known)?, one.server.clone())));
-        let (new, asked) = unaccepted(placed.collect(), &known);
+        let (new, asked) = unaccepted(placed.collect(), &known, &revoked);
         for (server, names) in asked {
             let shown = outgoing.prepared.redactor().redact(&server).into_owned();
             let about = [("server", &*shown), ("secrets", &*names)];
@@ -337,6 +414,7 @@ type Agreed = (Place, String);
 fn unaccepted(
     placed: Vec<Agreed>,
     known: &HashMap<Place, Vec<String>>,
+    revoked: &std::collections::HashSet<Place>,
 ) -> (Vec<Agreed>, Vec<(String, String)>) {
     const SHOWN: usize = 10;
     let is_first = known.values().all(Vec::is_empty);
@@ -348,7 +426,7 @@ fn unaccepted(
         if is_in(own, &server) {
             continue;
         }
-        if !own.is_empty() || !is_first && !is_employed(&server) {
+        if revoked.contains(&place) || !own.is_empty() || !is_first && !is_employed(&server) {
             asked
                 .entry(server.clone())
                 .or_default()

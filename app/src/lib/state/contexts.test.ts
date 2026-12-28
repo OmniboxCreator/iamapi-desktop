@@ -27,7 +27,7 @@ test('l’aperçu part 150 ms après la frappe, une fois le brouillon confié', 
   await vi.advanceTimersByTimeAsync(149)
   expect(requestPreview).not.toHaveBeenCalled()
   await vi.advanceTimersByTimeAsync(1)
-  expect(requestPreview).toHaveBeenCalledExactlyOnceWith({ doc: 'd', revision: 2, environment: 'recette' })
+  expect(requestPreview).toHaveBeenCalledExactlyOnceWith({ doc: 'd', revision: 2, environment: 'recette', answers: [] })
   answers[0]!(preview('http://a'))
   await vi.advanceTimersByTimeAsync(0)
   expect(contexts.of('d').preview?.address).toBe('http://a')

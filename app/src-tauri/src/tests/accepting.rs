@@ -237,3 +237,65 @@ fn every_secret_is_named_even_among_many() {
     let asked = asked.concat();
     assert!(names.iter().all(|name| asked.contains(name)), "{asked}");
 }
+
+#[test]
+fn revoking_the_last_server_requires_consent_without_retyping() {
+    let proxy = Server::new(|_| ok("", ""));
+    let (bench, collection) = opened(&proxy, &[("r.yml", &request("GET", HERE, BEARER))]);
+    let doc = bench.doc(&collection, "r.yml");
+    let id = collection.id;
+    bench.send(&doc).unwrap();
+    assert!(proxy.next().contains("sentinelle-jeton"));
+    let mut rules = bench.shell.secret_servers(id.clone()).unwrap();
+    assert_eq!(rules.len(), 1);
+    let (scope, name, server) = rules.pop().unwrap();
+    assert_eq!(name, "jeton");
+    assert_eq!(server, "http://api.test");
+    bench
+        .shell
+        .server_revoke(id.clone(), scope, name, server)
+        .unwrap();
+    assert!(bench.shell.secret_servers(id).unwrap().is_empty());
+    accept(&bench, false);
+    assert_eq!(bench.send(&doc).unwrap_err().code, "ui.server_refused");
+    assert!(proxy.got_nothing());
+    accept(&bench, true);
+    bench.send(&doc).unwrap();
+    assert!(proxy.next().contains("sentinelle-jeton"));
+}
+
+#[test]
+fn dotenv_requires_consent_for_the_key_and_its_destination_on_each_send() {
+    let proxy = Server::new(|_| ok("", "ok"));
+    let text = request(
+        "GET",
+        HERE,
+        "  headers:\n    - name: X-Token\n      value: '{{process.env.TEST_TOKEN}}'\n",
+    );
+    let (bench, collection) = opened(
+        &proxy,
+        &[("r.yml", &text), (".env", "TEST_TOKEN=sentinelle")],
+    );
+    let doc = bench.doc(&collection, "r.yml");
+    assert_eq!(bench.preview(&doc, None).unwrap().missing.len(), 1);
+    assert!(questions(&bench).is_empty());
+    accept(&bench, false);
+    assert_eq!(bench.send(&doc).unwrap_err().code, "ui.cancelled");
+    assert!(questions(&bench)[0].contains("TEST_TOKEN"));
+    assert!(proxy.got_nothing());
+    accept(&bench, true);
+    for _ in 0..2 {
+        let exchange = bench.send(&doc).unwrap();
+        let asked = questions(&bench);
+        assert_eq!(asked.len(), 2);
+        assert!(asked[1].contains("api.test"));
+        assert!(!asked.join("").contains("sentinelle"));
+        assert!(proxy.next().contains("sentinelle"));
+        assert!(
+            exchange
+                .sent
+                .iter()
+                .any(|h| h.name == "X-Token" && h.masked)
+        );
+    }
+}

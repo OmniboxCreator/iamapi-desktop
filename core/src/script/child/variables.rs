@@ -44,6 +44,15 @@ impl Variables {
         known.position(|one| one.scope == scope && one.name == name)
     }
 
+    pub fn secret(&self, name: &str) -> Option<Value> {
+        self.known
+            .iter()
+            .filter(|one| one.name == name && matches!(one.content, Content::Secret { .. }))
+            .min_by_key(|one| one.scope)?
+            .content
+            .value()
+    }
+
     pub fn has(&self, scope: Scope, name: &str) -> bool {
         self.find(scope, name).is_some()
     }
@@ -92,8 +101,7 @@ impl Variables {
     /// Une valeur écrite par un script est littérale (D-SAFE-03).
     pub fn write(&mut self, scope: Scope, name: &str, value: Value) -> Result<()> {
         // Mêmes noms que Bruno.
-        let is_allowed = |c: char| c.is_ascii_alphanumeric() || "-_.".contains(c);
-        if name.is_empty() || !name.chars().all(is_allowed) {
+        if !crate::script::valid_name(name) {
             let name = ("name", cited(name));
             return Err(Error::new(Code::ScriptVariableName, [name]));
         }
@@ -127,7 +135,7 @@ impl Variables {
         self.scopes = None;
     }
 
-    /// Une variable inconnue reste écrite `{{nom}}`, comme chez Bruno. Une variable dynamique, que Bruno remplirait, est refusée.
+    /// Une variable inconnue reste écrite `{{nom}}`, comme chez Bruno. Un nom réservé non pris en charge est refusé.
     pub fn render(&mut self, template: &str) -> Result<String> {
         if !template.contains("{{") {
             return Ok(template.to_owned());

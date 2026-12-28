@@ -27,6 +27,13 @@ fn within(folder: &TempDir, code: &str) -> Job {
 }
 
 #[tokio::test]
+async fn moment_never_loads_a_locale_from_the_collection() {
+    let folder = collection(&[("col/locale/fr.js", "globalThis.loaded = true")]);
+    let code = "moment.locale('fr'); console.log(moment.locale(), typeof loaded);";
+    assert_eq!(shown(&within(&folder, code)).await, "en undefined");
+}
+
+#[tokio::test]
 async fn modules_of_the_collection_are_loaded_once() {
     let folder = collection(&[
         (
@@ -247,4 +254,43 @@ async fn without_a_collection_nothing_is_found() {
         shown(&job(code)).await,
         "« ./a.js » introuvable dans la collection."
     );
+}
+
+#[tokio::test]
+async fn packages_use_the_collection_root_and_the_same_checks_as_files() {
+    let folder = collection(&[
+        (
+            "col/node_modules/@acme/p/package.json",
+            r#"{"main":"./src/a.cjs"}"#,
+        ),
+        (
+            "col/node_modules/@acme/p/src/a.cjs",
+            "module.exports = require('dep') + require('./n.json')",
+        ),
+        ("col/node_modules/@acme/p/src/n.json", "2"),
+        ("col/node_modules/dep/index.js", "module.exports = 40"),
+        ("col/node_modules/fs/index.js", "module.exports = 99"),
+        (
+            "col/node_modules/escape/package.json",
+            r#"{"main":"../../../hors.js"}"#,
+        ),
+        (
+            "col/node_modules/native/package.json",
+            r#"{"main":"a.node"}"#,
+        ),
+        ("col/node_modules/native/a.node", "module.exports = 1"),
+        ("col/node_modules/chai/index.js", "throw Error('shadow')"),
+    ]);
+    let code = r#"
+        const answer = require('@acme/p');
+        expect(answer).to.equal(42);
+        expect(require('dep/index.js')).to.equal(40);
+        expect(require('@acme/p/src/n.json')).to.equal(2);
+        expect(answer).to.equal(require('./node_modules/@acme/p/src/a.cjs'));
+        for (const name of ['escape', 'native', 'node:fs', 'dep/../../hors.js']) {
+            expect(() => require(name)).to.throw();
+        }
+        console.log(answer);
+    "#;
+    assert_eq!(shown(&within(&folder, code)).await, "42");
 }

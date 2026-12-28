@@ -41,6 +41,7 @@ impl Vault {
             name,
             value: Zeroizing::new(value.expose().to_owned()),
             servers: Vec::new(),
+            revoked: false,
             other: Map::new(),
         };
         self.update(|content| {
@@ -96,6 +97,7 @@ impl Vault {
                 name: entry.name.clone(),
                 value: entry.value.clone(),
                 servers: entry.servers.clone(),
+                revoked: entry.revoked,
                 other: entry.other.clone(),
             };
             let known = content.entries(owner)?;
@@ -134,6 +136,7 @@ impl Owned {
                     known.value = entry.value;
                     if servers == Servers::Followed {
                         known.servers = entry.servers;
+                        known.revoked = entry.revoked;
                     }
                 }
                 None => {

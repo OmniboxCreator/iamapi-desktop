@@ -16,9 +16,9 @@ use iamapi_core::net::{
     CertificateProblem, Client, ClientOptions, Event, Exchange, Phase, TlsInfo, covers,
 };
 use iamapi_core::request::{Defaults, ManualProxy, Missing, Proxy, Signing};
-use iamapi_core::run::{Context, Delivery, Ignored, Prepared, Target};
+use iamapi_core::run::{Context, Delivery, Hooks, Ignored, Prepared, Target};
 use iamapi_core::vault::Secret;
-use std::io;
+use std::io::{self, IsTerminal};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
@@ -46,6 +46,7 @@ pub fn run(options: &Options, console: &Console) -> u8 {
         match error.code {
             // Le fichier de `--output`, refusé avant l'envoi ; un coffre que rien ne désigne.
             Code::StoreWrite | Code::CliExternalUnknown => return MISUSED,
+            Code::ScriptSkipped => return RECEIVED,
             Code::SecretsCopy => console.tell(&Error::new(Code::CliCopy, [])),
             Code::OauthTokenNeeded => console.tell(&Error::new(Code::CliNoToken, [])),
             Code::SignaturesAwsUnconfirmed => {
@@ -68,17 +69,60 @@ pub fn run(options: &Options, console: &Console) -> u8 {
     })
 }
 
+fn ask(context: &mut Context, prepared: &Prepared, console: &Console) -> Result<()> {
+    for name in prepared.prompts() {
+        console.tell(&Error::new(
+            Code::CliPrompt,
+            [("name", name[1..].to_owned())],
+        ));
+        let mut answer = String::new();
+        if io::stdin().read_line(&mut answer).is_err() || answer.trim().is_empty() {
+            return Err(Error::new(Code::CliCancelled, []));
+        }
+        context.define(name, answer.trim_end_matches(['\r', '\n']));
+    }
+    Ok(())
+}
+
+fn before(
+    hooks: &mut Hooks,
+    context: &mut Context,
+    options: &Options,
+    files: &Files,
+    console: &Console,
+) -> Result<bool> {
+    if options.script_modules && files.path.is_some() {
+        hooks.allow_modules(&files.root);
+    }
+    Engine::start()?.run(
+        hooks.before(context, iamapi_core::script::Runner::new()?, |outcome| {
+            crate::script::trace(outcome, console)
+        }),
+    )
+}
+
 fn exchange(options: &Options, mut files: Files, console: &Console) -> Result<u8> {
     let manifest = files.manifest.display().to_string();
     if options.is_verbose && files.path.is_some() {
         let path = ("path", manifest.clone());
         console.tell(&Error::new(Code::CliCollection, [path]));
     }
-    let (context, mut prepared) = unlocked(&mut files, console, |files| {
-        let context = load(options, files)?;
-        let prepared = resolve(&context, options, files)?;
-        Ok((context, prepared))
-    })?;
+    let mut context = load(options, &files)?;
+    let mut hooks = if options.scripts {
+        context.hooks(console.lang())?
+    } else {
+        None
+    };
+    if let Some(hooks) = &mut hooks
+        && !before(hooks, &mut context, options, &files, console)?
+    {
+        return Ok(FAILED);
+    }
+    let mut prepared = prepare(&mut context, options, &mut files, console)?;
+    if io::stdin().is_terminal() && prepared.prompts().next().is_some() {
+        ask(&mut context, &prepared, console)?;
+        prepared = prepare(&mut context, options, &mut files, console)?;
+    }
     console.hide(&prepared.resolved.secrets);
     let (context, engine) = match context.wanted(&prepared) {
         wanted if wanted.is_empty() => (context, None),
@@ -99,6 +143,7 @@ fn exchange(options: &Options, mut files: Files, console: &Console) -> Result<u8
         &engine.client,
         options,
         output.as_ref(),
+        hooks.as_mut(),
         console,
     );
     let done = engine.run(sending);
@@ -286,16 +331,50 @@ pub fn unlocked<T>(
 }
 
 fn load(options: &Options, files: &Files) -> Result<Context> {
+    // Hors collection, garder le nom du fichier dans les piles des scripts.
+    let standalone = options
+        .file
+        .file_name()
+        .filter(|_| options.scripts)
+        .and_then(|name| iamapi_core::store::RelPath::new(&name.to_string_lossy()).ok());
     let target = Target {
-        path: files.path.as_ref(),
+        path: files.path.as_ref().or(standalone.as_ref()),
         request: &files.request,
         environment: files.environment.as_ref(),
     };
-    let mut context = Context::load_with_external(files, &target)?;
+    let mut context = if options.scripts {
+        Context::load_scripted(files, &target)?
+    } else {
+        Context::load_with_external(files, &target)?
+    };
+    context.add_globals(&options.globals);
+    if !options.dotenv.is_empty() {
+        let store = files
+            .collection
+            .as_ref()
+            .ok_or_else(|| Error::new(Code::VarsDotenv, []))?;
+        context.read_dotenv(store, &options.dotenv)?;
+    }
     for (name, value) in &options.variables {
         context.define(name, value);
     }
     Ok(context)
+}
+
+fn prepare(
+    context: &mut Context,
+    options: &Options,
+    files: &mut Files,
+    console: &Console,
+) -> Result<Prepared> {
+    match resolve(context, options, files) {
+        Err(error) if error.code == Code::SecretsPassphraseRequired => {
+            files.unlock(passphrase(console)?);
+            context.retry_vault(files)?;
+            resolve(context, options, files)
+        }
+        done => done,
+    }
 }
 
 fn resolve(context: &Context, options: &Options, files: &Files) -> Result<Prepared> {
@@ -377,6 +456,7 @@ async fn send(
     client: &Client,
     options: &Options,
     output: Option<&Output>,
+    hooks: Option<&mut Hooks>,
     console: &Console,
 ) -> Result<u8> {
     authorize(prepared, client, options, console).await?;
@@ -395,10 +475,29 @@ async fn send(
     let jar = Jar::default();
     let started = Instant::now();
     let exchange = prepared.send(client, Some(&jar), &show).await?;
-    report(&exchange, started.elapsed(), console);
+    let elapsed = started.elapsed();
+    report(&exchange, elapsed, console);
+    let passed = match hooks {
+        Some(hooks) => {
+            hooks
+                .after(
+                    &prepared.resolved,
+                    &exchange,
+                    elapsed,
+                    iamapi_core::script::Runner::new()?,
+                    |outcome| crate::script::trace(outcome, console),
+                )
+                .await?
+        }
+        None => true,
+    };
     deliver(&exchange.response.body.path, output).await?;
     let is_refused = options.fails_on_status && exchange.response.head.status >= 400;
-    Ok(if is_refused { FAILED } else { RECEIVED })
+    Ok(if is_refused || !passed {
+        FAILED
+    } else {
+        RECEIVED
+    })
 }
 
 /// `address` : celle de cette étape ; `shown`, ce qui peut s'en lire.

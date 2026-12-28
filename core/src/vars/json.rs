@@ -56,7 +56,7 @@ impl Json {
             rest = after;
         }
         ranked.push_str(rest);
-        let tree: Value = serde_json::from_str(&ranked).ok()?;
+        let tree = crate::json::read(&ranked).ok()?;
         let numbers = numbers.into();
         (tree.is_object() || tree.is_array()).then_some(Self { tree, numbers })
     }

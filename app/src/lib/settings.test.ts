@@ -3,7 +3,7 @@ import type { Settings } from './api'
 import { proxyFocus, readForm, splitProxy, toForm } from './settings'
 
 const settings: Settings = {
-  language: 'fr', theme: 'dark', zoom: 100, temporaryTabs: true, timeoutMs: 30_000, followRedirects: true, maxRedirects: 5, verifyTls: true,
+  language: 'fr', theme: 'dark', zoom: 100, temporaryTabs: true, globalVariables: '', timeoutMs: 30_000, followRedirects: true, maxRedirects: 5, verifyTls: true,
   certificateAuthority: null, clientCertificates: [],
   proxy: { mode: 'manual', protocol: 'http', host: 'proxy.exemple', port: 3128, username: 'moi', hasPassword: true, method: 'basic', bypass: ['localhost', '*.interne'], script: '' },
 }
@@ -11,7 +11,7 @@ const problems = (change: Partial<ReturnType<typeof toForm>>) => Object.keys(rea
 
 test('le formulaire relit ce qu’il montre, sans rien changer d’autre', () => {
   expect(readForm(toForm(settings), settings)).toEqual({
-    change: { certificateAuthority: null, clientCertificates: [], timeoutMs: 30_000, followRedirects: true, maxRedirects: 5, verifyTls: true, proxy: settings.proxy },
+    change: { globalVariables: '', certificateAuthority: null, clientCertificates: [], timeoutMs: 30_000, followRedirects: true, maxRedirects: 5, verifyTls: true, proxy: settings.proxy },
     problems: {},
   })
 })
@@ -67,4 +67,15 @@ test('a client certificate needs a server and a file', () => {
   expect(problems({ certificates: [{ ...certificate, domain: ' ' }] })).toEqual(['certificates'])
   expect(problems({ certificates: [{ ...certificate, certificatePath: '' }] })).toEqual(['certificates'])
   expect(readForm({ ...toForm(settings), certificates: [certificate] }, settings).change.clientCertificates[0]?.domain).toBe('a.test')
+})
+
+test('un objet JSON global conserve les types et refuse les noms réservés', () => {
+  const valid = '{"account":{"id":12},"flag":false}'
+  const before = { ...settings, globalVariables: valid }
+  expect(readForm(toForm(before), before).change.globalVariables).toBe(valid)
+  for (const globalVariables of ['null', '[1]', '{', '{"process.env":0}', '{"process.env.KEY":"x"}', '{"":1}', '{"x":"'+ 'é'.repeat(524288) + '"}']) {
+    const { change, problems } = readForm({ ...toForm(before), globalVariables }, before)
+    expect(problems.globalVariables).toBe('ui.settings.globals_invalid')
+    expect(change.globalVariables).toBe(valid)
+  }
 })

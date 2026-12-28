@@ -1,6 +1,5 @@
 <script lang="ts">
   import PaneTabs from '../components/PaneTabs.svelte'
-  import type { Entry } from '../lib/api'
   import { t } from '../lib/i18n.svelte'
   import { issuesAt, type Part, PARTS, placeOf, readAt } from '../lib/places'
   import { useWorkspace } from '../lib/state/context'
@@ -13,6 +12,8 @@
   import HeadersPanel from './HeadersPanel.svelte'
   import ParamsPanel from './ParamsPanel.svelte'
   import RequestSettings from './RequestSettings.svelte'
+  import ScriptsPanel from './ScriptsPanel.svelte'
+  import TestsPanel from './TestsPanel.svelte'
   import VariablesPanel from './VariablesPanel.svelte'
 
   /** Volets d'une requête, ou de ce que transmettent un dossier, la collection, un environnement. */
@@ -21,10 +22,11 @@
 
   function countOf(part: Part): number | undefined {
     const { http = {} } = requestFile(doc)
-    const rows = part === 'params' ? paramsOf(String(http.url ?? ''), http.params ?? []) : ['headers', 'variables'].includes(part) ? readAt(doc.value, placeOf(doc.kind, part)) : null
+    const rows = part === 'params' ? paramsOf(String(http.url ?? ''), http.params ?? []) : ['headers', 'variables', 'scripts', 'tests'].includes(part) ? readAt(doc.value, placeOf(doc.kind, part)) : null
     // Ses propres variables se comptent dans la barre du volet, avec celles dont la requête hérite.
     const isTold = part === 'variables' && doc.kind === 'request'
-    return Array.isArray(rows) && !isTold ? (rows as Array<Entry>).filter((row) => row.disabled !== true).length : undefined
+    if (!Array.isArray(rows) || isTold) return undefined
+    return rows.filter(row => row.disabled !== true && (part !== 'scripts' || row.code?.trim())).length
   }
   /** Champs à revoir dans ce volet : mal lus, ou dont le fichier porte la valeur en clair. */
   function issuesOf(part: Part): number {
@@ -33,7 +35,7 @@
     return new Set([...issuesAt(doc.issues, place).map((issue) => issue.field), ...clear]).size
   }
   const items = $derived(PARTS[doc.kind].map((id) => ({ id, label: t(`ui.request.${id}`), short: t(`ui.short.${id}`), count: countOf(id), issues: issuesOf(id) })))
-  const Panel = $derived({ params: ParamsPanel, body: BodyPanel, headers: HeadersPanel, auth: AuthPanel, variables: VariablesPanel, settings: RequestSettings }[ws.requestTab])
+  const Panel = $derived({ params: ParamsPanel, body: BodyPanel, headers: HeadersPanel, auth: AuthPanel, variables: VariablesPanel, scripts: ScriptsPanel, tests: TestsPanel, settings: RequestSettings }[ws.requestTab])
   const label = $derived(doc.kind === 'request' ? t('ui.request.label') : t('ui.parent.label'))
 </script>
 

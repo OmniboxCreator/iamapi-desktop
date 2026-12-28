@@ -77,6 +77,10 @@ impl<'r> Places<'r> {
 
     /// Ce texte, sans secret.
     pub fn show(&self, text: &str) -> String {
+        // Une clé PEM littérale peut couvrir plusieurs lignes du script ou du journal.
+        if text.contains("-----BEGIN ") && text.contains("PRIVATE KEY-----") {
+            return "•••".to_owned();
+        }
         match &self.redactor {
             Some(redactor) => redactor.redact(text).into_owned(),
             None => "•••".to_owned(),

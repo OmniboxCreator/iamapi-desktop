@@ -19,6 +19,7 @@ export const BLANK: Content = { type: 'value', value: { http: { method: 'GET', u
 export const nameOf = (item: Item) => String((item.value as EnvironmentFile).name ?? (item.value as ParentFile).info?.name ?? item.segment.replace(/\.yml$/, ''))
 
 export class World {
+  globals: Array<FileVariable> = []
   readonly collections: Array<FakeCollection>
   readonly secrets: Map<string, string>
   readonly open = new Map<DocId, Open>()
@@ -44,6 +45,7 @@ export class World {
     const isThere = state.type !== 'unreachable'
     return {
       id,
+      scriptScope: id,
       root,
       // Injoignable, seul le nom de son dossier est connu.
       name: isThere ? nameOf(item) : root.split('/').at(-1)!,

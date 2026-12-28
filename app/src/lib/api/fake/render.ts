@@ -11,6 +11,7 @@ type Found = { value: string | null; secret: boolean; origin: Origin }
 /** Les portées vont de la plus forte à la plus faible. */
 export class Scopes {
   readonly scopes: Array<Scope>
+  answers = new Map<string, string>()
   readonly missing = new Map<string, Missing>()
   /** Partie de la requête en cours de lecture : où sert une variable sans valeur. `null` : le proxy. */
   place: Place | null = 'address'
@@ -33,7 +34,7 @@ export class Scopes {
       const [first, ...weaker] = this.#levels(name) as [Found, ...Array<Found>]
       return {
         name,
-        value: first.secret ? null : this.render(first.value ?? '', MASK),
+        value: first.secret ? null : first.origin.level === 'global' ? first.value : this.render(first.value ?? '', MASK),
         written: first.secret ? null : (first.value ?? ''),
         secret: first.secret,
         missing: first.value === null,
@@ -48,12 +49,14 @@ export class Scopes {
     return text.replace(/\{\{([^{}]*)\}\}/g, (written, raw: string) => {
       const name = raw.trim()
       const [found] = this.#levels(name)
+      if (!found && name.startsWith('?') && this.answers.has(name)) return this.answers.get(name)!
       if (!found || found.value === null) {
         const usedIn = [...new Set([...(this.missing.get(name)?.usedIn ?? []), ...(this.place ? [this.place] : [])])]
         this.missing.set(name, { name, secret: found?.secret ?? false, origin: found?.origin ?? null, elsewhere: [], usedIn })
         return written
       }
       if (found.secret) return mask ?? found.value
+      if (found.origin.level === 'global') return found.value
       return depth < 10 ? this.render(found.value, mask, depth + 1) : found.value
     })
   }

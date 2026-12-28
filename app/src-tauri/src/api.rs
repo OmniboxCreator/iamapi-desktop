@@ -85,6 +85,7 @@ pub struct Settings {
     pub theme: Theme,
     pub zoom: u16,
     pub temporary_tabs: bool,
+    pub global_variables: String,
     pub timeout_ms: u32,
     pub follow_redirects: bool,
     pub max_redirects: u32,
@@ -176,6 +177,7 @@ pub enum ResponseFormat { Pretty, Raw }
 // ---- Collections et arbre
 
 pub struct Collection {
+    pub script_scope: String,
     pub id: CollectionId,
     pub name: String,
     pub root: String,
@@ -308,7 +310,7 @@ pub struct Origin {
     pub path: Option<RelPath>,
 }
 
-pub enum Level { Request, Folder, Environment, Collection }
+pub enum Level { Request, Folder, Environment, Collection, Global }
 
 // ---- Aperçu et envoi
 
@@ -389,7 +391,14 @@ pub struct Write {
 #[derive(Copy)]
 pub enum Phase { Authorize, Dns, Connect, Proxy, Tls, Send, Wait, Download }
 
+pub struct Check {
+    pub name: String,
+    pub failure: Option<String>,
+}
+
 pub struct Exchange {
+    pub checks: Vec<Check>,
+    pub tables: Vec<String>,
     pub response: ResponseId,
     pub environment: Option<Environment>,
     pub sent_at: i64,
@@ -645,6 +654,7 @@ impl Default for Settings {
             theme: Theme::Dark,
             zoom: 100,
             temporary_tabs: true,
+            global_variables: String::new(),
             timeout_ms: 30_000,
             follow_redirects: true,
             max_redirects: 5,

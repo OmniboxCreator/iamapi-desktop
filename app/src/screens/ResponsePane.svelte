@@ -47,10 +47,16 @@
     untrack(() => ws.dialogs.announce(host ? t('ui.send.started', { host }) : t('ui.progress.preparing')))
   })
 
-  const items = $derived<Array<{ id: ResponseTab; label: string; short?: string; count?: number }>>([
+  const checks = $derived(shown?.checks ?? [])
+  const tables = $derived(shown?.tables ?? [])
+  const hasResults = $derived(checks.length > 0 || tables.length > 0)
+  const passed = $derived(checks.filter(check => check.failure === null).length)
+  const tab = $derived(ws.responseTab === 'checks' && !hasResults ? 'body' : ws.responseTab)
+  const items = $derived<Array<{ id: ResponseTab; label: string; short?: string; count?: number | string; isBad?: boolean }>>([
     { id: 'body', label: t('ui.response.body') },
     { id: 'headers', label: t('ui.response.headers'), count: shown?.headers.length ?? 0 },
     { id: 'timeline', label: t('ui.response.timeline'), short: t('ui.response.timeline_short') },
+    ...(hasResults ? [{ id: 'checks' as const, label: t('ui.scripts.results'), count: checks.length ? passed + '/' + checks.length : undefined, isBad: passed < checks.length }] : []),
   ])
   const nameOf = (environment: Environment | null) => environment?.name ?? t('ui.environment.none')
   const isElsewhere = (environment: Environment | null) => (environment?.path ?? null) !== (ws.environment?.path ?? null)
@@ -127,10 +133,27 @@
     {/if}
     {#each remarks(shown) as remark (remark)}<Banner icon="alert">{remark}</Banner>{/each}
     {#key shown.response}
-      <ResponseBody {doc} exchange={shown} isActive={ws.responseTab === 'body'} bind:isFinding>
-        {#snippet tabs()}<PaneTabs label={t('ui.response.label')} prefix="response" {items} value={ws.responseTab} onchange={(id) => (ws.responseTab = id)} />{/snippet}
+      <ResponseBody {doc} exchange={shown} isActive={tab === 'body'} bind:isFinding>
+        {#snippet tabs()}<PaneTabs label={t('ui.response.label')} prefix="response" {items} value={tab} onchange={(id) => (ws.responseTab = id)} />{/snippet}
       </ResponseBody>
-      {#if ws.responseTab === 'headers'}<HeadersTable {doc} exchange={shown} />{:else if ws.responseTab === 'timeline'}<Timeline {doc} exchange={shown} />{/if}
+      {#if tab === 'headers'}
+        <HeadersTable {doc} exchange={shown} />
+      {:else if tab === 'timeline'}
+        <Timeline {doc} exchange={shown} />
+      {:else if tab === 'checks'}
+        <div class="scroll" id="response-panel" role="tabpanel" aria-labelledby="response-checks" tabindex="0">
+          {#each tables as table, i (i)}
+            <pre class="check mono">{table}</pre>
+          {/each}
+          {#each checks as check, i (i)}
+            <div class="check">
+              <strong class={check.failure === null ? 'good' : 'bad'}>{t(check.failure === null ? 'ui.scripts.pass' : 'ui.scripts.fail')}</strong>
+              {check.name}
+              {#if check.failure}<p class="mono">{check.failure}</p>{/if}
+            </div>
+          {/each}
+        </div>
+      {/if}
     {/key}
   {:else if broken}
     {#if broken.failure.code === 'ui.cancelled'}
@@ -148,6 +171,8 @@
 </section>
 
 <style>
+  .check { padding: var(--s3) 14px; border-bottom: 1px solid var(--rule); white-space: pre-wrap; overflow-wrap: anywhere }
+  .check strong { margin-right: var(--s2) }
   .status { display: flex; align-items: center; flex: none; height: var(--bar); gap: var(--s4); padding: 0 var(--s4) 0 14px; white-space: nowrap; background: var(--bg3); border-bottom: 1px solid var(--rule) }
   .none { color: var(--text2) }
   .code { display: flex; align-items: center; gap: 6px; min-width: 0; font: 600 var(--t4)/1 var(--mono) }

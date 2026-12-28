@@ -4,6 +4,9 @@
 //! s'il en faut un ; puis l'envoi. Rien n'est tenu pendant qu'un serveur répond : tout ce dont l'envoi dépend est figé avant, et
 //! changer d'environnement ou fermer un onglet n'y touche plus.
 
+mod scripts;
+use scripts::Scripts;
+
 use crate::agreements::shown_proxy;
 use crate::api::*;
 use crate::collections::Space;
@@ -82,21 +85,25 @@ impl Shell {
         confirmed: Vec<Write>,
         insecure: bool,
         allow_missing: bool,
+        scripts: Option<String>,
+        answers: Vec<(String, String)>,
     ) -> Result<Exchange, Failure> {
-        let ticket = self.board(send, &doc)?;
+        let ticket = Arc::new(self.board(send, &doc)?);
         let order = Order {
             doc,
             cited: Cited {
                 revision: Some(revision),
                 environment: Some(environment),
+                answers,
             },
             confirmed,
             insecure,
             allow_missing,
         };
         let shell = Arc::clone(&self);
-        let ready = in_background(move || shell.check_send(order));
-        let mut ready = ticket.or_stopped(ready).await??;
+        let stop = Arc::clone(&ticket);
+        let ready = in_background(move || shell.check_send(order, scripts, &stop));
+        let (mut ready, scripts) = ticket.or_stopped(ready).await??;
         ticket.depart()?;
         let at = SystemTime::now();
         let track = Track::new(Arc::clone(&self), ticket.id.clone());
@@ -104,16 +111,69 @@ impl Shell {
             .or_stopped(self.travel(&mut ready, &ticket, &track))
             .await?;
         let heard = mem::take(&mut *hold(&track.heard));
-        in_background(move || self.arrive(&ready, &ticket, done, heard, at)).await
+        in_background(move || self.arrive(&ready, &ticket, done, heard, at, scripts)).await
     }
 
-    /// Tout ce qui refuse un envoi avant le moindre contact (docs/06, section 7, point 2).
-    fn check_send(&self, order: Order) -> Result<Ready, Failure> {
-        let space = self.place(&order.doc)?;
-        let mut outgoing = self.outgoing_now(&space, &order.doc, &order.cited, Part::Whole)?;
+    fn for_send(
+        &self,
+        space: &Space,
+        order: &Order,
+        scripts: Option<String>,
+        ticket: &Ticket,
+    ) -> Result<(Outgoing, Option<Scripts>), Failure> {
+        let mut modules = None;
+        let part = match scripts.as_deref() {
+            None => Part::Whole,
+            Some(scope) if space.id.is_some() => {
+                let store = self.ready(space)?.store()?.clone();
+                let identity = store.id()?;
+                let folder = space.root.as_deref().and_then(crate::data::identity);
+                let inside = space.lock();
+                let expected = space.script_scope(&inside.choices);
+                let scope = scope
+                    .split_once(':')
+                    .filter(|(nonce, _)| uuid::Uuid::parse_str(nonce).is_ok())
+                    .map_or(scope, |(_, scope)| scope);
+                if scope == format!("modules:{expected}") {
+                    modules = space.root.as_deref();
+                }
+                if (scope != expected && modules.is_none())
+                    || identity != inside.choices.uuid
+                    || folder != inside.choices.folder
+                {
+                    return Err(Failure::ui("ui.doc_stale"));
+                }
+                Part::Scripted
+            }
+            Some(_) => return Err(Failure::ui("ui.doc_stale")),
+        };
+        let mut outgoing = self.outgoing_now(space, &order.doc, &order.cited, part)?;
         if outgoing.subject.kind != DocKind::Request {
             return Err(Failure::internal("ce document ne s'envoie pas"));
         }
+        let scripts = if let Some(scope) = scripts {
+            let (key, restored) = Scripts::restore(space, &mut outgoing, scope);
+            let scripts = Scripts::before(&mut outgoing, self.lang(), ticket, modules, key)?;
+            if scripts.is_none() && restored {
+                outgoing.prepare_again()?;
+            }
+            scripts
+        } else {
+            None
+        };
+        Ok((outgoing, scripts))
+    }
+
+    /// Tout ce qui refuse un envoi avant le moindre contact (docs/06, section 7, point 2).
+    fn check_send(
+        &self,
+        order: Order,
+        scripts: Option<String>,
+        ticket: &Ticket,
+    ) -> Result<(Ready, Option<Scripts>), Failure> {
+        let space = self.place(&order.doc)?;
+        let (mut outgoing, scripts) = self.for_send(&space, &order, scripts, ticket)?;
+        self.agree_dotenv(&space, &order.doc, &mut outgoing)?;
         let held = outgoing.held(&space);
         let writes = outgoing.writes(held.as_ref(), &outgoing.prepared.redactor());
         outgoing
@@ -121,7 +181,11 @@ impl Shell {
             .refuse_unconfirmed(&writes, &order.confirmed)?;
         refuse_lost(&outgoing.prepared.resolved.missing)?;
         if order.allow_missing {
-            outgoing.prepared.resolved.missing.clear();
+            outgoing
+                .prepared
+                .resolved
+                .missing
+                .retain(|one| !one.secret && one.name.starts_with('?'));
         }
         let Subject { kind, value, .. } = &outgoing.subject;
         let checked = outgoing.prepared.check();
@@ -145,14 +209,17 @@ impl Shell {
             Some(server) => Some(server),
             None => subject.unchecked(&resolved.url),
         };
-        Ok(Ready {
-            doc: order.doc,
-            space,
-            subject,
-            prepared,
-            held,
-            client,
-        })
+        Ok((
+            Ready {
+                doc: order.doc,
+                space,
+                subject,
+                prepared,
+                held,
+                client,
+            },
+            scripts,
+        ))
     }
 
     async fn travel(&self, ready: &mut Ready, ticket: &Ticket, track: &Track) -> Done {
@@ -203,6 +270,7 @@ impl Shell {
         done: Done,
         heard: Heard,
         at: SystemTime,
+        scripts: Option<Scripts>,
     ) -> Result<Exchange, Failure> {
         let mut secrets = ready.prepared.resolved.secrets.clone();
         secrets.extend(heard.cookies);
@@ -235,7 +303,10 @@ impl Shell {
         // Imprévisible, jamais réemployé.
         let id = ResponseId(uuid::Uuid::new_v4().to_string());
         let shown = shown::exchange(id.clone(), sent, &kept.redactor);
-        let shown = shown.ok_or_else(|| Failure::internal("réponse sans étape"))?;
+        let mut shown = shown.ok_or_else(|| Failure::internal("réponse sans étape"))?;
+        if let Some(scripts) = scripts {
+            (shown.checks, shown.tables) = scripts.after(ready, &kept, total, ticket)?;
+        }
         match self.keep_response(&id, kept, || ticket.is_stopped()) {
             true => Ok(shown),
             false => Err(cancelled()),

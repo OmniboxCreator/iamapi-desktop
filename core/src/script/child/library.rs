@@ -12,7 +12,8 @@ use std::rc::Rc;
 macro_rules! common_js {
     ($path:literal) => {
         concat!(
-            "const module={exports:{}},{exports}=module;",
+            // Pas de chargeur de la collection pour les dépendances internes (locales de Moment).
+            "const module={exports:{}},{exports}=module,require=void 0,define=void 0;",
             include_str!($path),
             "\nexport default module.exports;"
         )
@@ -20,7 +21,34 @@ macro_rules! common_js {
 }
 
 /// Nom donné à `require`, et module dont l'export par défaut est ce que `require` rend.
-const SOURCES: [(&str, &str); 1] = [("chai", common_js!("../js/chai/chai.js"))];
+const SOURCES: [(&str, &str); 11] = [
+    ("ajv", include_str!("../js/ajv/bundle.js")),
+    ("buffer", include_str!("../js/buffer/bundle.js")),
+    ("chai", common_js!("../js/chai/chai.js")),
+    ("cheerio", include_str!("../js/cheerio/bundle.js")),
+    (
+        "crypto-js",
+        concat!(
+            "export default function(random) {",
+            "const globalThis={crypto:{getRandomValues(a){a[0]=random();return a}}},window=undefined,self=undefined;",
+            "const module={},require=undefined;let exports={};",
+            include_str!("../js/crypto-js/crypto-js.js"),
+            "\nreturn module.exports;}"
+        ),
+    ),
+    (
+        "jsonwebtoken",
+        concat!(
+            include_str!("../js/jsonwebtoken/bridge.js"),
+            include_str!("../js/jsonwebtoken/bundle.js")
+        ),
+    ),
+    ("lodash", include_str!("../js/lodash/bundle.js")),
+    ("moment", common_js!("../js/moment/moment.js")),
+    ("tv4", common_js!("../js/tv4/tv4.js")),
+    ("url", include_str!("../js/url/bundle.js")),
+    ("xml2js", include_str!("../js/xml2js/bundle.js")),
+];
 
 pub(super) const PRELUDE: (&str, &str) = ("prelude", include_str!("../js/prelude.js"));
 pub(super) const PAC: (&str, &str) = ("pac", include_str!("../js/pac.js"));

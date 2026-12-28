@@ -21,6 +21,25 @@ async function reply(ws: Awaited<ReturnType<typeof openWith>>['ws'], choice: str
   return question!
 }
 
+test('les réponses ne servent qu’à cet envoi et précèdent la confirmation de production', async () => {
+  const requestPreview = ({ answers }: { answers: Array<[string, string]> }) => {
+    const address = 'https://exemple/' + (answers[0]?.[1] ?? '{{?Compte}}')
+    const missing = answers.length ? [] : [{ name: '?Compte', secret: false }]
+    return { method: 'PUT', address, headers: [], missing, writes: [{ method: 'PUT', address }] }
+  }
+  const { ws, names, last } = await openWith([put], { requestPreview }, PRODUCTION)
+  const sending = send(ws)
+  await vi.waitFor(() => expect(ws.dialogs.question?.input?.label).toBe('Compte'))
+  ws.dialogs.answer('continue', '42')
+  expect((await reply(ws, 'send')).subject).toBe('PUT https://exemple/42')
+  await sending
+  expect(last('requestSend')).toMatchObject({ answers: [['?Compte', '42']] })
+  const next = send(ws)
+  expect((await reply(ws, 'cancel')).input?.value).toBe('')
+  await next
+  expect(names().filter((name) => name === 'requestSend')).toHaveLength(1)
+})
+
 describe('écrire dans un environnement protégé', () => {
   const PUT = { method: 'PUT', address: `https://${PRODUCTION}/clients` }
   const TOKEN = { method: 'POST', address: 'https://sso.example/jeton' }

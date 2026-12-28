@@ -64,6 +64,7 @@ export class Core {
       theme: (options.get('theme') ?? 'dark') as Settings['theme'],
       zoom: 100,
       temporaryTabs: true,
+      globalVariables: '',
       timeoutMs: 30_000,
       followRedirects: true,
       maxRedirects: 5,

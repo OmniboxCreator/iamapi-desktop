@@ -26,11 +26,13 @@ impl Shell {
         doc: DocId,
         revision: u32,
         environment: Option<RelPath>,
+        answers: Vec<(String, String)>,
     ) -> Result<Preview, Failure> {
         let space = self.place(&doc)?;
         let cited = Cited {
             revision: Some(revision),
             environment: Some(environment),
+            answers,
         };
         let outgoing = self.outgoing(&space, &doc, &cited, Part::Whole)?;
         let Outgoing {

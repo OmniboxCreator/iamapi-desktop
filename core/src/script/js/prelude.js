@@ -28,11 +28,9 @@ const parsed = (text) => { try { return parse(text); } catch { return text; } };
 const unmarked = (text) => text.replace(/^\ufeff/, '');
 
 const ABSENT = {
-  bru: ['cookies', 'cwd', 'clearVisualizations', 'getAssertionResults', 'getOauth2CredentialVar', 'getProcessEnv', 'getSecretVar',
-    'getTestResults', 'grpc', 'resetOauth2Credential', 'runRequest', 'runner', 'setNextRequest', 'utils', 'visualize'],
-  req: ['disableParsingResponseJson', 'getAuthMode', 'getExecutionMode', 'getTags', 'headerList', 'onFail', 'tags'],
-  res: ['getDataBuffer', 'headerList'],
-  global: ['Ajv', 'Buffer', 'addFormats', 'axios', 'crypto', 'jwt', 'moment', 'nanoid', 'path', 'tv4', 'uuid'],
+  bru: ['getOauth2CredentialVar', 'grpc', 'resetOauth2Credential', 'utils'],
+  req: ['onFail'],
+  global: ['crypto', 'path'],
 };
 
 export default function install(native) {
@@ -59,32 +57,61 @@ export default function install(native) {
   missing(globalThis, '', ABSENT.global);
 
   const input = parse(native.input());
-  const require = makeRequire(native, absent);
+  const require = makeRequire(native, absent, later);
   define(globalThis, 'require', require);
+  lazy(globalThis, 'Ajv', () => require('ajv'));
+  lazy(globalThis, 'addFormats', () => require('ajv-formats'));
+  for (const name of ['URL', 'URLSearchParams']) lazy(globalThis, name, () => require('url')[name]);
+  lazy(globalThis, 'Buffer', () => require('buffer').Buffer);
+  lazy(globalThis, 'jwt', () => require('jsonwebtoken'));
+  lazy(globalThis, 'uuid', () => require('uuid'));
+  lazy(globalThis, 'nanoid', () => require('nanoid').nanoid);
+  for (const name of ['axios', 'moment', 'tv4']) lazy(globalThis, name, () => require(name));
   lazy(globalThis, 'expect', () => require('chai').expect);
   lazy(globalThis, 'assert', () => require('chai').assert);
 
   const bru = makeBru(native, later, input, absent);
+  const runnerChanges = installRunner(bru, input);
+  const showTables = installTables(bru, native);
   missing(bru, 'bru.', ABSENT.bru);
   const request = makeRequest(input.request, parse(input.body));
+  bru.cookies = cookieList(request.req, absent, native);
   missing(request.req, 'req.', ABSENT.req);
   define(globalThis, 'bru', bru);
   define(globalThis, 'req', request.req);
-  const response = input.response && makeResponse(native, input.response, input.is_body_too_large);
+  const response = input.response && makeResponse(native, input.response, input.is_body_too_large, input.request.raw_response);
   if (response) {
-    missing(response.res, 'res.', ABSENT.res);
     define(globalThis, 'res', response.res);
   }
-  const play = async (id, body) => {
+  const tests = [];
+  const report = results => {
+    const total = results.length;
+    const passed = results.filter(r => r.status === 'pass').length;
+    return { summary: { total, passed, failed: total - passed, skipped: 0 }, results: results.map(r => ({ ...r })) };
+  };
+  bru.getTestResults = async () => report(tests);
+  bru.getAssertionResults = async () => report(input.request.assertion_results);
+  const play = async (id, description, body) => {
     try {
       await body();
       native.testEnd(id);
+      tests.push({ description, status: 'pass' });
     } catch (error) {
       native.testEnd(id, error);
+      const result = { description, status: 'fail' };
+      tests.push(result);
+      try {
+        result.error = error?.message;
+        result.actual = error?.actual;
+        result.expected = error?.expected;
+      } catch { /* L'exception peut avoir des accesseurs en erreur. */ }
     }
   };
   // Commencé hors de la promesse : un test refusé arrête le script, même sans `await`.
-  define(globalThis, 'test', (name, body) => play(native.testStart(String(name).toWellFormed()), body));
+  define(globalThis, 'test', (name, body) => {
+    const description = String(name).toWellFormed();
+    return play(native.testStart(description), description, body);
+  });
 
   return {
     /** Appelée par Rust à chaque réponse ou échéance. */
@@ -95,7 +122,10 @@ export default function install(native) {
       else reject(Object.assign(new Error(text), { code }));
     },
     /** Ce que le script a changé. Un corps y est un texte JSON, voir `as_text` en Rust. */
-    finish: () => pack({ request: request.changes(), ...response?.changes() }),
+    finish() {
+      showTables();
+      return pack({ request: { ...request.changes(), ...runnerChanges() }, ...response?.changes() });
+    },
   };
 }
 
@@ -109,6 +139,41 @@ function inspect(value) {
     // Boucle, BigInt…
     try { return String(value); } catch { return Object.prototype.toString.call(value); }
   }
+}
+
+// Tableau de texte uniquement. Aucun rendu HTML ni appel aux fonctions des colonnes.
+function installTables(bru, native) {
+  const tables = [];
+  let size = 0;
+  bru.clearVisualizations = () => { tables.length = size = 0; };
+  bru.visualize = (type, { name, provider, props } = {}) => {
+    if (type !== 'table' || !['ag-grid', 'react-table'].includes(provider))
+      throw new TypeError('Expected an ag-grid or react-table table');
+    const { rowData, columnDefinitions } = props ?? {};
+    if (typeof name !== 'string' || !name || !Array.isArray(rowData) ||
+        !Array.isArray(columnDefinitions) || !columnDefinitions.length)
+      throw new TypeError('Expected name, rowData and columnDefinitions');
+    if (tables.length >= 100 || rowData.length > 1000 || columnDefinitions.length > 64)
+      throw new RangeError('Too many tables, rows or columns');
+    const columns = columnDefinitions.map(column => {
+      const key = provider === 'ag-grid' ? column.field : column.accessorKey ?? column.id;
+      const title = column.headerName ?? column.header ?? key;
+      if (typeof key !== 'string' || typeof title !== 'string') throw new TypeError('Invalid column');
+      return { key, title };
+    });
+    let text = name + '\n' + columns.map(c => c.title).join(' | ');
+    for (const row of rowData) {
+      if (!isObject(row)) throw new TypeError('Invalid row');
+      for (const [i, { key }] of columns.entries()) {
+        text += (i ? ' | ' : '\n') + (Object.hasOwn(row, key) ? inspect(row[key]) : '');
+        if (size + text.length > 262144) throw new RangeError('Table too large');
+      }
+    }
+    if (size + text.length > 262144) throw new RangeError('Table too large');
+    size += text.length;
+    tables.push(text.toWellFormed());
+  };
+  return () => { for (const text of tables) native.log('table', text); };
 }
 
 function installConsole(native) {
@@ -183,16 +248,62 @@ function installText() {
   });
 }
 
-function makeRequire(native, absent) {
-  const own = { atob: () => atob, btoa: () => btoa };
+// Le paquet buffer accepte déjà les deux alphabets à la lecture.
+function addBase64Url(Buffer) {
+  const url = encoding => typeof encoding === 'string' && encoding.toLowerCase() === 'base64url';
+  const { isEncoding, byteLength } = Buffer;
+  const { toString, write } = Buffer.prototype;
+  Buffer.isEncoding = encoding => url(encoding) || isEncoding(encoding);
+  Buffer.byteLength = (text, encoding) => {
+    if (typeof text !== 'string' || !url(encoding)) return byteLength(text, encoding);
+    // Node estime la taille sans décoder, même si le texte contient des espaces.
+    const length = text.length - (text.endsWith('==') ? 2 : text.endsWith('=') ? 1 : 0);
+    return Math.floor(length * 3 / 4);
+  };
+  Buffer.prototype.write = function (text, offset, length, encoding) {
+    if (url(offset)) return write.call(this, text, 'base64');
+    if (url(length)) return write.call(this, text, offset, 'base64');
+    if (offset !== undefined && length === undefined && url(encoding)) return write.call(this, text, offset, 'base64');
+    return write.call(this, text, offset, length, url(encoding) ? 'base64' : encoding);
+  };
+  Buffer.prototype.toString = Buffer.prototype.toLocaleString = function (encoding, start, end) {
+    if (!url(encoding)) return toString.call(this, encoding, start, end);
+    return toString.call(this, 'base64', start, end).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  };
+}
+
+function makeRequire(native, absent, later) {
+  let schemas;
+  const schemaLibraries = () => schemas ??= native.library('ajv');
+  const own = {
+    ajv: () => schemaLibraries().Ajv,
+    'ajv-formats': () => schemaLibraries().addFormats,
+    atob: () => atob,
+    btoa: () => btoa,
+    url: () => {
+      // core-js installe les deux constructeurs ensemble. Retirer les accesseurs avant sa détection.
+      delete globalThis.URL;
+      delete globalThis.URLSearchParams;
+      return native.library('url');
+    },
+    cheerio: () => native.library('cheerio')(library('url').URL),
+    jsonwebtoken: () => native.library('jsonwebtoken')(native, library('buffer').Buffer),
+    'crypto-js': () => native.library('crypto-js')(native.randomWord),
+    'node-fetch': () => makeFetch(native, later, absent),
+    axios: () => makeAxios(native, later, absent),
+    uuid: () => ({ v4: () => native.uuid() }),
+    nanoid: () => ({ nanoid: (size = 21) => native.nanoid(size) }),
+  };
   const libraries = new Map();
   const files = new Map();
   // Chemin réel de ce qui a déjà été demandé : chaque question au parent relit le fichier.
   const asked = new Map();
-  const library = (name) => {
+  const library = (name, allowPackage = false) => {
     if (!libraries.has(name)) {
-      const exports = Object.hasOwn(own, name) ? own[name]() : native.library(name);
-      if (name === 'chai') adapt(exports, absent);
+      const exports = Object.hasOwn(own, name) ? own[name]() : native.library(name, allowPackage);
+      if (exports === undefined) return;
+      if (name === 'buffer') addBase64Url(exports.Buffer);
+      if (name === 'chai') adapt(exports, library);
       libraries.set(name, exports);
     }
     return libraries.get(name);
@@ -222,7 +333,8 @@ function makeRequire(native, absent) {
   };
   const from = (directory) => (name) => {
     if (typeof name !== 'string') throw new TypeError('require: a string is expected');
-    return /^(\.|\/|\\|[a-z]:)/i.test(name) ? file(directory, name) : library(name.replace(/^node:/, ''));
+    if (/^(\.|\/|\\|[a-z]:)/i.test(name)) return file(directory, name);
+    return library(name.replace(/^node:/, ''), !name.startsWith('node:')) ?? file(directory, name);
   };
   return from('');
 }
@@ -233,7 +345,7 @@ const SHOWN = 1000;
 const ALTERED = /…(?!\}|\(\d+\))|\\'/;
 
 /** Ce que Bruno ajoute à chai, et des messages d'échec où le masquage du parent reconnaît un secret : chai coupe un texte à 40 caractères. */
-function adapt(chai, absent) {
+function adapt(chai, library) {
   chai.use(({ Assertion }, utils) => {
     const { flag, getActual } = utils;
     const whole = (show) => (value) => {
@@ -258,8 +370,64 @@ function adapt(chai, absent) {
       const isJson = isObject(value) && (Array.isArray(value) || Object.prototype.toString.call(value) === '[object Object]');
       this.assert(isJson, 'expected #{this} to be JSON', 'expected #{this} not to be JSON');
     });
-    for (const name of ['jsonBody', 'jsonSchema']) Assertion.addMethod(name, absent(`expect(…).${name}`));
+    Assertion.addMethod('jsonSchema', function (schema, options) {
+      const Ajv = library('ajv');
+      const ajv = library('ajv-formats')(new Ajv({ allErrors: true, ...options }));
+      const validate = ajv.compile(schema);
+      if (validate.$async) throw new TypeError('jsonSchema expects a synchronous schema');
+      const valid = validate(this._obj);
+      this.assert(valid, 'expected #{this} to match JSON schema: ' + ajv.errorsText(validate.errors),
+        'expected #{this} not to match JSON schema');
+    });
+    Assertion.addMethod('jsonBody', function (...args) {
+      const [path, expected] = args;
+      let value = this._obj;
+      if (!args.length) {
+        this.assert(isObject(value), 'expected a JSON body', 'expected no JSON body');
+      } else if (args.length === 1 && isObject(path)) {
+        this.assert(utils.eql(value, path), 'expected #{this} to equal #{exp}', 'expected #{this} not to equal #{exp}', path);
+      } else {
+        for (const key of library('lodash').toPath(String(path))) {
+          if (value == null || !Object.hasOwn(value, key)) {
+            this.assert(false, 'missing property #{exp}', '', path);
+            return;
+          }
+          value = value[key];
+        }
+        this.assert(args.length === 1 || utils.eql(value, expected),
+          'unexpected value for #{exp}', 'unexpected match for #{exp}', path);
+      }
+    });
   });
+}
+
+function installRunner(bru, input) {
+  const changes = {};
+  const data = Object.assign(Object.create(null), parse(input.request.iteration_data ?? '{}'));
+  const setNextRequest = name => {
+    if (name === null) changes.stopExecution = true;
+    else if (typeof name === 'string') changes.nextRequest = name;
+    else throw new TypeError('setNextRequest: expected a name or null');
+  };
+  bru.setNextRequest = setNextRequest;
+  bru.runner = {
+    setNextRequest,
+    skipRequest() { if (!input.response) changes.skipRequest = true; },
+    stopExecution() { changes.stopExecution = true; },
+    iterationIndex: undefined,
+    totalIterations: undefined,
+    iterationData: {
+      get(key) {
+        const value = key === undefined ? data : data[key];
+        return value === undefined ? undefined : parse(pack(value));
+      },
+      has: key => Object.hasOwn(data, key),
+      set(key, value) { data[key] = parse(pack(value)); },
+      unset(key) { delete data[key]; },
+      stringify: () => pack(data),
+    },
+  };
+  return () => ({ ...changes, iterationData: Object.keys(data).length ? pack(data) : undefined });
 }
 
 function makeBru(native, later, input, absent) {
@@ -273,11 +441,28 @@ function makeBru(native, later, input, absent) {
     getRequestVar: (name) => read('Request', name),
     getEnvName: () => input.environment ?? undefined,
     getCollectionName: () => input.collection,
+    cwd: () => '.',
+    getProcessEnv(name) {
+      const value = read('Runtime', 'process.env.' + String(name));
+      return typeof value === 'string' ? value : undefined;
+    },
+    getSecretVar(name) {
+      const text = native.secret(String(name));
+      return text === undefined ? undefined : parse(text);
+    },
     isSafeMode: () => true,
     sleep: (ms) => later(native.sleep(Number(ms))),
     interpolate: (value) => {
       if (typeof value === 'string') return native.interpolate(value);
       return isObject(value) ? parse(stringify(value), (_, one) => (typeof one === 'string' ? native.interpolate(one) : one)) : value;
+    },
+    async runRequest(path) {
+      const site = new Error();
+      const started = Date.now();
+      const answer = await exchange(native, later, String(path), site);
+      const response = received(answer, Date.now() - started, absent);
+      response.size = Buffer.byteLength(answer.body);
+      return response;
     },
     async sendRequest(options, callback) {
       if (typeof callback !== 'function') return send(native, later, options, absent);
@@ -310,8 +495,144 @@ const nodeCode = (code) => (code?.startsWith('net.timeout_') ? 'ECONNABORTED' : 
 const SENT = ['url', 'method', 'headers', 'data', 'params', 'timeout'];
 const FORM = 'application/x-www-form-urlencoded';
 
+/** Sous-ensemble d'axios. L'hôte garde le contrôle de chaque envoi. */
+function makeAxios(native, later, absent, defaults = {}) {
+  const merge = (config) => {
+    const headers = new Map();
+    for (const source of [defaults.headers, config.headers]) {
+      for (const [name, value] of Object.entries(source ?? {})) {
+        headers.set(name.toLowerCase(), [name, value]);
+      }
+    }
+    return { ...defaults, ...config, headers: Object.fromEntries(headers.values()) };
+  };
+  const request = async (input, config = {}) => {
+    const options = typeof input === 'string' ? { ...config, url: input } : input;
+    if (!options?.url) throw new TypeError('axios: missing URL');
+    const { baseURL, validateStatus, ...wanted } = merge(options);
+    for (const name of Object.keys(wanted)) if (!SENT.includes(name)) absent(`axios({ ${name} })`)();
+    if (validateStatus != null && typeof validateStatus !== 'function') throw new TypeError('axios: invalid validateStatus');
+    if (baseURL && !/^([a-z][a-z\d+.-]*:)?\/\//i.test(wanted.url)) {
+      wanted.url = String(baseURL).replace(/\/+$/, '') + '/' + String(wanted.url).replace(/^\/+/, '');
+    }
+    try {
+      return await send(native, later, wanted, absent, validateStatus);
+    } catch (error) {
+      if (error.code) Object.assign(error, { isAxiosError: true, name: 'AxiosError' });
+      throw error;
+    }
+  };
+  for (const method of ['get', 'delete', 'head', 'options']) {
+    request[method] = (url, config) => request({ ...config, url, method });
+  }
+  for (const method of ['post', 'put', 'patch']) {
+    request[method] = (url, data, config) => request({ ...config, url, data, method });
+  }
+  request.create = (config = {}) => makeAxios(native, later, absent, merge(config));
+  request.isAxiosError = error => error?.isAxiosError === true;
+  request.request = request.default = request;
+  return request;
+}
+
+async function exchange(native, later, request, site) {
+  try {
+    return parse(await later(typeof request === 'string' ? native.runRequest(request) : native.send(pack(request))));
+  } catch (error) {
+    if (error.code) error.code = nodeCode(error.code);
+    throw located(error, site);
+  }
+}
+
+/** node-fetch sur le même relais que bru.sendRequest. Le parent remet du texte UTF-8 masqué. */
+function makeFetch(native, later, absent) {
+  class Headers {
+    #values = new Map();
+    constructor(init = {}) {
+      if (init instanceof Headers) {
+        for (const [key, values] of init.#values) this.#values.set(key, [...values]);
+        return;
+      }
+      for (const pair of init[Symbol.iterator] ? init : Object.entries(init)) {
+        const parts = [...pair];
+        if (parts.length !== 2) throw new TypeError('Expected a header pair');
+        this.append(...parts);
+      }
+    }
+    append(name, value) {
+      const key = String(name).toLowerCase();
+      if (!this.#values.has(key)) this.#values.set(key, []);
+      this.#values.get(key).push(String(value));
+    }
+    set(name, value) { this.delete(name); this.append(name, value); }
+    delete(name) { this.#values.delete(String(name).toLowerCase()); }
+    get(name) { return this.#values.get(String(name).toLowerCase())?.join(', ') ?? null; }
+    has(name) { return this.#values.has(String(name).toLowerCase()); }
+    raw() { return Object.fromEntries([...this.#values].map(([key, values]) => [key, [...values]])); }
+    *keys() { yield* [...this.#values.keys()].sort(); }
+    *values() { for (const key of this.keys()) yield this.get(key); }
+    *entries() { for (const key of this.keys()) yield [key, this.get(key)]; }
+    [Symbol.iterator]() { return this.entries(); }
+    forEach(fn, ctx) { for (const [k,v] of this) fn.call(ctx, v, k, this); }
+  }
+  class Response {
+    #text;
+    #used = false;
+    constructor(text = '', { status = 200, statusText = '', headers, url = '' } = {}) {
+      this.#text = String(text ?? '');
+      Object.assign(this, { status, statusText, url, headers: new Headers(headers) });
+    }
+    get ok() { return this.status >= 200 && this.status < 300; }
+    get bodyUsed() { return this.#used; }
+    clone() {
+      if (this.#used) throw new TypeError('Body already used');
+      return new Response(this.#text, this);
+    }
+    async text() {
+      if (this.#used) throw new TypeError('Body already used');
+      this.#used = true;
+      return this.#text;
+    }
+    async json() { return JSON.parse(await this.text()); }
+    async buffer() { return Buffer.from(await this.text()); }
+    async arrayBuffer() { return (await this.buffer()).buffer; }
+  }
+  async function fetch(input, options = {}) {
+    for (const key of Object.keys(options)) {
+      if (!['method','headers','body','timeout'].includes(key)) absent(`node-fetch({ ${key} })`)();
+    }
+    const address = new URL(input);
+    if (!['http:', 'https:'].includes(address.protocol) || address.username || address.password)
+      throw new TypeError('Expected HTTP(S) URL without credentials');
+    address.hash = '';
+    const method = String(options.method ?? 'GET').toUpperCase();
+    const headers = new Headers(options.headers);
+    if (!headers.has('accept')) headers.set('accept', '*/*');
+    let body = options.body ?? null;
+    if (body !== null) {
+      if (method === 'GET' || method === 'HEAD') throw new TypeError('GET/HEAD cannot have a body');
+      const form = body instanceof URLSearchParams;
+      if (!form && typeof body !== 'string') throw new TypeError('Expected text or URLSearchParams');
+      if (!headers.has('content-type')) headers.set('content-type', (form ? FORM : 'text/plain') + ';charset=UTF-8');
+      body = String(body);
+    }
+    const url = address.href;
+    const timeout = options.timeout > 0 ? Math.ceil(options.timeout) : null;
+    const reply = await exchange(native, later, { method, url, headers: [...headers], body, timeout }, new Error());
+    return new Response(reply.body, { ...reply, url, statusText: reply.reason });
+  }
+  return Object.assign(fetch, { default: fetch, Headers, Response });
+}
+
 /** Mêmes règles qu'axios 1, qu'emploie Bruno. */
-async function send(native, later, options, absent) {
+function received(answer, duration, absent) {
+  const response = {
+    status: answer.status, statusText: answer.reason, headers: joined(answer.headers), data: parsed(answer.body), duration, responseTime: duration,
+  };
+  for (const name of ['config', 'request']) define(response, name, absent(`bru.sendRequest(…).${name}`));
+  return response;
+}
+
+async function send(native, later, options, absent, accepts = status => status >= 200 && status < 300) {
   const wanted = typeof options === 'string' ? { url: options } : options ?? {};
   // Le relais ne rapporte pas la pile du script : elle est relevée ici.
   const site = new Error();
@@ -333,19 +654,11 @@ async function send(native, later, options, absent) {
   const url = params ? address.replace(/#.*/s, '') + (address.includes('?') ? '&' : '?') + params : address;
   const timeout = Number(wanted.timeout) > 0 ? Math.ceil(Number(wanted.timeout)) : null;
   const started = Date.now();
-  let answer;
-  try {
-    answer = parse(await later(native.send(pack({ method, url, headers: headers.map(([name, value]) => [name, String(value)]), body, timeout }))));
-  } catch (error) {
-    if (error.code) error.code = nodeCode(error.code);
-    throw located(error, site);
-  }
-  const duration = Date.now() - started;
-  const response = {
-    status: answer.status, statusText: answer.reason, headers: joined(answer.headers), data: parsed(answer.body), duration, responseTime: duration,
-  };
-  for (const name of ['config', 'request']) define(response, name, absent(`bru.sendRequest(…).${name}`));
-  if (answer.status >= 200 && answer.status < 300) return response;
+  const answer = await exchange(native, later, {
+    method, url, headers: headers.map(([name, value]) => [name, String(value)]), body, timeout,
+  }, site);
+  const response = received(answer, Date.now() - started, absent);
+  if (accepts === null || accepts(answer.status)) return response;
   const error = new Error(`Request failed with status code ${answer.status}`);
   const code = answer.status >= 400 && answer.status < 500 ? 'ERR_BAD_REQUEST' : 'ERR_BAD_RESPONSE';
   throw located(Object.assign(error, { name: 'AxiosError', code, status: answer.status, response }), site);
@@ -376,18 +689,99 @@ function joined(headers) {
   return all;
 }
 
+function propertyList(all, matches) {
+  const one = name => all().find(item => matches(item, name));
+  return {
+    all, one, get: name => one(name)?.value,
+    idx: i => all()[i], count: () => all().length,
+    indexOf: name => all().findIndex(item => matches(item, name) && (typeof name === 'string' || name?.value === item.value)),
+    has: (name, value) => all().some(item => matches(item, name) && (value === undefined || item.value === value)),
+    find: (...args) => all().find(...args), filter: (...args) => all().filter(...args),
+    each: (...args) => all().forEach(...args), map: (...args) => all().map(...args),
+    reduce: (...args) => all().reduce(...args),
+    toJSON: all, toObject: () => Object.fromEntries(all().map(({ key, value }) => [key, value])),
+    [Symbol.iterator]: () => all()[Symbol.iterator](),
+  };
+}
+
+function headerList(read, request) {
+  const all = () => Object.entries(read()).map(([key, value]) => ({ key, value: Array.isArray(value) ? [...value] : value }));
+  const matches = (entry, name) => entry.key.toLowerCase() === String(name?.key ?? name).toLowerCase();
+  const writable = () => {
+    if (!request) throw new Error('HeaderList is read-only');
+    return request;
+  };
+  const upsert = (item, value) => {
+    const target = writable();
+    if (typeof item === 'string') item = { key: item, value };
+    if (!item?.key || item.disabled) throw new TypeError('Expected an enabled header');
+    target.setHeader(item.key, item.value);
+  };
+  return {
+    ...propertyList(all, matches),
+    upsert,
+    add(item, value) {
+      if (typeof item === 'string' && value === undefined) {
+        const colon = item.indexOf(':');
+        if (colon < 1) throw new TypeError('Expected a header');
+        upsert(item.slice(0, colon).trim(), item.slice(colon + 1).trim());
+      } else upsert(item, value);
+    },
+    remove: name => writable().deleteHeader(name?.key ?? name),
+    clear: () => writable().deleteHeaders(Object.keys(read())),
+  };
+}
+
+// Seul l'en-tête explicite de la requête est accessible, jamais le bocal de la collection.
+function cookieList(req, absent, native) {
+  const all = () => String(req.getHeader('Cookie') ?? '').split(';').flatMap(pair => {
+    const i = pair.indexOf('=');
+    const key = pair.slice(0, i).trim();
+    return i > 0 && key ? [{ key, value: pair.slice(i + 1).trim() }] : [];
+  });
+  const render = items => items.map(({ key, value }) => key + '=' + value).join('; ');
+  const write = (items, cb) => {
+    if (items.length) req.setHeader('Cookie', render(items));
+    else req.deleteHeader('Cookie');
+    return cb ? cb(null) : Promise.resolve();
+  };
+  const remove = (name, cb) => write(all().filter(item => item.key !== name), cb);
+  const upsert = (cookie, cb) => {
+    const { key, value, ...options } = cookie;
+    if (typeof key !== 'string' || !/^[!#$%&'*+.^_\x60|~0-9A-Za-z-]+$/.test(key) ||
+        typeof value !== 'string' || /[;\x00-\x1f\x7f]/.test(value) || Object.keys(options).length) {
+      throw new TypeError('Expected a cookie with only key and value');
+    }
+    native.cookie(value);
+    const items = all().filter(item => item.key !== key);
+    return write([...items, { key, value }], cb);
+  };
+  return {
+    ...propertyList(all, (item, name) => item.key === (name?.key ?? name)),
+    toString: () => render(all()),
+    add: upsert, append: upsert, upsert, remove, delete: remove,
+    clear: cb => write([], cb),
+    jar: absent('bru.cookies.jar'),
+  };
+}
+
 function makeRequest(given, body) {
   const { name, method, url, timeout, headers, path_params: params } = given;
   const now = { method, url, body, timeout: timeout ?? undefined, headers: Object.fromEntries(headers) };
   const removed = new Set();
   let isBodySet = false;
   let maxRedirects;
+  let rawResponse = false;
   // Bruno : la casse compte, et `setHeader` peut donner deux fois le même en-tête.
   const find = (wanted) => {
     const names = Object.keys(now.headers);
     return names.find((one) => one === wanted) ?? names.find((one) => one.toLowerCase() === String(wanted).toLowerCase());
   };
-  const isJson = () => /^[^;]*json/i.test(String(now.headers[find('content-type')] ?? ''));
+  const header = (wanted) => {
+    const key = find(wanted);
+    return key === undefined ? undefined : now.headers[key];
+  };
+  const isJson = () => /^[^;]*json/i.test(String(header('content-type') ?? ''));
   const read = ({ raw = false } = {}) => (!raw && isJson() && typeof now.body === 'string' ? parsed(now.body) : now.body ?? undefined);
   const address = () => /^(?:[^/?#]*:\/\/)?(?:[^/?#]*@)?([^/?#]*)([^?#]*)(?:\?([^#]*))?/.exec(now.url);
   const count = (value, what) => {
@@ -396,7 +790,18 @@ function makeRequest(given, body) {
     return Math.min(Math.ceil(number), 2 ** 32 - 1);
   };
   const req = {
+    disableParsingResponseJson: () => { rawResponse = true; },
     getName: () => name,
+    tags: [...given.tags],
+    getTags: () => [...given.tags],
+    getExecutionMode: () => given.execution_mode,
+    getAuthMode: () => {
+      if (given.auth_mode && given.auth_mode !== 'none') return given.auth_mode;
+      const authorization = header('authorization');
+      if (/^Bearer(?: |$)/i.test(authorization)) return 'bearer';
+      if (/^Basic(?: |$)/i.test(authorization)) return 'basic';
+      return header('x-wsse') ? 'wsse' : 'none';
+    },
     getUrl: () => now.url,
     setUrl: (value) => { now.url = String(value); },
     getHost: () => address()[1],
@@ -405,7 +810,7 @@ function makeRequest(given, body) {
     getPathParams: () => params.map(([key, value]) => ({ name: key, value, type: 'path' })),
     getMethod: () => now.method,
     setMethod: (value) => { now.method = String(value); },
-    getHeader: (wanted) => now.headers[find(wanted)],
+    getHeader: header,
     // Une copie, comme chez Bruno : seul `setHeader` change ce qui part.
     getHeaders: () => ({ ...now.headers }),
     setHeader: (wanted, value) => { now.headers[find(wanted) ?? wanted] = value; },
@@ -427,6 +832,7 @@ function makeRequest(given, body) {
     setMaxRedirects: (value) => { maxRedirects = count(value, 'req.setMaxRedirects'); },
   };
   // Bruno : ces propriétés gardent les valeurs du début du script.
+  req.headerList = headerList(req.getHeaders, req);
   live(req, {
     name: () => name, url: () => now.url, method: () => now.method, headers: () => req.getHeaders(), timeout: () => now.timeout, body: () => read(),
     pathParams: () => req.getPathParams(),
@@ -440,6 +846,7 @@ function makeRequest(given, body) {
       ...(now.url !== url && { url: now.url }),
       ...(isBodySet && { body: pack(now.body) }),
       ...(now.timeout !== (timeout ?? undefined) && { timeout: now.timeout }),
+      ...(rawResponse && { rawResponse }),
       ...(maxRedirects !== undefined && { maxRedirects }),
       headers: [
         ...changed.map(([key, value]) => [key, value === undefined || value === null ? null : String(value)]),
@@ -450,7 +857,7 @@ function makeRequest(given, body) {
   return { req, changes };
 }
 
-function makeResponse(native, given, isTooLarge) {
+function makeResponse(native, given, isTooLarge, raw) {
   const headers = joined(given.headers);
   const cookies = given.headers.filter(([name]) => name.toLowerCase() === 'set-cookie');
   if (cookies.length) headers['set-cookie'] = cookies.map(([, value]) => value);
@@ -460,13 +867,18 @@ function makeResponse(native, given, isTooLarge) {
   const read = () => {
     if (!isRead) {
       if (isTooLarge) native.tooLarge();
-      body = parsed(unmarked(given.body));
+      body = raw ? given.body : parsed(unmarked(given.body));
       isRead = true;
     }
     return body;
   };
-  const res = absentCall(native);
+  const res = (path, filter) => query(read(), path, filter);
   Object.assign(res, {
+    headerList: headerList(() => headers),
+    getDataBuffer() {
+      if (isTooLarge) native.tooLarge();
+      return Buffer.from(given.body);
+    },
     getStatus: () => given.status,
     getStatusText: () => given.reason,
     getHeader: (name) => (typeof name === 'string' ? headers[name.toLowerCase()] : null),
@@ -487,4 +899,61 @@ function makeResponse(native, given, isTooLarge) {
 }
 
 /** Bruno : `res('a..b')` interroge le corps. */
-const absentCall = (native) => () => native.absent('res(…)');
+function query(value, path, filter) {
+  if (typeof path !== 'string') throw new TypeError('Expected a response path');
+  const own = (item, key) => item != null && Object.hasOwn(item, key) ? item[key] : undefined;
+  const collect = (items) => items.filter(item => item !== undefined).flat();
+  const recursive = (item, key, found) => {
+    if (!isObject(item)) return;
+    if (Object.hasOwn(item, key)) found.push(item[key]);
+    for (const child of Object.values(item)) recursive(child, key, found);
+  };
+  const select = (item) => {
+    if (typeof filter === 'function') return filter(item);
+    if (!isObject(filter)) throw new TypeError('Expected a response filter');
+    return Object.entries(filter).every(([key, target]) => own(item, key) === target);
+  };
+  // Un chemin est une suite de clés et d'indices. Le comparateur éventuel
+  // accepte seulement une clé et une constante JSON.
+  const part = /(\.{1,2})([\w$-]+)|\[(\d+|\*|\?)\]|\["([^"\\]+)"\]|\['([^'\\]+)'\]|\[\?\(@\.([\w$-]+)\s*(==|!=|>=|<=|>|<)\s*([^\]]+)\)\]/y;
+  const source = /^[.\[]/.test(path) ? path : '.' + path;
+  for (let offset = 0; offset < source.length;) {
+    part.lastIndex = offset;
+    const token = part.exec(source);
+    if (!token) throw new Error('Invalid response path');
+    offset = part.lastIndex;
+    const [, dots, name, index, quoted, single, field, op, written] = token;
+    const key = name ?? quoted ?? single;
+    if (dots === '..') {
+      const found = [];
+      recursive(value, key, found);
+      value = found.length ? found.flat() : undefined;
+    } else if (field) {
+      const target = parse(written);
+      value = value?.filter(item => {
+        const one = own(item, field);
+        switch (op) {
+          case '==': return one === target;
+          case '!=': return one !== target;
+          case '>': return one > target;
+          case '<': return one < target;
+          case '>=': return one >= target;
+          case '<=': return one <= target;
+        }
+      });
+    } else if (index === '?') {
+      value = value?.flatMap(item => {
+        const result = select(item);
+        if (typeof result === 'boolean') return result ? [item] : [];
+        return [result];
+      });
+    }
+    else if (index === '*') value = value == null ? undefined : Object.values(value);
+    else if (index !== undefined) value = own(value, index);
+    else if (Array.isArray(value) && !Object.hasOwn(value, key)) {
+      const items = collect(value.map(item => own(item, key)));
+      value = items.length ? items : undefined;
+    } else value = own(value, key);
+  }
+  return value;
+}

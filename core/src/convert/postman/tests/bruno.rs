@@ -121,6 +121,29 @@ fn a_collection_becomes_the_files_that_bruno_would_write() {
 
 /// Sans ce qui change à chaque envoi signé : l'heure, le nonce, donc la signature. `run::tests::signed` prouve leur calcul.
 fn timeless(raw: &str) -> String {
+    if let Some(rest) = raw.strip_prefix("POST /dynamique?u=") {
+        let (query, _) = rest.split_once(' ').unwrap();
+        let (head, body) = raw.split_once("\r\n\r\n").unwrap();
+        let data: Value = serde_json::from_str(body).unwrap();
+        let id = data["b"].as_str().unwrap();
+        for guid in [query, id] {
+            assert_eq!(uuid::Uuid::parse_str(guid).unwrap().get_version_num(), 4);
+        }
+        assert_ne!(query, id);
+        let name = data["a"].as_str().unwrap();
+        assert!(!name.is_empty() && name.chars().all(char::is_alphabetic));
+        let length = head
+            .lines()
+            .find(|line| line.to_ascii_lowercase().starts_with("content-length: "))
+            .unwrap();
+        assert_eq!(length.split_once(": ").unwrap().1, body.len().to_string());
+        return format!(
+            "{}\r\n\r\n{}",
+            head.replace(query, "GUID")
+                .replace(length, "Content-Length: …"),
+            body.replace(id, "GUID").replace(name, "NAME")
+        );
+    }
     const MOVING: [(&str, char); 9] = [
         ("X-Amz-Date: ", '\r'),
         ("Credential=v-aws_id/", '/'),

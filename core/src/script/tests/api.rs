@@ -147,7 +147,20 @@ fn request() -> Request {
         path_params: vec![pair("id", "5")],
         body: json!("{\"a\": 1}"),
         timeout: Some(4000),
+        ..Request::default()
     }
+}
+
+#[tokio::test]
+async fn auth_mode_follows_explicit_headers_without_confusing_missing_keys() {
+    let code = "req.setHeader('undefined', 'Bearer abc')
+        console.log(req.getAuthMode(), req.getHeader('absent'), req.getTags().length)
+        req.setHeader('authorization', 'Basic abc')
+        console.log(req.getAuthMode())
+        req.deleteHeader('Authorization')
+        req.setHeader('X-WSSE', 'present')
+        console.log(req.getAuthMode())";
+    assert_eq!(shown(&job(code)).await, "none undefined 0\nbasic\nwsse");
 }
 
 #[tokio::test]
@@ -398,10 +411,42 @@ async fn tests_are_reported_in_order_with_their_failure() {
 }
 
 #[tokio::test]
+async fn the_runner_keeps_data_local_and_only_skips_before_sending() {
+    let code = r#"
+        const { iterationData: row, iterationIndex, totalIterations } = bru.runner;
+        expect(iterationIndex).to.equal(undefined);
+        expect(totalIterations).to.equal(undefined);
+        expect(row.stringify()).to.equal('{}');
+        expect(row.has('__proto__')).to.equal(false);
+        row.set('__proto__', {id: 42});
+        row.get('__proto__').id = 0;
+        expect(row.get().__proto__.id).to.equal(42);
+        row.unset('__proto__');
+        expect(row.has('__proto__')).to.equal(false);
+        bru.runner.skipRequest();
+        bru.runner.setNextRequest('a');
+        bru.setNextRequest('b');
+        bru.runner.stopExecution();
+    "#;
+    let mut child = Inside::new().await;
+    for response in [None, Some(response("{}"))] {
+        let job = Job {
+            response,
+            ..job(code)
+        };
+        let outcome = child.run(&job, &Nobody).await;
+        journal(&outcome);
+        assert_eq!(outcome.request.skip_request, job.response.is_none());
+        assert_eq!(outcome.request.next_request.as_deref(), Some("b"));
+        assert!(outcome.request.stop_execution);
+    }
+}
+
+#[tokio::test]
 async fn what_bruno_has_and_we_do_not_says_so() {
-    let code = "const calls = [() => bru.runRequest('a'), () => bru.cookies.get('a'), () => bru.runner.skipRequest(), () => req.getTags(),
-          () => req.headerList.add('a', 'b'), () => res('a.b'), () => Buffer.from('a'), () => new Buffer(1), () => require('moment'),
-          () => expect({}).to.have.jsonSchema({}), () => bru.interpolate('{{$guid}}'), () => bru.interpolate('{{process.env.X}}')];
+    let code = "const calls = [() => bru.cookies.jar(), () => req.onFail(),
+          () => require('missing-library'),
+          () => bru.interpolate('{{$randomCity}}'), () => bru.interpolate('{{process.env.X}}')];
         for (const call of calls) { try { call(); console.log('RIEN'); } catch (e) { console.log(e.message); } }
         await bru.sendRequest({ url: 'http://h/', httpsAgent: {} }).catch((e) => console.log(e.message));
         try { (await bru.sendRequest('http://h/')).config.url } catch (e) { console.log(e.message) }
@@ -414,30 +459,18 @@ async fn what_bruno_has_and_we_do_not_says_so() {
     let outcome = Inside::new().await.run(&job, &Record::default()).await;
     let names: Vec<_> = outcome.journal.iter().map(|line| &*line.text).collect();
     let absent = |name: &str| format!("{name} existe dans Bruno, mais pas encore dans IamApi.");
-    let mut expected: Vec<_> = [
-        "bru.runRequest",
-        "bru.cookies",
-        "bru.runner",
-        "req.getTags",
-        "req.headerList",
-        "res(…)",
-        "Buffer",
-        "Buffer",
-    ]
-    .map(absent)
-    .into();
-    expected.push("Bibliothèque « moment » inconnue ici. Pour l'instant : chai, atob, btoa, et les fichiers de la collection (./…).".to_owned());
+    let mut expected: Vec<_> = ["bru.cookies.jar", "req.onFail"].map(absent).into();
+    expected.push("Bibliothèque « missing-library » inconnue ici. Pour l'instant : chai, ajv, ajv-formats, axios, buffer, cheerio, crypto-js, jsonwebtoken, lodash, moment, node-fetch, tv4, url, xml2js, uuid (v4), nanoid, atob, btoa, et les fichiers de la collection (./…).".to_owned());
     expected.extend(
         [
-            "expect(…).jsonSchema",
-            "{{$guid}}",
+            "{{$randomCity}}",
             "{{process.env.X}}",
             "bru.sendRequest({ httpsAgent })",
             "bru.sendRequest(…).config",
         ]
         .map(absent),
     );
-    expected.push("function function undefined true".to_owned());
+    expected.push("function object undefined true".to_owned());
     assert_eq!(names, expected);
     // Une faute de frappe, elle, n'est pas une fonction de Bruno.
     assert_eq!(
@@ -585,6 +618,37 @@ async fn the_console_shows_every_kind_of_value() {
     assert_eq!(lines, expected);
 }
 
+#[tokio::test]
+async fn visualizations_are_bounded_masked_text() {
+    let code = r#"
+        const props = { columnDefinitions: [{field:'id'}, {field:'data'}], rowData: [{ id: 1, data: '<b>ok</b>' }] };
+        const table = { name:'A', provider:'ag-grid', props };
+        bru.visualize('table', table);
+        bru.clearVisualizations();
+        bru.visualize('table', table);
+        bru.visualize('table', { name:'B', provider:'react-table', props: {
+            columnDefinitions: [{id:'value',header:'Nom',cell:()=>{throw Error()}}],
+            rowData:[{value:'hidden-value'}]
+        }});
+        expect(() => bru.visualize('html', table)).to.throw(TypeError);
+        props.rowData = Array(1001).fill({});
+        expect(() => bru.visualize('table', table)).to.throw(RangeError);
+    "#;
+    let mut task = job(code);
+    task.secrets.push(Secret::new("hidden-value"));
+    let outcome = Inside::new().await.run(&task, &Nobody).await;
+    assert_eq!(
+        journal(&outcome),
+        "A\nid | data\n1 | <b>ok</b>\nB\nNom\n•••"
+    );
+    assert!(
+        outcome
+            .journal
+            .iter()
+            .all(|line| line.level == Level::Table)
+    );
+}
+
 /// Aucune durée comparée : l'horloge de Windows avance par pas de 15 ms. Seul l'ordre des deux minuteries éloignées est sûr.
 #[tokio::test]
 async fn timers_run_in_order_and_the_script_waits_for_what_it_started() {
@@ -649,4 +713,364 @@ async fn a_language_without_effect_is_reported() {
         )
         .await;
     assert!(plain.notices.is_empty());
+}
+
+#[tokio::test]
+async fn response_paths_query_only_data_and_refuse_executable_filters() {
+    let code = r#"
+        const rows = res('rows[?(@.price >= 2)].price');
+        console.log(JSON.stringify([res('rows[0].price'),res('..price'),rows,res('rows[*].price')]));
+        console.log(res('constructor') === undefined);
+        expect(res('..price[?]', n => n + 10)).to.deep.equal([11,12]);
+        expect(res('rows[?].price', {price:2})).to.deep.equal([2]);
+        try { res('rows[?(@.price > console.log(123))]'); } catch { console.log('refused'); }
+    "#;
+    let job = Job {
+        response: Some(response(r#"{"rows":[{"price":1},{"price":2}]}"#)),
+        ..job(code)
+    };
+    assert_eq!(shown(&job).await, "[1,[1,2],[2],[1,2]]\ntrue\nrefused");
+}
+
+#[tokio::test]
+async fn safe_libraries_handle_dates_and_response_schemas() {
+    let code = r#"
+        expect(require('moment')).to.equal(moment);
+        expect(moment.utc('2024-01-31').add(1, 'month').format('YYYY-MM-DD')).to.equal('2024-02-29');
+        expect(moment.parseZone('2025-01-01T01:00:00+02:00').utc().hour()).to.equal(23);
+        expect(moment('2025-02-29', 'YYYY-MM-DD', true).isValid()).to.equal(false);
+        expect(require('tv4')).to.equal(tv4);
+        const schema = {type:'object', required:['id'], properties:{id:{type:'integer'}}};
+        expect(tv4.validate(res.getBody(), schema)).to.equal(true);
+        expect(tv4.validate({id:'42'}, schema)).to.equal(false);
+        expect(tv4.error.dataPath).to.equal('/id');
+        expect(tv4.validateMultiple({}, schema).errors).to.have.lengthOf(1);
+        tv4.addSchema('urn:example', schema);
+        moment.now = () => 1;
+    "#;
+    let mut child = Inside::new().await;
+    let request = Job {
+        response: Some(response(r#"{"id":42}"#)),
+        ..job(code)
+    };
+    journal(&child.run(&request, &Nobody).await);
+    let next = "expect(tv4.getSchema('urn:example')).to.equal(undefined); expect(moment.now()).not.to.equal(1);";
+    journal(&child.run(&job(next), &Nobody).await);
+}
+
+#[tokio::test]
+async fn safe_libraries_generate_bounded_identifiers() {
+    let code = r#"
+        const { v4 } = require('uuid');
+        const { nanoid: id } = require('nanoid');
+        const first = v4();
+        expect(first).to.match(/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/);
+        expect(uuid.v4()).not.to.equal(first);
+        expect(id()).to.match(/^[A-Za-z0-9_-]{21}$/);
+        expect(nanoid(64)).to.have.lengthOf(64);
+        expect(id(0)).to.equal('');
+        for (const n of [-1, 1.5, Infinity, NaN, 1e9]) expect(() => id(n)).to.throw();
+    "#;
+    shown(&job(code)).await;
+}
+
+#[tokio::test]
+async fn safe_libraries_use_the_same_host_for_axios() {
+    let host = Record::default();
+    let code = r#"
+        const http = require('axios');
+        expect(http).to.equal(axios);
+        const api = http.create({baseURL: 'http://h/api/', headers: {'X-Test': 'a'}});
+        const found = await api.get('/value', {params: {q:'a b'}});
+        expect(found.data.n).to.equal(1);
+        await api.post('send', {n: 2}, {headers:{'x-test':'b'}});
+        await axios('http://h/404').then(() => { throw Error('success'); }, e => {
+          expect(http.isAxiosError(e)).to.equal(true);
+          expect(e.response.status).to.equal(404);
+        });
+        expect((await api.get('404',{validateStatus: status=>status===404})).status).to.equal(404);
+        await axios.get('http://h/', {adapter:'unsafe'}).then(()=>{throw Error('accepted')},()=>{});
+    "#;
+    journal(&Inside::new().await.run(&job(code), &host).await);
+    let lines = host.0.lock().unwrap();
+    assert_eq!(lines.len(), 4);
+    assert_eq!(
+        lines[0],
+        r#"GET http://h/api/value?q=a+b ["X-Test=a"] None None"#
+    );
+    assert!(lines[1].contains("x-test=b") && !lines[1].contains("X-Test=a"));
+    assert!(lines[1].starts_with("POST http://h/api/send "));
+}
+
+#[tokio::test]
+async fn crypto_js_uses_system_randomness() {
+    let code = r#"
+        const C = require('crypto-js');
+        expect(C).to.equal(require('crypto-js'));
+        expect(C.SHA256('abc').toString()).to.equal('ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');
+        expect(C.HmacSHA256('The quick brown fox jumps over the lazy dog', 'key').toString())
+            .to.equal('f7bc83f430538424b13298e6aa6fb143ef4d59a14946175997479dbc2d1a3cd8');
+        const seal = () => C.AES.encrypt('message é', 'phrase').toString();
+        const sealed = seal();
+        expect(seal()).not.to.equal(sealed);
+        expect(C.AES.decrypt(sealed, 'phrase').toString(C.enc.Utf8)).to.equal('message é');
+    "#;
+    journal(&Inside::new().await.run(&job(code), &Nobody).await);
+}
+
+#[tokio::test]
+async fn jwt_checks_signatures_and_claims() {
+    let code = r#"
+        expect(jwt).to.equal(require('jsonwebtoken'));
+        const token = jwt.sign({name:'Élodie'}, 'secret', {issuer:'iamapi',expiresIn:'1h'});
+        expect(jwt.verify(token, 'secret', {issuer:'iamapi'}).name).to.equal('Élodie');
+        expect(jwt.decode(token, {complete:true}).header).to.eql({alg:'HS256',typ:'JWT'});
+        expect(() => jwt.verify(token, 'other')).to.throw('invalid signature');
+        expect(() => jwt.verify(token, 'secret', {issuer:'other'})).to.throw('issuer');
+        expect(() => jwt.verify(token, 'secret', {algorithms:['RS256']})).to.throw('invalid algorithm');
+        expect(() => jwt.verify(jwt.sign({}, 'secret', {expiresIn:-10}), 'secret')).to.throw('jwt expired');
+        expect(() => jwt.sign({}, '-----BEGIN PUBLIC KEY-----')).to.throw();
+        expect(() => jwt.sign({}, '', {algorithm:'none'})).to.throw();
+        expect(jwt.decode(jwt.sign({}, 'secret', {keyid:'clé'}), {complete:true}).header.kid).to.equal('clé');
+        expect(jwt.decode('malformed')).to.equal(null);
+    "#;
+    journal(&Inside::new().await.run(&job(code), &Nobody).await);
+}
+
+#[tokio::test]
+async fn ajv_compiles_response_schemas_with_formats() {
+    let code = r##"
+        expect(require('ajv')).to.equal(Ajv);
+        expect(require('ajv-formats')).to.equal(addFormats);
+        const ajv = addFormats(new Ajv({allErrors:true}));
+        const validate = ajv.compile({
+            type:'object', required:['mail','date'],
+            $defs:{mail:{type:'string',format:'email'}},
+            properties:{mail:{$ref:'#/$defs/mail'}, date:{type:'string',format:'date',formatMinimum:'2024-01-01'}}
+        });
+        expect(validate(res.getBody())).to.equal(true);
+        expect(validate({mail:'bad', date:'2023-12-31'})).to.equal(false);
+        expect(validate.errors.map(e => e.keyword).sort()).to.eql(['format','formatMinimum']);
+        expect(() => ajv.compile({$ref:'https://example.invalid/missing'})).to.throw();
+        Ajv.changed = true;
+    "##;
+    let mut child = Inside::new().await;
+    let request = Job {
+        response: Some(response(r#"{"mail":"a@b.fr","date":"2024-02-29"}"#)),
+        ..job(code)
+    };
+    journal(&child.run(&request, &Nobody).await);
+    journal(
+        &child
+            .run(&job("expect(Ajv.changed).to.equal(undefined)"), &Nobody)
+            .await,
+    );
+}
+
+#[tokio::test]
+async fn lodash_handles_nested_data() {
+    let code = r#"
+        const _ = require('lodash');
+        expect(_).to.equal(require('lodash'));
+        const data = {items:[{id:2},{id:1}]};
+        const copy = _.cloneDeep(data);
+        copy.items.reverse();
+        expect(_.get(data, 'items[0].id')).to.equal(2);
+        expect(_.chain(data.items).sortBy('id').map('id').value()).to.eql([1,2]);
+        expect(_.template('Bonjour <%= nom %>')({nom:'Zoé'})).to.equal('Bonjour Zoé');
+    "#;
+    journal(&Inside::new().await.run(&job(code), &Nobody).await);
+}
+
+#[tokio::test]
+async fn cheerio_selects_html_and_xml() {
+    let code = r#"
+        const cheerio = require('cheerio');
+        expect(cheerio).to.equal(require('cheerio'));
+        expect(cheerio.fromURL).to.equal(undefined);
+        const link = baseURI => cheerio.load('<a href="../page">x</a>', {baseURI})('a');
+        expect(link('https://example.org/a/b').prop('href')).to.equal('https://example.org/page');
+        expect(link().prop('href')).to.equal('../page');
+        expect(() => link('invalid').prop('href')).to.throw(TypeError);
+        const $ = cheerio.load('<ul><li>Un<li>Deux &amp; é</ul>');
+        expect($('ul > li').last().text()).to.equal('Deux & é');
+        $('li').first().addClass('item');
+        expect($.html('li.item')).to.equal('<li class="item">Un</li>');
+        const xml = cheerio.load('<r><Item id="42"/></r>', {xml:true});
+        expect(xml('Item').attr('id')).to.equal('42');
+        expect(xml('item').length).to.equal(0);
+    "#;
+    journal(&Inside::new().await.run(&job(code), &Nobody).await);
+}
+
+#[tokio::test]
+async fn xml2js_reads_writes_and_reports_errors() {
+    let code = r#"
+        const xml = require('xml2js');
+        expect(xml).to.equal(require('xml2js'));
+        const data = await xml.parseStringPromise('<r a="1"><i>é</i><i>&amp;</i></r>');
+        expect(data).to.eql({r:{$:{a:'1'},i:['é','&']}});
+        const text = new xml.Builder({headless:true}).buildObject(data);
+        const copy = await new Promise((resolve, reject) => {
+            xml.parseString(text, {async:true, chunkSize:5}, (e, value) => e ? reject(e) : resolve(value));
+        });
+        expect(copy).to.eql(data);
+        const error = await xml.parseStringPromise('<r>').catch(e => e);
+        expect(error.message).to.match(/Unclosed root tag/);
+    "#;
+    journal(&Inside::new().await.run(&job(code), &Nobody).await);
+}
+
+#[tokio::test]
+async fn buffer_is_shared_with_modules() {
+    let code = r#"
+        expect(require('node:buffer').Buffer).to.equal(Buffer);
+        expect(Buffer.from('é').toString('base64')).to.equal('w6k=');
+        expect(Buffer.isEncoding('BASE64URL')).to.equal(true);
+        expect(Buffer.from('-_8', 'base64url').toString('hex')).to.equal('fbff');
+        expect(Buffer.byteLength('-_8', 'base64url')).to.equal(2);
+        expect(Buffer.byteLength('Y Q==', 'base64url')).to.equal(2);
+        const dst = Buffer.alloc(4);
+        expect(dst.write('-_8', 0, undefined, 'base64url')).to.equal(2);
+        expect(dst.write('-_8', 1, 2, 'base64url')).to.equal(2);
+        expect(dst.toString('base64url', 1, 3)).to.equal('-_8');
+        expect(Buffer.concat([Buffer.from('ff','hex'),Buffer.alloc(1)]).toString('hex')).to.equal('ff00');
+        expect(require('lodash').isBuffer(Buffer.from('a'))).to.equal(true);
+        expect(() => jwt.sign({n:1}, Buffer.from([255]))).to.throw();
+        const key = Buffer.from('secret');
+        expect(jwt.verify(jwt.sign({n:1},key),key).n).to.equal(1);
+    "#;
+    journal(&Inside::new().await.run(&job(code), &Nobody).await);
+}
+
+#[tokio::test]
+async fn url_and_params_stay_in_sync() {
+    let code = r#"
+        const query = new URLSearchParams({a:'b c'});
+        expect(query.toString()).to.equal('a=b+c');
+        const url = new URL('../b?x=1&x=2#f','https://é.example:8443/a/c');
+        expect(url.href).to.equal('https://xn--9ca.example:8443/b?x=1&x=2#f');
+        expect(url.searchParams.getAll('x')).to.eql(['1','2']);
+        url.searchParams.append('q','é &');
+        expect(url.search).to.equal('?x=1&x=2&q=%C3%A9+%26');
+        expect(require('node:url').URL).to.equal(URL);
+        expect(require('url').URLSearchParams).to.equal(URLSearchParams);
+        expect(() => new URL('non')).to.throw(TypeError);
+    "#;
+    journal(&Inside::new().await.run(&job(code), &Nobody).await);
+}
+
+#[tokio::test]
+async fn fetch_preserves_text_and_resolves_http_errors() {
+    let host = Record::default();
+    let code = r#"
+        const fetch = require('node-fetch');
+        expect(fetch.default).to.equal(fetch);
+        const cookies = new fetch.Response('', {headers:[['Set-Cookie','a=1'],['Set-Cookie','b=2']]});
+        expect(cookies.clone().headers.raw()['set-cookie']).to.eql(['a=1','b=2']);
+        const headers = new fetch.Headers([['X-A','a']]);
+        headers.append('x-A','b');
+        const res = await fetch(new URL('http://h/404#local'), {
+            method:'post', headers, body:new URLSearchParams({a:'é b'})
+        });
+        expect(res.ok).to.equal(false);
+        expect(res.status).to.equal(404);
+        expect(res.headers.get('X-A')).to.equal('b');
+        expect(await res.clone().json()).to.eql({n:1});
+        expect(await res.text()).to.equal('{"n":1}');
+        expect(res.bodyUsed).to.equal(true);
+        expect(await res.json().catch(e=>e)).to.be.instanceOf(TypeError);
+        expect(() => res.clone()).to.throw(TypeError);
+        for (const opts of [{body:'x'}, {agent:{}}, {redirect:'manual'}])
+            await fetch('http://h/',opts).then(()=>{throw Error('accepted')},()=>{});
+        await fetch('file:///etc/hosts').then(()=>{throw Error('accepted')},()=>{});
+    "#;
+    journal(&Inside::new().await.run(&job(code), &host).await);
+    let lines = host.0.lock().unwrap();
+    assert_eq!(lines.len(), 1);
+    assert!(lines[0].starts_with("POST http://h/404 "));
+    assert!(lines[0].contains("x-a=a, b") && lines[0].contains("a=%C3%A9+b"));
+}
+
+#[tokio::test]
+async fn header_lists_and_test_results_follow_the_current_script() {
+    let code = r#"
+        const h = req.headerList;
+        h.upsert({key:'X-Test', value:'ok'});
+        h.add('Name: a:b');
+        expect(h.get('name')).to.equal('a:b');
+        expect(req.getHeader('x-test')).to.equal('ok');
+        h.remove('x-test');
+        expect(h.has('X-Test')).to.equal(false);
+        expect(res.headerList.get('SET-cookie')).to.eql(['a=1','b=2']);
+        expect(() => res.headerList.clear()).to.throw('read-only');
+        expect(res.getDataBuffer().toString()).to.equal('{"x":1}');
+        await test('first', () => expect(1).to.equal(1));
+        expect((await bru.getTestResults()).summary.passed).to.equal(1);
+        expect((await bru.getAssertionResults()).summary.total).to.equal(0);
+    "#;
+    let job = Job {
+        response: Some(response(r#"{"x":1}"#)),
+        ..job(code)
+    };
+    journal(&Inside::new().await.run(&job, &Nobody).await);
+}
+
+#[tokio::test]
+async fn cookies_and_secrets_stay_with_the_request() {
+    let mut job = job(r#"
+        expect(bru.cwd()).to.equal('.');
+        expect(bru.getSecretVar('jeton')).to.equal('s3cr3t{{nom}}');
+        expect(bru.getSecretVar('base')).to.equal(undefined);
+        const cookies = bru.cookies;
+        expect(cookies.get('SID')).to.equal(undefined);
+        expect(cookies.get('sid')).to.equal('abc==');
+        console.log(cookies.get('sid'));
+        cookies.remove('other');
+        await cookies.add({key:'lang', value:'transient'});
+        console.log(cookies.get('lang'));
+        expect(cookies.toString()).to.equal('sid=abc==; lang=transient');
+        expect(() => cookies.add({key:'a',value:';b=c'})).to.throw();
+        expect(() => cookies.add({key:'a',value:'x',secure:true})).to.throw();
+        cookies.clear();
+        expect(cookies.count()).to.equal(0);
+        cookies.upsert({key:'sid', value:'newsecret'});
+        console.log(cookies.get('sid'));
+    "#);
+    job.variables = variables();
+    job.variables.push(variable(
+        Scope::Global,
+        "jeton",
+        Content::Secret(Secret::new("other"), None),
+    ));
+    job.request
+        .headers
+        .push(("Cookie".into(), "sid=abc==; other=ok".into()));
+    let outcome = Inside::new().await.run(&job, &Nobody).await;
+    let logs = journal(&outcome);
+    assert!(!logs.contains("abc==") && !logs.contains("newsecret") && !logs.contains("transient"));
+    assert_eq!(
+        outcome.request.headers,
+        [("Cookie".into(), Some("sid=newsecret".into()))]
+    );
+}
+
+#[tokio::test]
+async fn chai_checks_json_bodies_and_schemas() {
+    let code = r#"
+        const body = {people:[{'e.mail':'test@example.org'}]};
+        expect(body).to.have.jsonBody();
+        expect(body).to.have.jsonBody(JSON.parse(JSON.stringify(body)));
+        expect(body).to.have.jsonBody('people[0]["e.mail"]', 'test@example.org');
+        expect(body).not.to.have.jsonBody('people[0].constructor');
+        expect(body).not.to.have.jsonBody('people[0]', null);
+        expect(() => expect(body).to.have.jsonBody('people[1]')).to.throw();
+        const schema = {type:'string', format:'email'};
+        expect('test@example.org').to.have.jsonSchema(schema);
+        expect('invalid').not.to.have.jsonSchema(schema);
+        expect(() => expect('invalid').to.have.jsonSchema(schema)).to.throw(/email/);
+        expect(() => expect({}).to.have.jsonSchema({type:'wrong'})).to.throw();
+        expect(() => expect({}).to.have.jsonSchema({$async:true})).to.throw();
+    "#;
+    shown(&job(code)).await;
 }

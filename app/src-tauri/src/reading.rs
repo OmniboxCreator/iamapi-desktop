@@ -42,6 +42,7 @@ pub type Parent = CoreResult<Option<Arc<Value>>>;
 pub struct Cited {
     pub revision: Option<u32>,
     pub environment: Option<Option<RelPath>>,
+    pub answers: Vec<(String, String)>,
 }
 
 impl Cited {
@@ -50,6 +51,7 @@ impl Cited {
         Self {
             revision: Some(revision),
             environment: None,
+            answers: Vec::new(),
         }
     }
 }
@@ -59,6 +61,8 @@ impl Cited {
 pub enum Part {
     /// Tout ce qui partirait.
     Whole,
+    /// Conserver les portées pour un envoi explicitement autorisé.
+    Scripted,
     /// Son authentification seule : ni son adresse, ni son corps n'empêchent de demander un jeton.
     Auth,
     /// Ce dont il hérite : illisible lui-même, il n'empêche pas de le montrer.
@@ -96,8 +100,17 @@ pub struct Outgoing {
     pub subject: Subject,
     pub context: Context,
     pub prepared: Prepared,
+    defaults: Defaults,
     /// Le proxy est écrit par la collection, donc peut-être par quelqu'un d'autre.
     pub is_collection_proxy: bool,
+}
+
+fn prepare(context: &Context, subject: &Subject, defaults: &Defaults) -> Result<Prepared, Failure> {
+    let mut prepared = context
+        .prepare(defaults)
+        .map_err(|error| on_field(Failure::from(error), subject.kind, &subject.value))?;
+    sign_as_agreed(&mut prepared.resolved, &subject.allowed_profiles);
+    Ok(prepared)
 }
 
 impl Subject {
@@ -115,6 +128,11 @@ pub fn server_of(address: &str) -> Option<Server> {
 }
 
 impl Outgoing {
+    pub fn prepare_again(&mut self) -> Result<(), Failure> {
+        self.prepared = prepare(&self.context, &self.subject, &self.defaults)?;
+        Ok(())
+    }
+
     /// Une adresse vide, que l'envoi refuse aussi, ne concerne ni un jeton, ni un accord.
     pub fn refuse_missing(&self) -> Result<(), Failure> {
         match self.prepared.check() {
@@ -251,7 +269,7 @@ impl<'a> Reading<'a> {
     }
 
     /// Un dossier ou une collection n'envoient rien : c'est une requête posée là qui dit ce qu'ils transmettent.
-    pub fn context(&self, subject: &Subject) -> CoreResult<Context> {
+    pub fn context(&self, subject: &Subject, part: Part) -> CoreResult<Context> {
         const GUEST: &str = "requete.yml";
         let guest = json!({ "info": { "type": "http" }, "http": { "auth": "inherit" } });
         let active = subject.environment.as_ref();
@@ -275,7 +293,18 @@ impl<'a> Reading<'a> {
             request,
             environment: environment.as_ref(),
         };
-        Context::load(self, &target)
+        let mut context = if part == Part::Scripted {
+            Context::load_local_scripts(self, &target)?
+        } else {
+            Context::load(self, &target)?
+        };
+        let globals = self.shell.settings().global_variables;
+        if !globals.is_empty()
+            && let Some(map) = run::parse_globals(&globals)
+        {
+            context.add_globals(&map);
+        }
+        Ok(context)
     }
 
     pub fn into_refusal(self) -> Option<Failure> {
@@ -360,7 +389,7 @@ impl Shell {
             return Err(Failure::ui("ui.doc_stale"));
         }
         let value = match (part, doc.kind) {
-            (Part::Whole, _) => doc.read()?,
+            (Part::Whole | Part::Scripted, _) => doc.read()?,
             (Part::Auth, DocKind::Request) => auth_of(&*doc.read()?).into(),
             (Part::Auth | Part::Parents, _) => doc.value().unwrap_or_default(),
         };
@@ -411,7 +440,7 @@ impl Shell {
     ) -> Result<(Subject, Context, Option<Failure>), Failure> {
         let subject = self.subject(space, id, cited, part)?;
         let reading = Reading::new(self, space, id);
-        let context = reading.context(&subject)?;
+        let context = reading.context(&subject, part)?;
         Ok((subject, context, reading.into_refusal()))
     }
 
@@ -455,7 +484,14 @@ impl Shell {
         }
         let is_short = |(outgoing, refusal): &(Outgoing, Option<Failure>)| {
             let mut missing = outgoing.prepared.resolved.missing.iter();
-            refusal.is_some() && missing.any(|missing| missing.secret)
+            refusal.is_some()
+                && ((part == Part::Scripted
+                    && outgoing
+                        .prepared
+                        .ignored
+                        .iter()
+                        .any(|entry| *entry != run::Ignored::ExternalSecrets))
+                    || missing.any(|missing| missing.secret))
         };
         self.insist(space, read, is_short)
     }
@@ -492,7 +528,7 @@ impl Shell {
         proxy: &Proxy,
     ) -> Result<(Outgoing, Option<Failure>), Failure> {
         let _unmoved = still(&space.moving);
-        let (subject, context, refusal) = self.case(space, id, cited, part)?;
+        let (subject, mut context, refusal) = self.case(space, id, cited, part)?;
         let settings = self.settings();
         let defaults = Defaults {
             root: space.root.clone().unwrap_or_default(),
@@ -506,10 +542,20 @@ impl Shell {
             verify_tls: settings.verify_tls,
             proxy: proxy.clone(),
         };
-        let prepared = context.prepare(&defaults);
-        let mut prepared = prepared
-            .map_err(|error| on_field(Failure::from(error), subject.kind, &subject.value))?;
-        sign_as_agreed(&mut prepared.resolved, &subject.allowed_profiles);
+        let mut prepared = prepare(&context, &subject, &defaults)?;
+        if !cited.answers.is_empty() {
+            // La webview ne peut remplacer ni une variable ordinaire ni un secret.
+            if !prepared
+                .prompts()
+                .eq(cited.answers.iter().map(|(name, _)| name.as_str()))
+            {
+                return Err(Failure::ui("ui.doc_stale"));
+            }
+            for (name, value) in &cited.answers {
+                context.define(name, value);
+            }
+            prepared = prepare(&context, &subject, &defaults)?;
+        }
         let manifest = self.parent(space, &StorePath::new(MANIFEST)?)?;
         let written = manifest.as_deref().map(|file| &file["config"]["proxy"]);
         let outgoing = Outgoing {
@@ -518,6 +564,7 @@ impl Shell {
             subject,
             context,
             prepared,
+            defaults,
         };
         Ok((outgoing, refusal))
     }

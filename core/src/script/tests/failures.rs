@@ -103,6 +103,21 @@ async fn the_trace_goes_from_the_error_to_the_caller() {
 }
 
 #[tokio::test]
+async fn literal_private_keys_stay_out_of_diagnostics() {
+    for key in ["PRIVATE KEY", "RSA PRIVATE KEY", "EC PRIVATE KEY"] {
+        let code = format!(
+            "const pem = `-----BEGIN {key}-----\nSENTINELLE\n-----END {key}-----`;\nconsole.log(pem);\nthrow Error(pem);"
+        );
+        let outcome = Inside::new().await.run(&job(&code), &Nobody).await;
+        let failure = outcome.failure.expect("devait échouer");
+        assert_eq!(at(&failure).map(|pos| pos.0), Some(5));
+        assert_eq!(failure.message, "•••");
+        assert_eq!(outcome.journal[0].text, "•••");
+        assert!(failure.excerpt.is_empty());
+    }
+}
+
+#[tokio::test]
 async fn the_excerpt_shows_the_lines_around() {
     let code = format!("un;\r\ndeux\ntrois\nquatre\n{}\nsix\nsept", "x".repeat(300));
     let code = format!("const un = 1, deux = 2, trois = 3, quatre = 4;{code}");

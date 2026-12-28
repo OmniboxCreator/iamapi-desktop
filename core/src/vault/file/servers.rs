@@ -6,13 +6,43 @@ use super::{Owner, Vault};
 use crate::error::Result;
 
 impl Vault {
-    /// Place de chaque secret, et ses serveurs. Aucun : il n'est encore jamais parti.
+    /// Place de chaque secret, et ses serveurs.
     pub fn servers(&self, owner: &Owner) -> Result<Vec<(Place, Vec<String>)>> {
+        Ok(self
+            .server_rules(owner)?
+            .into_iter()
+            .map(|(place, servers, _)| (place, servers))
+            .collect())
+    }
+
+    /// Retire aussi tout accord HTTP qui continuerait à autoriser la destination HTTPS.
+    pub fn revoke(&mut self, owner: &Owner, place: &Place, server: &str) -> Result<()> {
+        self.update(|content| {
+            content.entries(owner)?;
+            let Some(entry) = content.owners.get_mut(&owner.id).and_then(|owned| {
+                owned
+                    .secrets
+                    .iter_mut()
+                    .find(|one| one.is(&place.0, &place.1))
+            }) else {
+                return Ok(false);
+            };
+            if !entry.servers.iter().any(|one| one == server) {
+                return Ok(false);
+            }
+            entry.servers.retain(|one| !crate::net::covers(one, server));
+            entry.revoked = true;
+            Ok(true)
+        })
+    }
+
+    /// Le dernier champ indique si un accord a déjà été retiré.
+    pub fn server_rules(&self, owner: &Owner) -> Result<Vec<(Place, Vec<String>, bool)>> {
         let content = self.read()?.unwrap_or_default();
         let entries = content.entries(owner)?.iter();
         let read = |one: &super::Entry| {
             let place = (one.scope.clone(), one.name.clone());
-            (place, one.servers.clone())
+            (place, one.servers.clone(), one.revoked)
         };
         Ok(entries.map(read).collect())
     }

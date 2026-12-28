@@ -10,6 +10,7 @@ export const pending = <Value>() => Promise.withResolvers<Value>()
 
 export const collection: Collection = {
   id: 'c',
+  scriptScope: 'c',
   name: 'Boutique',
   root: '/boutique',
   allowedFiles: [],
@@ -45,7 +46,7 @@ export async function openWith(docs: Array<Doc>, commands: { [Name in keyof Api]
   const startup = {
     language: 'fr',
     version: '0.1.0',
-    settings: { language: 'fr', theme: 'dark', zoom: 100, temporaryTabs: true, timeoutMs: 30_000 },
+    settings: { language: 'fr', theme: 'dark', zoom: 100, temporaryTabs: true, globalVariables: '', timeoutMs: 30_000 },
     session: { tabs: docs.map(tabOf), active: docs[0]?.id ?? null, expanded: {}, treeWidth: null, responsePosition: 'right', requestShare: [50, 50], responseFormat: 'pretty' },
     collections: [opened],
     failures: [],
@@ -55,7 +56,7 @@ export async function openWith(docs: Array<Doc>, commands: { [Name in keyof Api]
     docRead: ({ doc }: { doc: string }) => docs.find((other) => other.id === doc),
     docDraft: () => ({ state: 'draft', issues: [] }),
     requestPreview: ({ environment: used }: { environment: string }) => ({ method: '', address: `https://${used}/clients`, headers: [], missing: [], writes: [] }),
-    requestSend: () => ({ response: 'r', status: 200, reason: 'OK', timings: { total: 1 }, redirects: [] }),
+    requestSend: () => ({ response: 'r', checks: [], status: 200, reason: 'OK', timings: { total: 1 }, redirects: [] }),
     variablesList: () => [],
     collectionTree: () => [],
     settingsSave: ({ settings }: { settings: unknown }) => settings,

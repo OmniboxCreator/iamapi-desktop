@@ -35,7 +35,7 @@
           <span class={['value', { mono: !variable.secret && !variable.missing, bad: variable.missing && !(variable.secret && heldBack) }]}>
             {#if variable.missing && variable.secret && heldBack}{heldBack}{:else if variable.missing}{t('ui.variables.missing')}{:else if variable.secret}<Icon name="lock" small />{t('ui.complete.secret')}{:else}{(variable.value ?? '').slice(0, SHORT)}{/if}
           </span>
-          <span class="origin">{targetName(ws, variable.origin.path)}</span>
+          <span class="origin">{targetName(ws, variable.origin)}</span>
         {/if}
       </div>
     {/each}

@@ -9,6 +9,8 @@ mod bench;
 #[cfg(test)]
 mod external;
 #[cfg(test)]
+mod hooks;
+#[cfg(test)]
 mod hosts;
 #[cfg(test)]
 mod logins;
@@ -209,6 +211,28 @@ fn no_secret_is_shown_even_when_the_server_repeats_it() {
     let shown = bench.with_passphrase(&["r.yml", "-v"]);
     assert_eq!(shown.code, 1);
     shown.hides(SENTINEL);
+}
+
+#[test]
+fn prompts_in_noninteractive_runs_require_explicit_values() {
+    let (port, received) = serve(ok);
+    let bench = Bench::new();
+    bench.request(
+        "r.yml",
+        "GET",
+        &format!("http://127.0.0.1:{port}/{{{{?Compte}}}}/{{{{?Compte}}}}"),
+        "",
+    );
+    let missing = bench.run(&["r.yml"]);
+    assert_eq!(missing.code, 1);
+    assert_eq!(
+        missing.errors.trim_end(),
+        text(Code::RequestMissingVariables, [("names", "?Compte")])
+    );
+    assert_eq!(received.try_iter().count(), 0);
+    let answered = bench.run(&["r.yml", "--var", "?Compte=42"]);
+    assert_eq!(answered.code, 0, "{}", answered.errors);
+    assert!(received.try_recv().unwrap().starts_with(b"GET /42/42 "));
 }
 
 #[test]

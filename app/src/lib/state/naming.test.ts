@@ -105,3 +105,12 @@ test('un nom déjà pris se refuse d’après une liste relue à l’instant ; i
   answer = () => Promise.reject(failure('ui.internal'))
   await expect(nameRefusal(ws, doc, 'autre')).rejects.toMatchObject({ code: 'ui.internal' })
 })
+
+test('une variable globale se modifie dans les réglages sans écrire dans le document', async () => {
+  const value = { ...host, origin: { level: 'global', name: '', path: null } }
+  const { ws, names } = await openWith([request('a')], { variablesList: () => [value] })
+  await editVariable(ws, 'host')
+  expect(ws.sheet).toEqual({ kind: 'settings', section: 'sending', field: 'globalVariables' })
+  expect(ws.naming).toBeNull()
+  expect(names()).not.toContain('variableSave')
+})

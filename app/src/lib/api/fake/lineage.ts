@@ -41,14 +41,15 @@ export function scopesOf(world: World, open: Open): Scopes {
   })
   const inFile = (item: Item) => (world.current(item) as ParentFile).request?.variables
   const own = scope({ level: kind, name: '', path: null }, world.ownKey(open), readAt(world.current(open.item, open), placeOf(kind, 'variables')))
-  if (!collection) return new Scopes([own])
+  const global = scope({ level: 'global', name: '', path: null }, '', world.globals)
+  if (!collection) return new Scopes([own, global])
   const chosen = kind === 'environment' ? open.item : collection.environments.find((item) => item.segment === collection.environment)
   const environments = (chosen ? lineage(world, collection, chosen) : [])
     .filter((item) => item !== open.item)
     .map((item) => scope({ level: 'environment', name: nameOf(item), path: item.segment }, item.segment, (world.current(item) as EnvironmentFile).variables))
-  if (kind === 'collection') return new Scopes([...environments, own])
+  if (kind === 'collection') return new Scopes([...environments, own, global])
   const folders = foldersOf(world, open).map(({ origin, item }) => scope(origin, origin.path!, inFile(item)))
-  return new Scopes([own, ...folders, ...environments, scope({ level: 'collection', name: nameOf(collection.item), path: '' }, '', inFile(collection.item))])
+  return new Scopes([own, ...folders, ...environments, scope({ level: 'collection', name: nameOf(collection.item), path: '' }, '', inFile(collection.item)), global])
 }
 
 /** Dossier ou collection : la chaîne d'une requête posée là, qui hérite de tout. */

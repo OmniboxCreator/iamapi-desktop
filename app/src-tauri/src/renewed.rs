@@ -128,10 +128,10 @@ impl Shell {
     ) {
         let before = inside.state.clone();
         inside.owner = Some(owner);
-        inside.choices.uuid = Some(uuid);
+        let changed = inside.choices.uuid.replace(uuid) != Some(uuid);
         inside.ask_about(uuid, former);
         self.keep_collection(space, inside);
-        if inside.state != before {
+        if changed || inside.state != before {
             let collection = space.describe(inside);
             self.emit(AppEvent::CollectionChanged { collection });
         }

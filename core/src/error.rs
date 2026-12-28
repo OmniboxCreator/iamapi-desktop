@@ -115,6 +115,10 @@ codes! {
     // -- vars --
     /// Variables qui se citent en boucle, dans l'ordre : `a → b → a`.
     VarsCycle = "vars.cycle" ("names"),
+    /// Clé absente ou fichier .env ambigu. Aucune valeur ni ligne dans le diagnostic.
+    VarsDotenv = "vars.dotenv" (),
+    /// Source aléatoire du système indisponible.
+    VarsRandom = "vars.random" (),
     /// Substitution démesurée : `mib` Mio de texte lu ou ajouté, ou `depth` variables imbriquées.
     VarsTooLarge = "vars.too_large" ("name", "mib", "depth"),
 
@@ -414,6 +418,8 @@ codes! {
 
     // -- script --
     /// L'enfant n'a pas pu être lancé.
+    ScriptRestricted = "script.restricted" (),
+    ScriptSkipped = "script.skipped" (),
     ScriptEngine = "script.engine" (),
     /// Erreur que le script n'a pas attrapée. Son message n'est pas ici : `script::Failure` le porte, masqué.
     ScriptException = "script.exception" (),
@@ -582,6 +588,7 @@ codes! {
     CliUsage = "cli.usage" (),
     CliOption = "cli.option" ("name"),
     CliOptionValue = "cli.option_value" ("name"),
+    CliOptionGlobals = "cli.option_globals" (),
     CliOptionVariable = "cli.option_variable" (),
     /// Valeur donnée à une option qui n'en attend pas : `--insecure=false`.
     CliOptionAlone = "cli.option_alone" ("name"),
@@ -619,6 +626,7 @@ codes! {
     /// Negotiate a employé NTLM, auprès du serveur puis du proxy.
     CliLoginFallback = "cli.login_fallback" (),
     CliLoginProxyFallback = "cli.login_proxy_fallback" (),
+    CliPrompt = "cli.prompt" ("name"),
     CliPassphrase = "cli.passphrase" (),
     /// Pas de terminal où la demander. `variable` : celle qui peut la donner.
     CliNoTerminal = "cli.no_terminal" ("variable"),

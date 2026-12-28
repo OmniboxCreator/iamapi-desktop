@@ -6,6 +6,7 @@ import { type Selected, selectionOf, variableAt } from '../caret'
 import { failureText, t } from '../i18n.svelte'
 import { placeholders } from '../template'
 import { freshVariables, targetFor, targetName } from './actions'
+import { showSettings } from './sheets'
 import type { OpenDocument } from './documents.svelte'
 import type { Workspace } from './workspace.svelte'
 
@@ -29,6 +30,7 @@ export async function editVariable(ws: Workspace, name: string) {
   }
   if (ws.doc !== doc) return
   const variable = variables.get(name) ?? null
+  if (variable?.origin.level === 'global') return showSettings(ws, 'sending', 'globalVariables')
   const target = variable ? variable.origin.path : targetFor(ws, doc, null)
   if (target === null && doc.content.type !== 'value') return ws.dialogs.fail(t('ui.variables.as_text'))
   ws.naming = { kind: 'edit', doc, name, variable, target }
@@ -38,7 +40,7 @@ export async function editVariable(ws: Workspace, name: string) {
 export async function nameRefusal(ws: Workspace, doc: OpenDocument, name: string): Promise<string> {
   if (!isName(name)) return t('ui.extract.bad_name')
   const taken = (await freshVariables(ws, doc)).get(name)
-  return taken ? t('ui.extract.taken', { name, place: targetName(ws, taken.origin.path) }) : ''
+  return taken ? t('ui.extract.taken', { name, place: targetName(ws, taken.origin) }) : ''
 }
 
 /** F2, ou la bulle : agit sur la sélection, sinon sur la variable où est le curseur. */

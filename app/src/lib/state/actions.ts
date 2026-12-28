@@ -1,6 +1,6 @@
 // Gestes de l'utilisateur, appelés par les boutons, les menus et les raccourcis.
 
-import type { FileVariable, Missing, RelPath, Variable, VariableTarget } from '../api'
+import type { FileVariable, Missing, Origin, RelPath, Variable, VariableTarget } from '../api'
 import { failureOf } from '../api/failure'
 import { remarks } from '../exchange'
 import { focusAddress } from '../focus'
@@ -8,6 +8,7 @@ import { failureText, t } from '../i18n.svelte'
 import { placeOf, readAt, writeAt } from '../places'
 import { asSecret, employedAt, withText } from '../variables'
 import { mayWrite, tokenSubject } from './compose'
+import { cancelChoice } from './dialogs.svelte'
 import { authKind } from './contexts.svelte'
 import { requestFile, type Workspace } from './workspace.svelte'
 import type { OpenDocument } from './documents.svelte'
@@ -31,7 +32,12 @@ export async function send(ws: Workspace, { insecure = false, allowMissing = fal
     return focusAddress()
   }
   const environment = ws.environmentOf(doc)
-  const accepted = await mayWrite(ws, doc, ({ preview }) => preview?.writes, sendLabel(ws))
+  const scripts = ws.scriptScope(doc)
+  // En production, la confirmation doit citer l’adresse déjà complétée.
+  if (environment?.protected) await ws.contexts.preview(doc)
+  const answers = environment?.protected ? await askValues(ws, doc) : []
+  if (!answers) return
+  const accepted = await mayWrite(ws, doc, ({ preview }) => preview?.writes, sendLabel(ws), answers)
   if (!accepted) return
   // La réponse remplace l'échec précédent, mais l'explication d'un échec reste lisible pendant l'attente.
   const result = await ws.sends.run(doc, environment, async (id, hand) => {
@@ -39,6 +45,8 @@ export async function send(ws: Workspace, { insecure = false, allowMissing = fal
     await ws.contexts.preview(doc)
     // Fichier relu pendant la question : elle ne portait pas sur ce qui partirait.
     if (accepted.writes.length && accepted.content !== JSON.stringify(doc.content)) throw STALE
+    const values = environment?.protected ? answers : await askValues(ws, doc)
+    if (!values) throw { code: 'ui.cancelled', params: {}, field: null }
     hand(ws.contexts.of(doc.id).preview?.address ?? '')
     return ws.api.requestSend({
       doc: doc.id,
@@ -48,6 +56,8 @@ export async function send(ws: Workspace, { insecure = false, allowMissing = fal
       confirmed: accepted.writes,
       insecure,
       allowMissing,
+      scripts,
+      answers: values,
     })
   })
   announce(ws, doc, result)
@@ -55,6 +65,29 @@ export async function send(ws: Workspace, { insecure = false, allowMissing = fal
   if (authKind(doc, ws.contexts.of(doc.id).preview) === 'oauth2') void ws.contexts.refresh(doc)
 }
 const STALE = { code: 'ui.doc_stale', params: {}, field: null }
+
+async function askValues(ws: Workspace, doc: OpenDocument) {
+  const missing = ws.contexts.of(doc.id).preview?.missing ?? []
+  const answers: Array<[string, string]> = []
+  const content = missing.length ? JSON.stringify(doc.content) : null
+  for (const { name, secret } of missing) {
+    if (secret || !name.startsWith('?') || !name.slice(1).trim()) continue
+    const answer = await ws.dialogs.askMore({
+      title: t('ui.send.prompt'),
+      text: t('ui.send.prompt_help'),
+      input: { label: name.slice(1), value: '', check: (text) => text ? '' : t('ui.secret.empty') },
+      choices: [cancelChoice(), { id: 'continue', label: t('ui.send.continue'), style: 'strong' }],
+      initial: 'continue',
+    })
+    if (answer?.choice !== 'continue') return null
+    answers.push([name, answer.text])
+  }
+  if (answers.length && content !== JSON.stringify(doc.content)) {
+    ws.say('ui.doc_stale')
+    return null
+  }
+  return answers
+}
 
 function announce(ws: Workspace, doc: OpenDocument, result: 'done' | 'failed' | 'cancelled' | 'busy') {
   const { last, broken } = ws.sends.of(doc.id)
@@ -131,7 +164,11 @@ export function targetFor(ws: Workspace, doc: OpenDocument, missing: Missing | n
   return target === doc.path ? null : target
 }
 
-export function targetName(ws: Workspace, target: VariableTarget): string {
+export function targetName(ws: Workspace, target: VariableTarget | Origin): string {
+  if (target && typeof target === 'object') {
+    if (target.level === 'global') return t('ui.origin.global')
+    target = target.path
+  }
   if (target === null) return t(`ui.this.${ws.doc?.kind ?? 'request'}`)
   if (target === '') return t('ui.origin.collection', { name: ws.collection?.name ?? '' })
   const environment = ws.collection?.environments.find((other) => other.path === target)
