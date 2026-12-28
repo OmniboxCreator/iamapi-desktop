@@ -8,17 +8,17 @@ From a clean checkout of the public repository, run the following with Python 3.
 
 ```sh
 git fetch origin --tags
-python3 scripts/prepare-release.py 0.2.1 --preview
-python3 scripts/prepare-release.py 0.2.1
-python3 scripts/version.py --tag v0.2.1
+python3 scripts/prepare-release.py 0.3.1 --preview
+python3 scripts/prepare-release.py 0.3.1
+python3 scripts/version.py --tag v0.3.1
 git diff
 ```
 
 The first command after fetching previews the public commit list. The next one updates the manifests, locks and changelog locally. Replace technical commit subjects with user-facing notes, review the roadmap and commit all version changes. Push main. Use **Desktop release** on main for a dry run, or test both local release builds. After verification, create an annotated tag on that commit.
 
 ```sh
-git tag -a v0.2.1 -m "IamApi 0.2.1"
-git push origin v0.2.1
+git tag -a v0.3.1 -m "IamApi 0.3.1"
+git push origin v0.3.1
 ```
 
 The tag triggers the same checks and a separate job that creates a draft with a Windows EXE, Ubuntu DEB, Linux tar.gz and a combined SHA256SUMS.txt. Only the draft job can write releases. A manual run on a branch produces a workflow artifact only. Never move a published tag or replace a published binary. Ship a new patch instead.
@@ -78,7 +78,7 @@ Place the tested EXE beside both Linux packages and run `sha256sum IamApi-* > SH
 After publication, run this from a clean public checkout on main with all three tested packages in the same directory outside the repo. Use the actual path and version. The script checks the GitHub asset digest, checksum file and anonymous download against that local file before editing the three pages, version.txt and both Windows package definitions.
 
 ```sh
-python3 scripts/update-downloads.py ../IamApi-0.2.1-windows-x64.exe
+python3 scripts/update-downloads.py ../IamApi-0.3.1-windows-x64.exe
 git diff -- README.md site bucket winget
 ```
 

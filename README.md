@@ -27,6 +27,8 @@ Choose **Explore IamApi** on the empty home screen to import three examples offl
 
 ![Creating a customer in staging and inspecting the 201 Created response · demo data, French interface](site/images/request.png)
 
+Save a request in a collection, then choose **Tests → Add assertion**. If you expect HTTP 200, keep `res.status`, `eq` and `200`. Review all scripts in the collection. To run the assertion, select **Run scripts and tests in “…” for this session**. Send the request and open **Results**.
+
 ### From a one-off request to a code review
 
 A POST fails in staging. Save the case in your collection and include the YAML file in the same Git commit as the fix. A teammate can review the change, open the folder and replay the request with their own credentials.
@@ -51,8 +53,8 @@ Our goal is to keep everyday work offline, from preparing requests to reviewing 
 
 Development priorities, with no guaranteed release dates.
 
-1. **Enterprise networks · in progress** — Validate Windows proxies, NTLM and Kerberos on real networks, expand client certificate testing and simplify management of allowed hosts per secret.
-2. **Testing and CI** — Add no-code assertions, isolated scripts and collection runs driven by CSV or JSON. Replay those scenarios from the command line and generate reports.
+1. **Enterprise networks · in progress** — Validate Windows proxies, NTLM and Kerberos on real networks and expand client certificate testing.
+2. **Testing and CI** — Run collections against CSV or JSON data. Replay those scenarios from the command line and generate reports.
 3. **Documentation and protocols** — Expand imports and exports, generate documentation and add GraphQL, SSE, WebSocket, SOAP and gRPC support.
 4. **Team workflows** — Bring Git operations into the app, organize multiple workspaces and refresh collections from OpenAPI while preserving local edits.
 
@@ -92,6 +94,8 @@ Depuis l’accueil vide, sélectionnez **Découvrir IamApi** pour importer trois
 
 ![Création d’un client en recette et réponse 201 Created · données de démonstration](site/images/request.png)
 
+Enregistrez une requête dans une collection. Dans **Tests → Ajouter une assertion**, gardez `res.status`, `eq` et `200` si la requête doit renvoyer le statut HTTP 200. Relisez tous les scripts de la collection. Pour exécuter l’assertion, cochez **Exécuter les scripts et tests de « … » pour cette session**. Envoyez la requête et ouvrez **Résultats**.
+
 ### Une requête qui se partage en revue de code
 
 Un POST échoue en recette. Vous ajoutez le cas à la collection et joignez le fichier YAML au correctif Git. Votre collègue relit le changement, ouvre le dossier et rejoue la requête avec ses propres identifiants.
@@ -116,8 +120,8 @@ Notre objectif est de garder le travail quotidien possible hors ligne, de la pr�
 
 Priorités de développement, sans date de livraison garantie.
 
-1. **Réseaux d’entreprise · en cours** — Valider les proxys Windows, NTLM et Kerberos en conditions réelles, approfondir les tests de certificats clients et faciliter la gestion des serveurs autorisés pour chaque secret.
-2. **Tests et intégration continue** — Ajouter des assertions sans code, des scripts isolés et des exécutions en série alimentées par des fichiers CSV ou JSON. Rejouer ces scénarios en ligne de commande et produire des rapports.
+1. **Réseaux d’entreprise · en cours** — Valider les proxys Windows, NTLM et Kerberos en conditions réelles et approfondir les tests de certificats clients.
+2. **Tests et intégration continue** — Exécuter des collections sur des données CSV ou JSON. Rejouer ces scénarios en ligne de commande et produire des rapports.
 3. **Documentation et protocoles** — Élargir les imports et exports, générer de la documentation et prendre en charge GraphQL, SSE, WebSocket, SOAP et gRPC.
 4. **Travail en équipe** — Intégrer les opérations Git dans l’application, organiser plusieurs espaces de travail et mettre à jour les collections depuis OpenAPI en préservant les adaptations locales.
 
