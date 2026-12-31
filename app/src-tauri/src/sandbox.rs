@@ -121,6 +121,8 @@ pub fn open(
     let builder = WebviewWindowBuilder::new(app, label, WebviewUrl::External(nothing))
         .title(title)
         .inner_size(1000.0, 720.0)
+        .center()
+        .prevent_overflow()
         .data_directory(folder)
         // Sous Linux, WebKit laisse un processus de 11 Mo derrière chaque session éphémère. Sans script ni réseau, rien n'entre
         // dans ce dossier, qui n'est qu'à elle.
