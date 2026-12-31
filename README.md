@@ -15,9 +15,9 @@
 
 IamApi is an open-source desktop HTTP client. Paste a cURL command, inspect the response and save the request as YAML alongside your API code. No IamApi account or cloud sync required.
 
-**[Download for Windows x64 · v0.3.0 (.exe)](https://github.com/OmniboxCreator/iamapi-desktop/releases/download/v0.3.0/IamApi-0.3.0-windows-x64.exe)** · [Release notes & SHA-256](https://github.com/OmniboxCreator/iamapi-desktop/releases/tag/v0.3.0)
+**[Download for Windows x64 · v0.4.0 (.exe)](https://github.com/OmniboxCreator/iamapi-desktop/releases/download/v0.4.0/IamApi-0.4.0-windows-x64.exe)** · [Release notes & SHA-256](https://github.com/OmniboxCreator/iamapi-desktop/releases/tag/v0.4.0)
 
-[Ubuntu 24.04 x64 (.deb)](https://github.com/OmniboxCreator/iamapi-desktop/releases/download/v0.3.0/IamApi-0.3.0-linux-x64.deb) · [Linux x64 (.tar.gz)](https://github.com/OmniboxCreator/iamapi-desktop/releases/download/v0.3.0/IamApi-0.3.0-linux-x64.tar.gz) · [Installation · Scoop · WinGet](docs/install.md)
+[Ubuntu 24.04 x64 (.deb)](https://github.com/OmniboxCreator/iamapi-desktop/releases/download/v0.4.0/IamApi-0.4.0-linux-x64.deb) · [Linux x64 (.tar.gz)](https://github.com/OmniboxCreator/iamapi-desktop/releases/download/v0.4.0/IamApi-0.4.0-linux-x64.tar.gz) · [Installation · Scoop · WinGet](docs/install.md)
 
 > Unsigned preview · WebView2 on Windows · Use test data.
 
@@ -27,7 +27,7 @@ Choose **Explore IamApi** on the empty home screen to import three examples offl
 
 ![Creating a customer in staging and inspecting the 201 Created response · demo data, French interface](site/images/request.png)
 
-Save a request in a collection, then choose **Tests → Add assertion**. If you expect HTTP 200, keep `res.status`, `eq` and `200`. Review all scripts in the collection. To run the assertion, select **Run scripts and tests in “…” for this session**. Send the request and open **Results**.
+Save a request in a collection, then choose **Tests → Add assertion**. If you expect HTTP 200, keep `res.status`, `eq` and `200`. Review all scripts in the collection. To run the assertion, select **Run the scripts and tests of “…” until the application closes**. Send the request and open **Results**.
 
 ### From a one-off request to a code review
 
@@ -49,9 +49,9 @@ Our goal is to keep everyday work offline, from preparing requests to reviewing 
 
 </details>
 
-### Coming in the next preview
+### New in 0.4.0
 
-Version 0.4.0 is in preparation. These features are in the source code but not in the 0.3.0 downloads. [Build from source](#build-from-source) to try them with test data.
+Scripts run only after you allow them for a collection. Try them with test data first.
 
 - **Let a script fetch the token** — A script can request a token, keep it in memory until the app closes and add it to your request. With `bru.runRequest` it can also run another request from the same collection.
 - **Approve every server** — Scripts can read the secrets of their collection but only contact servers you have accepted. One refusal stops the whole send. Review or revoke accepted servers at any time.
@@ -91,9 +91,9 @@ For the browser demo use `npm run dev` in `app/`. It uses a simulated backend. T
 
 IamApi est un client HTTP de bureau libre. Collez une commande cURL, inspectez la réponse et gardez la requête dans un dossier YAML à côté du code de votre API. Aucun compte IamApi ni synchronisation cloud obligatoire.
 
-**[Télécharger pour Windows x64 · v0.3.0 (.exe)](https://github.com/OmniboxCreator/iamapi-desktop/releases/download/v0.3.0/IamApi-0.3.0-windows-x64.exe)** · [Notes de version et SHA-256](https://github.com/OmniboxCreator/iamapi-desktop/releases/tag/v0.3.0)
+**[Télécharger pour Windows x64 · v0.4.0 (.exe)](https://github.com/OmniboxCreator/iamapi-desktop/releases/download/v0.4.0/IamApi-0.4.0-windows-x64.exe)** · [Notes de version et SHA-256](https://github.com/OmniboxCreator/iamapi-desktop/releases/tag/v0.4.0)
 
-[Ubuntu 24.04 x64 (.deb)](https://github.com/OmniboxCreator/iamapi-desktop/releases/download/v0.3.0/IamApi-0.3.0-linux-x64.deb) · [Linux x64 (.tar.gz)](https://github.com/OmniboxCreator/iamapi-desktop/releases/download/v0.3.0/IamApi-0.3.0-linux-x64.tar.gz) · [Installation · Scoop · WinGet](docs/install.md)
+[Ubuntu 24.04 x64 (.deb)](https://github.com/OmniboxCreator/iamapi-desktop/releases/download/v0.4.0/IamApi-0.4.0-linux-x64.deb) · [Linux x64 (.tar.gz)](https://github.com/OmniboxCreator/iamapi-desktop/releases/download/v0.4.0/IamApi-0.4.0-linux-x64.tar.gz) · [Installation · Scoop · WinGet](docs/install.md)
 
 > Préversion non signée · WebView2 sous Windows · Utilisez des données de test.
 
@@ -103,7 +103,7 @@ Depuis l’accueil vide, sélectionnez **Découvrir IamApi** pour importer trois
 
 ![Création d’un client en recette et réponse 201 Created · données de démonstration](site/images/request.png)
 
-Enregistrez une requête dans une collection. Dans **Tests → Ajouter une assertion**, gardez `res.status`, `eq` et `200` si la requête doit renvoyer le statut HTTP 200. Relisez tous les scripts de la collection. Pour exécuter l’assertion, cochez **Exécuter les scripts et tests de « … » pour cette session**. Envoyez la requête et ouvrez **Résultats**.
+Enregistrez une requête dans une collection. Dans **Tests → Ajouter une assertion**, gardez `res.status`, `eq` et `200` si la requête doit renvoyer le statut HTTP 200. Relisez tous les scripts de la collection. Pour exécuter l’assertion, cochez **Exécuter les scripts et tests de « … » jusqu’à la fermeture de l’application**. Envoyez la requête et ouvrez **Résultats**.
 
 ### Une requête qui se partage en revue de code
 
@@ -125,9 +125,9 @@ Notre objectif est de garder le travail quotidien possible hors ligne, de la pr�
 
 </details>
 
-### Dans la prochaine préversion
+### Nouveautés de la 0.4.0
 
-La version 0.4.0 est en préparation. Ces fonctions sont dans le code source, mais pas dans les téléchargements 0.3.0. [Compilez l’application](#compiler) pour les essayer avec des données de test.
+Les scripts ne s’exécutent qu’après votre accord pour une collection. Essayez-les d’abord avec des données de test.
 
 - **Laissez un script demander le jeton** — Un script peut demander un jeton, le garder en mémoire jusqu’à la fermeture de l’application et l’ajouter à votre requête. Avec `bru.runRequest`, il peut aussi jouer une autre requête de la collection.
 - **Acceptez chaque serveur** — Les scripts peuvent lire les secrets de leur collection, mais ne contactent que les serveurs que vous avez acceptés. Un seul refus arrête tout l’envoi. Consultez ou retirez ces accords à tout moment.

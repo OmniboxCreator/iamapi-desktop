@@ -1,12 +1,12 @@
 {
-    "version": "0.3.0",
+    "version": "0.4.0",
     "homepage": "https://omniboxcreator.github.io/iamapi-desktop/",
     "description": "Desktop HTTP client with local YAML collections and a credential vault",
     "license": "MIT",
     "architecture": {
         "64bit": {
-            "url": "https://github.com/OmniboxCreator/iamapi-desktop/releases/download/v0.3.0/IamApi-0.3.0-windows-x64.exe#/iamapi.exe",
-            "hash": "0d0f74e275e6ec2fee1e8b1f593af658adb30bcf9327c99fa871199a62d9ec3c"
+            "url": "https://github.com/OmniboxCreator/iamapi-desktop/releases/download/v0.4.0/IamApi-0.4.0-windows-x64.exe#/iamapi.exe",
+            "hash": "f4fbcd3955ca631ce3d3ad983d6f9924d43be200e6207d0df6dc9d097cbccfd6"
         }
     },
     "bin": "iamapi.exe",

@@ -1,6 +1,6 @@
 # yaml-language-server: $schema=https://aka.ms/winget-manifest.singleton.1.6.0.schema.json
 PackageIdentifier: OmniboxCreator.IamApi
-PackageVersion: 0.3.0
+PackageVersion: 0.4.0
 PackageLocale: en-US
 Publisher: OmniboxCreator
 PackageName: IamApi
@@ -13,7 +13,7 @@ Commands:
   - iamapi
 Installers:
   - Architecture: x64
-    InstallerUrl: https://github.com/OmniboxCreator/iamapi-desktop/releases/download/v0.3.0/IamApi-0.3.0-windows-x64.exe
-    InstallerSha256: 0D0F74E275E6EC2FEE1E8B1F593AF658ADB30BCF9327C99FA871199A62D9EC3C
+    InstallerUrl: https://github.com/OmniboxCreator/iamapi-desktop/releases/download/v0.4.0/IamApi-0.4.0-windows-x64.exe
+    InstallerSha256: F4FBCD3955CA631CE3D3AD983D6F9924D43BE200E6207D0DF6DC9D097CBCCFD6
 ManifestType: singleton
 ManifestVersion: 1.6.0

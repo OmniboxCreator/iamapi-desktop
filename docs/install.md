@@ -10,7 +10,7 @@
 - **Ubuntu 24.04** — Le paquet Debian installe la commande `iamapi` et un raccourci. APT résout les dépendances.
 - **Linux x64** — L’archive contient le même exécutable et la licence. Elle utilise les bibliothèques du système, dont glibc 2.39 ou plus récent, GTK 3 et WebKitGTK 4.1. La compatibilité avec les autres distributions reste à vérifier. En cas d’écran vide, essayez `./iamapi --rendu 2` dans le dossier extrait.
 
-Les commandes ci-dessous visent la version 0.3.0. Pour les versions suivantes, adaptez les noms de fichiers.
+Les commandes ci-dessous visent la version 0.4.0. Pour les versions suivantes, adaptez les noms de fichiers.
 
 ## English
 
@@ -20,29 +20,29 @@ Les commandes ci-dessous visent la version 0.3.0. Pour les versions suivantes, a
 - **Ubuntu 24.04** — APT installs dependencies, the `iamapi` command and a desktop entry.
 - **Linux x64** — The archive ships the same binary and license. Requires compatible system libraries including glibc 2.39 or newer, GTK 3 and WebKitGTK 4.1. Other distributions are unverified. For a blank window, try `./iamapi --rendu 2` in the extracted folder.
 
-The commands below use 0.3.0. Adjust filenames for later versions.
+The commands below use 0.4.0. Adjust filenames for later versions.
 
 ### Windows · PowerShell
 
 ```powershell
-Get-FileHash .\IamApi-0.3.0-windows-x64.exe -Algorithm SHA256
+Get-FileHash .\IamApi-0.4.0-windows-x64.exe -Algorithm SHA256
 Get-Content .\SHA256SUMS.txt
 ```
 
 ### Ubuntu 24.04 · APT
 
 ```sh
-grep '  IamApi-0.3.0-linux-x64.deb$' SHA256SUMS.txt | sha256sum --check - &&
-sudo apt install ./IamApi-0.3.0-linux-x64.deb
+grep '  IamApi-0.4.0-linux-x64.deb$' SHA256SUMS.txt | sha256sum --check - &&
+sudo apt install ./IamApi-0.4.0-linux-x64.deb
 ```
 
 ### Linux · tar
 
 ```sh
-grep '  IamApi-0.3.0-linux-x64.tar.gz$' SHA256SUMS.txt | sha256sum --check - &&
-mkdir iamapi-0.3.0 &&
-tar -xzf IamApi-0.3.0-linux-x64.tar.gz -C iamapi-0.3.0 &&
-./iamapi-0.3.0/iamapi
+grep '  IamApi-0.4.0-linux-x64.tar.gz$' SHA256SUMS.txt | sha256sum --check - &&
+mkdir iamapi-0.4.0 &&
+tar -xzf IamApi-0.4.0-linux-x64.tar.gz -C iamapi-0.4.0 &&
+./iamapi-0.4.0/iamapi
 ```
 
 ### Windows · Scoop
