@@ -1186,7 +1186,7 @@ dependencies = [
 
 [[package]]
 name = "iamapi-cli"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "iamapi-core",
  "open",
@@ -1202,7 +1202,7 @@ dependencies = [
 
 [[package]]
 name = "iamapi-core"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "argon2",
  "async-compression",

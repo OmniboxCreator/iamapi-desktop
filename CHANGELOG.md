@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased · 0.4.0
+## 0.4.0 · Windows & Linux preview
 
 - A script can request a token, keep it in memory until the app closes and add it to your request. With `bru.runRequest` it can also run another request from the same collection.
 - Scripts can read the secrets of their collection but only contact servers you have accepted. One refusal stops the whole send. Review or revoke accepted servers at any time.
@@ -10,6 +10,10 @@
 - Read `console.log` output and tables from scripts under **Results**. When a script stops a send, the end of its log follows the error.
 - Approvals to read or send a `.env` key now last until the app closes instead of one send. Server approvals for scripts appear next to those for secrets.
 - Secrets become readable again when the system keyring recovers after a failure.
+- With your approval, a script can store a secret such as a renewed token in the vault with `bru.setSecretVar`. Pages made with `bru.visualize` or `pm.visualizer` open in their own isolated window, and each server they load files from needs your approval.
+- Before upgrading, close 0.3.0 and back up your collections and local data folder. The first send from a script to each server now asks for your approval.
+- After importing a Postman collection that uses its vault, fill in the `vault_…` secret variables. Postman does not export their values.
+- Windows x64 requires WebView2. Linux x64 packages target Ubuntu 24.04. This preview is unsigned. Use test data.
 
 - Un script peut demander un jeton, le garder en mémoire jusqu’à la fermeture de l’application et l’ajouter à votre requête. Avec `bru.runRequest`, il peut aussi jouer une autre requête de la collection.
 - Les scripts peuvent lire les secrets de leur collection, mais ne contactent que les serveurs que vous avez acceptés. Un seul refus arrête tout l’envoi. Consultez ou retirez ces accords à tout moment.
@@ -19,6 +23,10 @@
 - Lisez les messages `console.log` et les tableaux des scripts dans **Résultats**. Quand un script arrête un envoi, la fin de son journal suit l’erreur.
 - L’accord pour lire ou envoyer une clé du fichier `.env` vaut maintenant jusqu’à la fermeture de l’application, et non pour un seul envoi. Les serveurs acceptés pour les scripts s’affichent avec ceux des secrets.
 - Les secrets redeviennent lisibles quand le trousseau du système répond de nouveau après une panne.
+- Avec votre accord, un script peut ranger un secret au coffre, un jeton renouvelé par exemple, avec `bru.setSecretVar`. Les pages faites avec `bru.visualize` ou `pm.visualizer` s’ouvrent dans leur propre fenêtre isolée, et chaque serveur dont elles chargent un fichier demande votre accord.
+- Avant la mise à jour, fermez la version 0.3.0 et sauvegardez vos collections et votre dossier de données. Le premier envoi d’un script vers chaque serveur demande maintenant votre accord.
+- Après l’import d’une collection Postman qui utilise son coffre, saisissez les variables secrètes `vault_…`. Postman n’exporte pas leurs valeurs.
+- Sous Windows x64, installez WebView2. Les paquets Linux x64 ciblent Ubuntu 24.04. Cette préversion est non signée. Utilisez des données de test.
 
 ## 0.3.0 · Windows & Linux preview
 
