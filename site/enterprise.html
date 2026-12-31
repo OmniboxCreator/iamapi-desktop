@@ -1,21 +1,23 @@
 <!doctype html>
 <html lang="fr"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Évaluer IamApi en entreprise · IamApi</title><meta name="description" content="Commencez sur un poste pilote avec une API de recette et des identifiants de test. L’utilisation professionnelle est gratuite sous licence MIT.">
-<link rel="stylesheet" href="style.css"></head><body>
-<nav><a class="brand" href="index.html"><span>&gt;_</span> IamApi</a>
-<a href="index.html#demo">Démo</a>
+<title>Essayer IamApi en équipe · IamApi</title><meta name="description" content="Commencez sur un seul poste, avec une API de recette et des identifiants de test. L’utilisation au travail est gratuite sous licence MIT, quel que soit le nombre de personnes.">
+<link rel="canonical" href="https://omniboxcreator.github.io/iamapi-desktop/enterprise.html"><link rel="alternate" hreflang="fr" href="https://omniboxcreator.github.io/iamapi-desktop/enterprise.html"><link rel="alternate" hreflang="en" href="https://omniboxcreator.github.io/iamapi-desktop/enterprise-en.html">
+<link rel="icon" href="images/icon.svg"><link rel="stylesheet" href="style.css"></head><body>
+<nav><a class="brand" href="index.html"><img src="images/icon.svg" alt="" width="28" height="28">IamApi</a>
+<a href="index.html#features">Fonctions</a>
+<a href="index.html#compare">Comparer</a>
+<a href="index.html#roadmap">À venir</a>
 <a href="migration.html">Migration</a>
-<a href="enterprise.html">Entreprises</a>
-<a href="index.html#roadmap">Feuille de route</a>
-<a href="index.html#support">Soutenir</a>
+<a href="enterprise.html">Équipes</a>
+<a href="https://github.com/OmniboxCreator/iamapi-desktop">GitHub</a>
 <a lang="en" href="enterprise-en.html">English</a></nav>
-<main class="guide"><small>IAMAPI　/　GUIDE PRATIQUE</small>
-<h1>Évaluer IamApi en entreprise</h1><p>Commencez sur un poste pilote avec une API de recette et des identifiants de test. L’utilisation professionnelle est gratuite sous licence MIT.</p><div class="grid"><article><h3>Ce qui reste sur le poste</h3><p>Les collections YAML résident dans le dossier choisi. Réglages, session, brouillons et coffre utilisent le répertoire indiqué dans Réglages → À propos. Par défaut, cherchez dans <code>%LOCALAPPDATA%\IamApi</code> ou <code>$XDG_DATA_HOME/iamapi</code> sous Linux, généralement <code>~/.local/share/iamapi</code>.</p></article>
-<article><h3>Ce qui utilise le réseau</h3><p>Préparez vos requêtes et relisez le YAML hors ligne. Les envois, l’authentification et les proxys utilisent le réseau de leurs serveurs. La vérification manuelle lit <code>omniboxcreator.github.io/iamapi-desktop/version.txt</code> en HTTPS direct. Aucun compte IamApi ni télémétrie.</p></article>
-<article><h3>Partager avec Git</h3><p>Placez les jetons dans le coffre de chaque poste. Vérifiez le diff YAML et les fichiers importés avant de les partager. Autorisez les scripts des seules collections de confiance. Ils peuvent modifier les envois et lire les identifiants présents dans les en-têtes et réponses. Excluez le dossier de données des dépôts et des partages. Marquez la production comme sensible et vérifiez la confirmation avant un POST.</p></article>
-<article><h3>Déployer une préversion</h3><p>Testez Windows x64 avec WebView2 ou Ubuntu 24.04 x64. Vérifiez SHA-256 et vos règles de déploiement des binaires non signés. Sauvegardez collections et données locales. Validez proxy, NTLM, Kerberos et certificats clients dans votre environnement avant tout déploiement élargi.</p></article></div>
+<main class="guide">
+<h1>Essayer IamApi en équipe</h1><p>Commencez sur un seul poste, avec une API de recette et des identifiants de test. L’utilisation au travail est gratuite sous licence MIT, quel que soit le nombre de personnes.</p><div class="grid"><article><h3>Ce qui reste sur le poste</h3><p>Les collections sont dans le dossier que vous choisissez. Réglages, session, brouillons et coffre sont dans le dossier indiqué par <strong>Réglages → À propos</strong> : <code>%LOCALAPPDATA%\IamApi</code> sous Windows, en général <code>~/.local/share/iamapi</code> sous Linux.</p></article>
+<article><h3>Ce qui utilise le réseau</h3><p>Vos requêtes, avec l’authentification et le proxy qu’elles demandent. Tout le reste marche hors ligne. La vérification des mises à jour ne part que sur votre clic et lit <code>omniboxcreator.github.io/iamapi-desktop/version.txt</code> en HTTPS direct. Aucun compte, aucun serveur de licences, aucune télémétrie.</p></article>
+<article><h3>Partager avec Git</h3><p>Chacun garde ses jetons dans son propre coffre, et la collection n’en donne que le nom. Relisez les changements YAML comme du code. IamApi demande avant qu’un secret parte vers un nouveau serveur, sauf pour le premier serveur d’une collection : vérifiez l’adresse avant le premier envoi. Il demande aussi avant de jouer un script modifié hors de l’application. N’autorisez les scripts que pour les collections de confiance, et gardez le dossier de données hors de Git et des partages.</p></article>
+<article><h3>Déployer la préversion</h3><p>Essayez sous Windows x64 avec WebView2 ou sous Ubuntu 24.04 x64. Comparez les empreintes SHA-256 et suivez vos règles pour les logiciels non signés. Sauvegardez collections et données locales. Proxys, NTLM, Kerberos et certificats clients sont présents, mais encore en cours d’essai sur de vrais réseaux : essayez le vôtre avant d’élargir.</p></article></div>
 <p><a href="https://github.com/OmniboxCreator/iamapi-desktop/security/policy">Signaler une vulnérabilité en privé</a></p>
-<a class="button" href="index.html">Télécharger IamApi</a> <a href="https://github.com/OmniboxCreator/iamapi-desktop/blob/main/docs/install.md">Guide d’installation</a>
+<a class="button" href="index.html">Télécharger IamApi</a> <a href="https://github.com/OmniboxCreator/iamapi-desktop/blob/main/docs/install.md#français">Guide d’installation</a>
 </main><footer><a href="https://github.com/OmniboxCreator/iamapi-desktop">GitHub</a><a href="https://github.com/OmniboxCreator/iamapi-desktop/security/policy">Sécurité</a><a href="index.html#support">Soutenir</a></footer>
 </body></html>
