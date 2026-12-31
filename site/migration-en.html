@@ -1,21 +1,22 @@
 <!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Move your requests · IamApi</title><meta name="description" content="Work on a copy without live credentials. Compare one read request against the original on a test server before moving the full collection.">
-<link rel="stylesheet" href="style.css"></head><body>
-<nav><a class="brand" href="en.html"><span>&gt;_</span> IamApi</a>
-<a href="en.html#demo">Demo</a>
+<title>Move your requests · IamApi</title><meta name="description" content="Work on a copy without live credentials. Compare one read request with the original on a test server before you move the whole collection.">
+<link rel="canonical" href="https://omniboxcreator.github.io/iamapi-desktop/migration-en.html"><link rel="alternate" hreflang="fr" href="https://omniboxcreator.github.io/iamapi-desktop/migration.html"><link rel="alternate" hreflang="en" href="https://omniboxcreator.github.io/iamapi-desktop/migration-en.html">
+<link rel="icon" href="images/icon.svg"><link rel="stylesheet" href="style.css"></head><body>
+<nav><a class="brand" href="en.html"><img src="images/icon.svg" alt="" width="28" height="28">IamApi</a>
+<a href="en.html#features">Features</a>
+<a href="en.html#compare">Compare</a>
+<a href="en.html#roadmap">Roadmap</a>
 <a href="migration-en.html">Migration</a>
 <a href="enterprise-en.html">Teams</a>
-<a href="en.html#roadmap">Roadmap</a>
-<a href="en.html#support">Support</a>
+<a href="https://github.com/OmniboxCreator/iamapi-desktop">GitHub</a>
 <a lang="fr" href="migration.html">Français</a></nav>
-<main class="guide"><small>IAMAPI　/　FIELD GUIDE</small>
-<h1>Move your requests</h1><p>Work on a copy without live credentials. Compare one read request against the original on a test server before moving the full collection.</p><div class="grid"><article><h3>Postman</h3><p>Export a v2.1 or v2.0 JSON collection. Choose Import file. Review the report before writing, especially scripts and authentication that need attention. Import environment JSON files separately into the corresponding collection. Unzip archives first.</p></article>
-<article><h3>Bruno</h3><p>Choose Open collection and select a copy of the OpenCollection YAML folder containing <code>opencollection.yml</code>. Edits affect these files directly. Legacy <code>.bru</code> files require conversion to a supported format or individual cURL transfers.</p></article>
-<article><h3>Insomnia</h3><p>Native Insomnia exports are unsupported. Copy one request as cURL and remove secrets. Verify the destination before confirming on the home screen because Enter can send the request. Recreate variables and authentication, then save.</p></article>
-<article><h3>Review before sharing</h3><p>Compare method, URL, parameters, headers and body. Review file attachments, proxy settings and secret variables. Check status and JSON in staging. You can undo the last import in its report. Modified items may be kept.</p></article></div>
-
-<a class="button" href="en.html">Download IamApi</a> <a href="https://github.com/OmniboxCreator/iamapi-desktop/blob/main/docs/install.md">Install guide</a>
+<main class="guide">
+<h1>Move your requests</h1><p>Work on a copy without live credentials. Compare one read request with the original on a test server before you move the whole collection.</p><div class="grid"><article><h3>Postman</h3><p>Export a collection as JSON, v2.1 or v2.0, then choose <strong>Import a file</strong>. Read the report before you import: it names every script and sign-in that needs attention. Supported <code>pm.*</code> calls are translated. Postman does not export the values of its vault, so fill in the <code>vault_…</code> secrets yourself. Import environments separately. The archive of a whole account is refused: export each collection and each environment on its own.</p></article>
+<article><h3>Bruno</h3><p>Choose <strong>Open a folder</strong> and pick a copy of the OpenCollection YAML folder, the one that contains <code>opencollection.yml</code>. IamApi edits these files in place, and Bruno can still open them. The older <code>.bru</code> files are not read: convert them to YAML first.</p></article>
+<article><h3>Insomnia</h3><p>Its export files are not supported yet. Copy a request as cURL, remove its secrets and paste it on the home screen. Check the address first, because Enter can send the request. Then add variables and authentication again, and save.</p></article>
+<article><h3>Before you share</h3><p>Compare the method, address, parameters, headers and body. Look at attached files, proxy settings and secret variables. Check the status and the JSON in staging. The last import can be undone from its report, until the next import or until you close IamApi. Items you changed since then are kept.</p></article></div>
+<a class="button" href="en.html">Download IamApi</a> <a href="https://github.com/OmniboxCreator/iamapi-desktop/blob/main/docs/install.md#english">Install guide</a>
 </main><footer><a href="https://github.com/OmniboxCreator/iamapi-desktop">GitHub</a><a href="https://github.com/OmniboxCreator/iamapi-desktop/security/policy">Security</a><a href="en.html#support">Support</a></footer>
 </body></html>
