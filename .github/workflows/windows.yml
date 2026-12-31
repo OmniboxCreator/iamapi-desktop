@@ -92,9 +92,29 @@ jobs:
           name: linux-x64
           path: release/
           if-no-files-found: error
+  docs:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Compare the documentation with the code and the version
+        run: python3 scripts/docs.py
+      - name: Run the examples of the documentation
+        run: |
+          rustup toolchain install 1.99.0 --profile minimal
+          cargo +1.99.0 test --locked -p iamapi-cli --test run docs::
+      - name: Build the documentation
+        working-directory: docs/guide
+        run: npm ci && npm run build
   draft:
     if: github.ref_type == 'tag' && github.event_name == 'push'
-    needs: [windows, linux]
+    needs: [windows, linux, docs]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

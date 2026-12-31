@@ -1,0 +1,19 @@
+opencollection: 1.0.0
+
+info:
+  name: Shop
+bundled: false
+
+request:
+  headers:
+    - name: X-Client
+      value: docs
+  variables:
+    - name: pageSize
+      value: "20"
+
+extensions:
+  bruno:
+    ignore:
+      - node_modules
+      - .git

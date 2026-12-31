@@ -1,0 +1,3 @@
+# Not committed
+API_KEY=demo-key
+export REGION="eu-west"

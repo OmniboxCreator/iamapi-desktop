@@ -1,0 +1,18 @@
+info:
+  name: OAuth 2.0 with a browser
+  type: http
+
+http:
+  method: GET
+  url: "{{baseUrl}}/echo"
+  auth:
+    type: oauth2
+    flow: authorization_code
+    authorizationUrl: "{{baseUrl}}/authorize"
+    accessTokenUrl: "{{baseUrl}}/token"
+    callbackUrl: http://127.0.0.1:8990/callback
+    credentials:
+      clientId: shop
+    scope: openid profile
+    pkce:
+      method: S256

@@ -44,3 +44,4 @@ if not args.preview:
     path.write_text(heading + section + text[len(heading):], encoding="utf-8", newline="\n")
     version("--tag", tag)
     print("Review the changelog, remove maintenance noise and document migration steps.")
+    print("Update docs/guide in both languages, then docs/guide/version. scripts/docs.py fails until then.")

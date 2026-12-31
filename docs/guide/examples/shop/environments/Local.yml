@@ -1,0 +1,11 @@
+name: Local
+color: "#2E8B57"
+variables:
+  - name: baseUrl
+    value: http://127.0.0.1:8080
+  - name: currency
+    value: EUR
+  - secret: true
+    name: apiKey
+  - secret: true
+    name: refreshToken

@@ -7,7 +7,7 @@
 [![MIT](https://img.shields.io/github/license/OmniboxCreator/iamapi-desktop)](LICENSE)
 [![Desktop release](https://github.com/OmniboxCreator/iamapi-desktop/actions/workflows/windows.yml/badge.svg?branch=main)](https://github.com/OmniboxCreator/iamapi-desktop/actions/workflows/windows.yml)
 
-[Website](https://omniboxcreator.github.io/iamapi-desktop/en.html) · [Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md) · [Discussions](https://github.com/OmniboxCreator/iamapi-desktop/discussions) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · **[Français](#français)**
+[Website](https://omniboxcreator.github.io/iamapi-desktop/en.html) · [Documentation](https://omniboxcreator.github.io/iamapi-desktop/docs/) · [Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md) · [Discussions](https://github.com/OmniboxCreator/iamapi-desktop/discussions) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · **[Français](#français)**
 
 **The API client that asks before a secret goes somewhere else.**
 
@@ -115,7 +115,7 @@ Envoyez des requêtes HTTP, ajoutez des scripts, testez les réponses et gardez 
 
 **[Télécharger pour Windows x64 · v0.4.0 (.exe)](https://github.com/OmniboxCreator/iamapi-desktop/releases/download/v0.4.0/IamApi-0.4.0-windows-x64.exe)** · [Ubuntu 24.04 x64 (.deb)](https://github.com/OmniboxCreator/iamapi-desktop/releases/download/v0.4.0/IamApi-0.4.0-linux-x64.deb) · [Linux x64 (.tar.gz)](https://github.com/OmniboxCreator/iamapi-desktop/releases/download/v0.4.0/IamApi-0.4.0-linux-x64.tar.gz)
 
-[Site](https://omniboxcreator.github.io/iamapi-desktop/) · [Notes de version et SHA-256](https://github.com/OmniboxCreator/iamapi-desktop/releases/tag/v0.4.0) · [Installation · Scoop · WinGet](docs/install.md#français)
+[Site](https://omniboxcreator.github.io/iamapi-desktop/) · [Documentation](https://omniboxcreator.github.io/iamapi-desktop/docs/fr/) · [Notes de version et SHA-256](https://github.com/OmniboxCreator/iamapi-desktop/releases/tag/v0.4.0) · [Installation · Scoop · WinGet](docs/install.md#français)
 
 > Préversion non signée · WebView2 sous Windows · Utilisez des données de test.
 

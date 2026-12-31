@@ -22,6 +22,7 @@ From the repository root / Depuis la racine du dépôt
 
 ```sh
 python3 scripts/version.py
+python3 scripts/docs.py
 cd app
 npm ci
 npm run check

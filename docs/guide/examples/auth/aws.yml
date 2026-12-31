@@ -1,0 +1,13 @@
+info:
+  name: AWS v4
+  type: http
+
+http:
+  method: GET
+  url: "{{baseUrl}}/echo"
+  auth:
+    type: awsv4
+    accessKeyId: "{{awsKeyId}}"
+    secretAccessKey: "{{awsSecret}}"
+    service: execute-api
+    region: eu-west-3

@@ -14,14 +14,31 @@ python3 scripts/version.py --tag v0.3.1
 git diff
 ```
 
-The first command after fetching previews the public commit list. The next one updates the manifests, locks and changelog locally. Replace technical commit subjects with user-facing notes, review the roadmap and commit all version changes. Push main. Use **Desktop release** on main for a dry run, or test both local release builds. After verification, create an annotated tag on that commit.
+The first command after fetching previews the public commit list. The next one updates the manifests, locks and changelog locally. Replace technical commit subjects with user-facing notes, review the roadmap and commit all version changes. [Update the documentation](#update-the-documentation). Push main. Use **Desktop release** on main for a dry run, or test both local release builds. After verification, create an annotated tag on that commit.
 
 ```sh
 git tag -a v0.3.1 -m "IamApi 0.3.1"
 git push origin v0.3.1
 ```
 
-The tag triggers the same checks and a separate job that creates a draft with a Windows EXE, Ubuntu DEB, Linux tar.gz and a combined SHA256SUMS.txt. Only the draft job can write releases. A manual run on a branch produces a workflow artifact only. Never move a published tag or replace a published binary. Ship a new patch instead.
+The tag triggers the same checks, the documentation ones included, and a separate job that creates a draft with a Windows EXE, Ubuntu DEB, Linux tar.gz and a combined SHA256SUMS.txt. Only the draft job can write releases. A manual run on a branch produces a workflow artifact only. Never move a published tag or replace a published binary. Ship a new patch instead.
+
+## Update the documentation
+
+The user documentation is in `docs/guide`, in English and in French, for the latest published version only. `scripts/docs.py` compares it with the code and stops the release if a name is missing or gone, if a page exists in one language only, or if the documentation still describes the previous version. The release also runs the examples against a local server. No check reads the sentences: a missing paragraph, or a label quoted for the wrong screen, is only found by reading both languages.
+
+1. Read the changelog of the version next to the pages it touches. Update both languages, and the examples in `docs/guide/examples`.
+2. Take new screenshots if a screen shown in `docs/guide/public/images` changed.
+3. Write the new number in `docs/guide/version`. Do it last and by hand: it says that the pages were reviewed for this version.
+4. Run the checks with Node 24.
+
+```sh
+python3 scripts/docs.py
+cargo test --locked -p iamapi-cli --test run docs::
+(cd docs/guide && npm ci && npm run build)
+```
+
+`npm run dev` in `docs/guide` shows the pages while you write. They are not committed once built.
 
 ## Local Windows build
 
@@ -71,7 +88,7 @@ Place the tested EXE beside both Linux packages and run `sha256sum IamApi-* > SH
 2. Launch on Windows with WebView2 in a fresh directory containing an empty `iamapi-data` subdirectory. Verify the app version, a request to a controlled test endpoint and clean shutdown. Avoid personal collections.
 3. Install or extract the DEB and tar.gz on Ubuntu 24.04. Compare the extracted binaries and test startup, a loopback request and shutdown using isolated local data.
 4. Review release notes in English and French. State prerequisites, signing status, limitations and any migration steps. Publish the draft as a prerelease for previews.
-5. Update versioned download and release links in README and both HTML pages. Deploy the site tree to gh-pages. Verify the anonymous download against the checksum.
+5. Update versioned download and release links in README and both HTML pages. Deploy the website and the documentation to gh-pages. Verify the anonymous download against the checksum.
 
 ## Refresh public links
 
@@ -82,10 +99,18 @@ python3 scripts/update-downloads.py ../IamApi-0.3.1-windows-x64.exe
 git diff -- README.md site bucket winget
 ```
 
-Review the links and commit the page changes. Deploy only the site subtree. The atomic push fails if either branch has diverged.
+Review the links and commit the page changes.
+
+## Deploy the pages
+
+GitHub Pages serves the `gh-pages` branch: the content of `site`, and the documentation under `docs`. Never push `site` alone there, it would remove the documentation.
 
 ```sh
-git fetch origin main gh-pages
-page=$(git commit-tree HEAD:site -p origin/gh-pages -m "Update Windows downloads")
-git push --atomic origin main "$page:refs/heads/gh-pages"
+scripts/deploy-pages.sh --docs
 ```
+
+This builds the documentation, prepares the commit and lists what changes. Nothing is published yet. Review it, then run the command it prints, or add `--push`. The atomic push updates main and gh-pages together, and fails if either branch has diverged.
+
+Use `--docs` right after a release only: the script refuses while `docs/guide/version` and `site/version.txt` differ. Between two releases, run the script without it to publish a change of the website: the documentation already online stays as it is, so it never announces a feature that is not in the download yet.
+
+Then open the website, one page of the documentation in each language, and its search.

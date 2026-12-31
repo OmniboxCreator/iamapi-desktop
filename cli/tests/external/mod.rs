@@ -13,7 +13,7 @@ use std::fs;
 use std::path::PathBuf;
 use std::sync::mpsc::Receiver;
 
-const TOKEN: &str = "S3nt-jeton-vault";
+pub const TOKEN: &str = "S3nt-jeton-vault";
 const SERVICE: &str = "ops_S3nt-compte-de-service";
 const VALUE: &str = "S3nt\"in elle&é";
 const REFERENCE: &str = "op://Atelier commun/boutique/mot de passe";
@@ -28,7 +28,7 @@ fn recorded(title: &str) -> (&'static str, &'static str) {
 }
 
 /// Serveur Vault qui garde `cle` dans `secret/data/boutique`.
-fn vault() -> (String, Receiver<Vec<u8>>) {
+pub fn vault() -> (String, Receiver<Vec<u8>>) {
     let (port, received) = serve(|request| {
         let request = String::from_utf8_lossy(request);
         let is_known = request.contains(&format!("\r\nX-Vault-Token: {TOKEN}\r\n"));
