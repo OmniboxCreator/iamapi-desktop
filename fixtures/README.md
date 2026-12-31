@@ -20,7 +20,7 @@ jeton, cookies entre redirections), et note dans `releve4.json` tout ce que le s
 
 `releve5.mjs`, lui aussi ici, envoie les requêtes signées du corpus (AWS, OAuth 1.0, WSSE, EdgeGrid) et les cas de `cas5.json`.
 L'heure, le nonce et l'hôte entrent dans une signature : `releve5.json` garde donc l'hôte et le port, et les tests refont le calcul
-avec ce que Bruno a tiré. Le relevé public exclut la clé de test et trois cas RSA. Pour ces cas, générer un relevé local temporaire sans le publier. Même commande que `releve4.mjs`.
+avec ce que Bruno a tiré. La clé RSA de test et les trois cas qu'elle signe vont dans `releve5-rsa.json`, que le dépôt public n'a pas : sans lui, les tests passent ces trois cas. Même commande que `releve4.mjs`.
 
 `signatures/` : vecteurs officiels, copiés de `awslabs/aws-c-auth` et de `akamai/AkamaiOPEN-edgegrid-python` (Apache-2.0). Le champ
 `source` donne la version exacte. Seul changement : chaque suite tient dans un fichier.

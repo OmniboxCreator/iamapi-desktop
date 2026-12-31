@@ -152,18 +152,23 @@ fn corpus(name: &str, raw: &str, root: &TempDir, host: &str) -> (Context, Moment
 
 #[tokio::test]
 async fn signed_requests_are_those_of_bruno() {
-    let recorded = fs::read_to_string(fixtures().join("octets/releve5.json")).unwrap();
-    let recorded: Value = serde_json::from_str(&recorded).unwrap();
+    let read = |name: &str| fs::read_to_string(fixtures().join("octets").join(name));
+    let recorded: Value = serde_json::from_str(&read("releve5.json").unwrap()).unwrap();
+    // La clé et ce qu'elle signe : absents du dépôt public.
+    let rsa =
+        read("releve5-rsa.json").map_or(Value::Null, |rsa| serde_json::from_str(&rsa).unwrap());
     let text = |value: &Value| value.as_str().unwrap().to_owned();
     let host = text(&recorded["hote"]);
-    let key = recorded["cle"].as_str();
+    let key = rsa["cle"].as_str();
+    let raw_of =
+        |kind: &str, name: &str| text(rsa[kind].get(name).unwrap_or(&recorded[kind][name]));
     let root = root(key.unwrap_or_default());
     let mut differences = BTreeMap::new();
     for name in SIGNED {
         if key.is_none() && name == "OAuth 1 par clé RSA.yml" {
             continue;
         }
-        let raw = text(&recorded["corpus"][name.trim_end_matches(".yml")]);
+        let raw = raw_of("corpus", name.trim_end_matches(".yml"));
         let (context, moment) = corpus(name, &raw, &root, &host);
         let found = compare(&context, &root, moment, &raw).await;
         differences.insert(name.to_owned(), found);
@@ -175,7 +180,7 @@ async fn signed_requests_are_those_of_bruno() {
         if key.is_none() && case["http"]["auth"].get("privateKey").is_some() {
             continue;
         }
-        let raw = text(&recorded["cas"][text(&case["nom"])]);
+        let raw = raw_of("cas", &text(&case["nom"]));
         let mut request = json!({"info": {"name": "r", "type": "http"}, "http": case["http"]});
         let auth = &mut request["http"]["auth"];
         if auth["privateKey"]["value"] == "CLE" {

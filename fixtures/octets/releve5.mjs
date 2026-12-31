@@ -75,5 +75,9 @@ for (const [rang, un] of lus.entries()) {
   ecrire('r.yml', { info: { name: 'r', type: 'http', seq: 1 }, http: un.http });
   cas[un.nom] = await lancer(dossier, ['r.yml']);
 }
-writeFileSync(sortie, JSON.stringify({ hote, cle, corpus, cas }, null, 1) + '\n');
+// La clé et ce qu'elle signe vont dans un fichier à part, que le dépôt public n'a pas.
+const partie = (paires, rsa) => Object.fromEntries(Object.entries(paires).filter(([nom]) => /rsa/i.test(nom) === rsa));
+const ecrireReleve = (chemin, objet) => writeFileSync(chemin, JSON.stringify(objet, null, 1) + '\n');
+ecrireReleve(sortie, { hote, corpus: partie(corpus, false), cas: partie(cas, false) });
+ecrireReleve(sortie.replace(/\.json$/, '-rsa.json'), { cle, corpus: partie(corpus, true), cas: partie(cas, true) });
 serveur.close();
