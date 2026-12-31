@@ -10,6 +10,17 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 pub struct Console {
     lang: Lang,
     hidden: Mutex<Hidden>,
+    /// Requêtes que des scripts ont appelées, en cours l'une dans l'autre : chaque ligne dit de laquelle elle vient.
+    called: Mutex<Vec<String>>,
+}
+
+/// Voir [`Console::under`].
+pub struct Under<'c>(&'c Console);
+
+impl Drop for Under<'_> {
+    fn drop(&mut self) {
+        self.0.called().pop();
+    }
 }
 
 /// Change pendant l'envoi, à chaque cookie reçu.
@@ -24,8 +35,11 @@ struct Hidden {
 
 impl Console {
     pub fn new(lang: Lang) -> Self {
-        let hidden = Mutex::default();
-        Self { lang, hidden }
+        Self {
+            lang,
+            hidden: Mutex::default(),
+            called: Mutex::default(),
+        }
     }
 
     pub fn lang(&self) -> Lang {
@@ -83,8 +97,23 @@ impl Console {
     }
 
     pub fn say(&self, line: &str) {
+        let called: String = self
+            .called()
+            .iter()
+            .map(|one| format!("{one} › "))
+            .collect();
         // Une sortie d'erreur fermée n'empêche pas d'envoyer.
-        let _ = writeln!(io::stderr(), "{}", self.clean(line));
+        let _ = writeln!(io::stderr(), "{}", self.clean(&format!("{called}{line}")));
+    }
+
+    /// Jusqu'à l'abandon de ce qu'elle rend, chaque ligne est celle de la requête `name`.
+    pub fn under(&self, name: &str) -> Under<'_> {
+        self.called().push(name.to_owned());
+        Under(self)
+    }
+
+    fn called(&self) -> MutexGuard<'_, Vec<String>> {
+        self.called.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     /// Une ligne, sans secret. Un serveur choisit ses en-têtes et les noms de son certificat : une séquence

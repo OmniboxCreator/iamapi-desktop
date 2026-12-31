@@ -63,6 +63,7 @@ pub struct Chain<'a> {
 /// Réglages de l'application, employés quand la collection n'en dit rien.
 ///
 /// Pas de `Debug` : le proxy porte un mot de passe.
+#[derive(Clone)]
 pub struct Defaults {
     /// Dossier de la collection : les fichiers joints en viennent.
     pub root: PathBuf,
@@ -99,17 +100,14 @@ pub fn resolve(chain: &Chain, scopes: &Scopes, defaults: &Defaults) -> Result<Re
     let levels = levels(chain);
     let is_encoded = nearest(&levels, |settings| settings.encode_url).unwrap_or(true);
 
-    values.place = Some(Place::Address);
-    let mut address = url::Address::resolve(http, is_encoded, &mut values)?;
-    values.place = Some(Place::Auth);
+    let mut address = url::Address::resolve(http, is_encoded, values.at(Place::Address))?;
+    values.at(Place::Auth);
     let applied = auth::apply(chain, http, defaults, &mut address, &mut values)?;
     let others = recipients::others(&applied);
-    values.place = Some(Place::Headers);
-    let mut written = headers::written(chain, http, applied.header, &mut values)?;
+    let mut written = headers::written(chain, http, applied.header, values.at(Place::Headers))?;
     let mut signing = applied.signing;
     signing::announce(&mut signing, &address.host, &mut written)?;
-    values.place = Some(Place::Body);
-    let (body, content_type) = body::resolve(http, &written, defaults, &mut values)?;
+    let (body, content_type) = body::resolve(http, &written, defaults, values.at(Place::Body))?;
     let automatic = headers::Automatic {
         method: &method,
         host: address.host.clone(),
@@ -121,7 +119,7 @@ pub fn resolve(chain: &Chain, scopes: &Scopes, defaults: &Defaults) -> Result<Re
     signing::frame(&signing, &body, &mut headers)?;
     let proxy = proxy::resolve(chain, defaults, &mut values)?;
     let url = address.into_url();
-    let recipients = recipients::of(&values.sent, &url, &others, &proxy);
+    let recipients = recipients::of(&values.sent, (&url, &headers), &others, &proxy);
     let certificates = certificates::resolve(chain, &url, defaults, &mut values)?;
     let settings = settings(&levels, defaults);
     let new_grant = |grant| Grant::new(grant, &settings, &proxy, &certificates);
@@ -140,6 +138,7 @@ pub fn resolve(chain: &Chain, scopes: &Scopes, defaults: &Defaults) -> Result<Re
         recipients,
         body_servers: recipients::servers(&values.sent, &[Place::Body]),
         header_servers: recipients::servers(&values.sent, &recipients::HEADERS),
+        has_secret: values.sent.keys().any(|(_, place)| place.is_some()),
         missing: values.missing,
         secrets: distinct(values.secrets),
         uses: values.uses,

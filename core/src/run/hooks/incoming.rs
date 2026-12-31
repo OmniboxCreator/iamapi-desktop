@@ -1,48 +1,77 @@
 //! Réponse, extractions et tests. Chaque étape reçoit seulement les données de la précédente.
 use super::*;
 
+/// Une vérification telle que `bru.getAssertionResults()` la rend, comme dans Bruno.
+fn assertion_result(row: &Value, test: &script::Test) -> Value {
+    let [expression, operator, operand] = [0, 1, 2].map(|at| row[at].as_str().unwrap_or_default());
+    let failure = test.failure.as_ref();
+    let error = failure.map(|one| {
+        let named = one.message.split_once("Error: ");
+        named.map_or(&*one.message, |(_, message)| message)
+    });
+    serde_json::json!({
+        "lhsExpr": expression, "operator": operator, "rhsOperand": operand,
+        "rhsExpr": format!("{operator} {operand}").trim_end(),
+        "status": if failure.is_none() { "pass" } else { "fail" },
+        "error": error
+    })
+}
+
 impl Hooks {
     /// Lit le corps seulement si nécessaire. Un remplacement par res.setBody reste
     /// interne aux scripts et ne modifie jamais la réponse sur disque.
-    pub async fn after(
+    pub async fn after<C: Consent>(
         &mut self,
-        resolved: &Resolved,
-        exchange: &Exchange,
-        elapsed: Duration,
+        (resolved, exchange, elapsed): (&Resolved, &Exchange, Duration),
         mut runner: script::Runner,
+        outside: &Outside<'_, C>,
         mut report: impl FnMut(&Outcome),
     ) -> Result<bool> {
         if self.after.is_empty() {
             return Ok(true);
         }
         self.response(resolved, exchange, elapsed)?;
+        self.sent(resolved, exchange);
+        self.publish(outside);
+        let mut success = true;
+        for stage in std::mem::take(&mut self.after) {
+            let origin = stage.origin();
+            let (outcome, extracted) = self.play(&mut runner, stage, outside).await?;
+            self.loaded(&outcome.modules);
+            report(&outcome);
+            let has_failed = outcome.failure.is_some();
+            success &= !outcome.has_failed();
+            if has_failed && !extracted.is_empty() {
+                continue;
+            }
+            // La réponse est là : ce refus se dit, il ne la fait pas perdre.
+            if let Err(error) = self.apply(outcome, extracted) {
+                report(&Outcome::refused(origin, error));
+                return Ok(false);
+            }
+            self.publish(outside);
+        }
+        Ok(success)
+    }
+
+    /// La requête telle qu'elle est partie, avec les secrets qu'elle porte : une clé du `.env` par exemple, lue après les scripts d'avant.
+    fn sent(&mut self, resolved: &Resolved, exchange: &Exchange) {
+        let auth = resolved.auth.as_ref();
+        self.saw_secret |= resolved.has_secret || auth.is_some_and(|one| one.kind == "oauth2");
+        self.known.extend_from_slice(&resolved.secrets);
         self.job.secrets.extend_from_slice(&resolved.secrets);
         self.job.secrets.extend(exchange.cookies());
         let request = &mut self.job.request;
         request.url.clone_from(&resolved.url);
         request.method.clone_from(&resolved.method);
-        request.headers = resolved
-            .headers
-            .iter()
-            .map(|h| (h.name.clone(), h.value.clone()))
-            .collect();
+        let headers = resolved.headers.iter();
+        request.headers = headers.map(|h| (h.name.clone(), h.value.clone())).collect();
         request.body = match &resolved.body {
             request::Body::Bytes(bytes) if bytes.len() <= script::MAX_BODY => {
                 String::from_utf8_lossy(bytes).into_owned().into()
             }
             _ => Value::Null,
         };
-        let mut success = true;
-        for stage in std::mem::take(&mut self.after) {
-            let (outcome, extracted) = self.play(&mut runner, stage).await?;
-            report(&outcome);
-            success &= !failed(&outcome);
-            if outcome.failure.is_some() {
-                break;
-            }
-            self.apply(outcome, extracted)?;
-        }
-        Ok(success)
     }
 
     fn response(
@@ -53,10 +82,9 @@ impl Hooks {
     ) -> Result<()> {
         let head = &exchange.response.head;
         let size = exchange.response.body.size;
-        let body = if size > script::MAX_BODY as u64 {
-            String::new()
-        } else {
-            script::Incoming::read(resolved, exchange)?.body
+        let script::Incoming { body, bytes, .. } = match size > script::MAX_BODY as u64 {
+            true => script::Incoming::default(),
+            false => script::Incoming::read(resolved, exchange)?,
         };
         let url = exchange
             .hops
@@ -75,11 +103,13 @@ impl Hooks {
             reason: head.reason.clone(),
             url,
             headers: head
-                .headers
+                .names
                 .iter()
-                .map(|(n, v)| (n.clone(), request::header_text(v)))
+                .zip(&head.headers)
+                .map(|(name, (_, value))| (name.clone(), request::header_text(value)))
                 .collect(),
             body,
+            bytes,
             body_size: size,
             head_size: head_size as u64,
             duration: elapsed.as_millis().try_into().unwrap_or(u64::MAX),
@@ -87,10 +117,11 @@ impl Hooks {
         Ok(())
     }
 
-    async fn play(
+    async fn play<C: Consent>(
         &mut self,
         runner: &mut script::Runner,
         stage: Stage,
+        outside: &Outside<'_, C>,
     ) -> Result<(Outcome, Vec<(Scope, String)>)> {
         let count = self.job.variables.len();
         let mut extracted = Vec::new();
@@ -108,7 +139,9 @@ impl Hooks {
                 script
             }
         };
-        let mut outcome = runner.run(&self.job, &Offline).await?;
+        let network = self.network(outside);
+        let mut outcome = runner.run(&self.job, &network).await?;
+        let learned = network.calls.into_learned();
         if self.job.variables.len() != count {
             if extracted.is_empty()
                 && let Content::Literal(data) = &self.job.variables[count].value
@@ -117,13 +150,7 @@ impl Hooks {
                 self.job.request.assertion_results = rows
                     .iter()
                     .zip(&outcome.tests)
-                    .map(|(row, test)| {
-                        serde_json::json!({
-                            "lhsExpr": row[0], "operator": row[1], "rhsExpr": row[2],
-                            "status": if test.failure.is_none() { "pass" } else { "fail" },
-                            "error": test.failure.as_ref().map(|failure| &failure.message)
-                        })
-                    })
+                    .map(|(row, test)| assertion_result(row, test))
                     .collect();
             }
             // Le programme interne ne correspond à aucune ligne du document.
@@ -137,6 +164,7 @@ impl Hooks {
             }
         }
         self.job.variables.truncate(count);
+        self.learn(learned, outside);
         Ok((outcome, extracted))
     }
 
@@ -150,25 +178,27 @@ impl Hooks {
             if values.len() != extracted.len() {
                 return Err(restricted());
             }
-            for ((scope, name), value) in extracted.into_iter().zip(values) {
-                self.update(script::Change {
-                    scope,
-                    name,
-                    value: Some(value),
-                    secret: false,
-                });
-            }
+            let known = script::secret_names(&self.job.variables);
+            let changes = extracted.into_iter().zip(values);
+            let changes = changes.map(|((scope, name), value)| script::Change {
+                scope,
+                secret: known.has(&name),
+                name,
+                value: Some(value),
+            });
+            let changes = changes.collect();
+            self.write(changes);
             return Ok(());
         }
-        for change in outcome.variables {
-            if change.secret {
-                return Err(restricted());
-            }
-            self.update(change);
-        }
+        self.write(outcome.variables);
         if let (Some(value), Some(response)) = (outcome.body, &mut self.job.response) {
             self.job.request.raw_response = false;
-            response.body = value.to_string();
+            // Un texte tel quel, sauf s'il se relirait comme du JSON.
+            response.body = match value {
+                Value::String(text) if crate::json::read(&text).is_err() => text,
+                value => value.to_string(),
+            };
+            response.bytes = None;
             response.body_size = response.body.len() as u64;
         }
         Ok(())

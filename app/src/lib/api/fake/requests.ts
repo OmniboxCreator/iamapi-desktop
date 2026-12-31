@@ -171,8 +171,25 @@ export const previewCommands = (core: Core) =>
       if (core.options.get('refuse')) return false
       return allowing(core, open, () => resolved(core, open))
     },
-    async secretServers() { return [] },
-    async serverRevoke() { return unavailable() },
+    async scriptsAllow({ collection, modules }) {
+      if (core.options.get('refuse')) return false
+      core.world.scripts.set(collection, modules ? 'modules' : 'on')
+      core.world.emit({ type: 'collectionChanged', collection: core.world.describe(core.world.collection(collection)) })
+      return true
+    },
+    async scriptsForget({ collection, modules }) {
+      if (modules) core.world.scripts.set(collection, 'on')
+      else core.world.scripts.delete(collection)
+      if (!modules) core.world.session.delete(collection)
+      core.world.emit({ type: 'collectionChanged', collection: core.world.describe(core.world.collection(collection)) })
+      core.world.emit({ type: 'variablesChanged', collection })
+    },
+    async secretServers({ collection }) { return serversOf(core, collection) },
+    async serverRevoke({ collection, rank, shown }) {
+      const rows = serversOf(core, collection)
+      if (JSON.stringify(rows[rank]) !== JSON.stringify(shown)) throw failure('ui.doc_stale')
+      core.world.servers.set(collection, rows.filter((_, at) => at !== rank))
+    },
     async filesForget({ collection, file }) {
       core.world.disk.forget(collection, file)
       core.world.emit({ type: 'collectionChanged', collection: core.world.describe(core.world.collection(collection)) })
@@ -232,6 +249,11 @@ async function phases(core: Core, send: SendId, durations: Array<number>, addres
   }
 }
 
+const serversOf = (core: Core, collection: string) => core.world.servers.get(collection) ?? [
+  { scope: 'scripts', name: '', server: 'https://connexion.boutique.example' },
+  { scope: 'collection', name: 'jeton', server: 'https://api.boutique.example' },
+]
+
 export const sendCommands = (core: Core) =>
   ({
     async requestSend({ doc, revision, environment, send, confirmed, insecure, allowMissing, scripts, answers }) {
@@ -240,8 +262,7 @@ export const sendCommands = (core: Core) =>
       const open = core.world.document(doc)
       core.world.check(open, revision)
       const collection = open.collection && core.world.describe(open.collection)
-      const scope = scripts?.replace(/^[0-9a-f-]{36}:/i, '')
-      if (scripts !== null && scope !== collection?.scriptScope && scope !== `modules:${collection?.scriptScope}`) throw failure('ui.doc_stale')
+      if (scripts !== ((collection?.scripts ?? 'off') !== 'off')) throw failure('ui.doc_stale')
       if ((collection?.environment ?? null) !== environment) throw failure('ui.environment_changed')
       const active = collection?.environments.find((env) => env.path === environment) ?? null
       const chain = chainOf(core.world, open)
@@ -263,10 +284,18 @@ export const sendCommands = (core: Core) =>
       core.jars.receive(open.collection?.id ?? null, masked.address.replace(/^\w+:\/\//, '').split(/[/?#]/)[0]!)
       const id = core.nextId('reponse')
       core.responses.set(id, given)
+      if (collection && scripts && core.options.has('checks')) {
+        core.world.session.set(collection.id, [{ name: 'ticket', value: 'AQIC5w' }, { name: 'accessToken', secret: true }])
+        core.world.emit({ type: 'variablesChanged', collection: collection.id })
+      }
       return {
         ...exchange(id, masked, given, active, sentAt, isInsecure && core.scenario === 'certificate'),
         ...route(core, masked),
-        tables: scripts && core.options.has('checks') ? ['Clients\nid | nom\n1 | <img src=x>'] : [],
+        journal: scripts && core.options.has('checks') ? [
+          { level: 'log', text: 'jeton demandé' },
+          { level: 'warn', text: 'il expire bientôt' },
+          { level: 'table', text: 'Clients\nid | nom\n1 | <img src=x>' },
+        ] : [],
         checks: scripts && core.options.has('checks') ? [
           { name: 'res.status', failure: null },
           { name: 'res.body.id', failure: 'AssertionError: expected 42 to equal 7\nclient.yml:2:4' },
@@ -279,6 +308,8 @@ export const sendCommands = (core: Core) =>
       if (stop) stop()
       else core.cancelled.add(send)
     },
+    // Ici, aucun script n'en appelle une autre.
+    async sendAnswer() {},
   }) satisfies Partial<Commands>
 
 // ---- Lire une réponse
@@ -335,7 +366,7 @@ function route({ options }: Core, { proxy, proxyByScript }: ReturnType<typeof pr
   return { proxy: 'proxy.interne.example:3128', proxySource: 'script', scriptSkipped: null }
 }
 
-function exchange(id: string, sent: ReturnType<typeof preview>, given: Answer, environment: Exchange['environment'], sentAt: number, isInsecure: boolean): Omit<Exchange, 'proxy' | 'proxySource' | 'scriptSkipped' | 'proxySetAside' | 'checks' | 'tables'> {
+function exchange(id: string, sent: ReturnType<typeof preview>, given: Answer, environment: Exchange['environment'], sentAt: number, isInsecure: boolean): Omit<Exchange, 'proxy' | 'proxySource' | 'scriptSkipped' | 'proxySetAside' | 'checks' | 'journal'> {
   const isPlain = sent.address.startsWith('http:')
   const [dns, connect, tls, send, wait, download] = given.phases
   const size = given.size ?? new TextEncoder().encode(given.body).length

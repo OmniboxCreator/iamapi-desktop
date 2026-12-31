@@ -26,9 +26,14 @@
     "body": "{\"id\":42,\"nom\":\"Ada\",\"roles\":[\"admin\",\"dev\"],\"data\":{\"token\":\"tok_abc\",\"user\":null},\"status\":\"pending\",\"prix\":12.5}",
     "duration": 245
   },
+  "corps": {
+    "apres-interroger.js": "{\"client\":{\"nom\":\"Ada\",\"commandes\":[{\"id\":1,\"articles\":[{\"id\":\"a\",\"prix\":10}]},{\"id\":2,\"articles\":[{\"id\":\"b\",\"prix\":20},{\"id\":\"c\",\"prix\":40}]}]},\"vide\":[]}"
+  },
   "serveur": {
     "/jeton": { "status": 200, "headers": { "content-type": "application/json" }, "body": "{\"access_token\":\"neuf\",\"expires_in\":3600}" },
     "/texte": { "status": 200, "headers": { "content-type": "text/plain" }, "body": "pong" },
-    "/absent": { "status": 404, "headers": { "content-type": "application/json" }, "body": "{\"erreur\":\"inconnu\"}" }
+    "/absent": { "status": 404, "headers": { "content-type": "application/json" }, "body": "{\"erreur\":\"inconnu\"}" },
+    "/cookies": { "status": 200, "headers": { "content-type": "text/plain", "set-cookie": ["s=1; Expires=Wed, 01 Jan 2031 00:00:00 GMT", "t=2"] }, "body": "ok" },
+    "/echo": { "status": 200, "headers": { "content-type": "text/plain" }, "body": null }
   }
 }

@@ -176,8 +176,15 @@ pub enum ResponseFormat { Pretty, Raw }
 
 // ---- Collections et arbre
 
+/// Ce que l'utilisateur a permis aux scripts d'une collection, jusqu'à la fermeture de l'application.
+#[derive(Copy, Eq)]
+pub enum ScriptAccess { Off, On, Modules }
+
+/// Un serveur accepté pour un secret, ou pour les scripts de la collection : `name` est alors vide. `server` est masqué.
+pub struct AllowedServer { pub scope: String, pub name: String, pub server: String }
+
 pub struct Collection {
-    pub script_scope: String,
+    pub scripts: ScriptAccess,
     pub id: CollectionId,
     pub name: String,
     pub root: String,
@@ -310,7 +317,8 @@ pub struct Origin {
     pub path: Option<RelPath>,
 }
 
-pub enum Level { Request, Folder, Environment, Collection, Global }
+#[derive(Copy, Eq)]
+pub enum Level { Session, Request, Folder, Environment, Collection, Global }
 
 // ---- Aperçu et envoi
 
@@ -396,9 +404,18 @@ pub struct Check {
     pub failure: Option<String>,
 }
 
+/// Fonction de `console`, ou tableau de `bru.visualize`.
+#[derive(Copy)]
+pub enum ConsoleLevel { Log, Info, Debug, Warn, Error, Table }
+
+pub struct ConsoleLine {
+    pub level: ConsoleLevel,
+    pub text: String,
+}
+
 pub struct Exchange {
     pub checks: Vec<Check>,
-    pub tables: Vec<String>,
+    pub journal: Vec<ConsoleLine>,
     pub response: ResponseId,
     pub environment: Option<Environment>,
     pub sent_at: i64,
@@ -579,6 +596,7 @@ pub enum AppEvent {
     VariablesChanged { collection: CollectionId },
     VaultChanged { vault: Vault },
     SendProgress { send: SendId, phase: Phase, at: f64 },
+    SendQuestion { send: SendId, request: String, names: Vec<String> },
     ImportProgress { plan: ImportId, written: usize, total: usize },
     BackgroundFailure { failure: Failure },
     Closing,

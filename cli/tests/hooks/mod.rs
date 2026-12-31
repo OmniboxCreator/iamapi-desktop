@@ -1,5 +1,11 @@
 use super::*;
 
+mod assertions;
+mod bytes;
+mod called;
+mod network;
+mod postman;
+
 fn parents(bench: &Bench, sequential: bool) {
     let flow = if sequential { "sequential" } else { "sandwich" };
     bench.write(
@@ -161,7 +167,7 @@ runtime:
 }
 
 #[test]
-fn form_fields_keep_their_encoding_and_script_data_is_literal() {
+fn form_fields_keep_their_encoding_and_only_written_templates_are_replaced() {
     let (port, received) = serve(ok);
     let bench = Bench::new();
     bench.request(
@@ -182,14 +188,22 @@ runtime:
         expect(req.getPath()).to.equal('/:id')
         expect(req.getHeader('Content-Type')).to.equal('application/x-www-form-urlencoded')
         let body = req.getBody()
-        body.push({name:'y',value:'{{token}}'})
+        body.push({name:'y',value:'{{token}}'}, {name:'z',value:['{{','secret}}'].join('')})
         req.setBody(body)
 "#,
     );
-    let shown = bench.run(&["r.yml", "--scripts", "--var", "token=wrong"]);
+    let vars = [
+        "r.yml",
+        "--scripts",
+        "--var",
+        "token=t 1",
+        "--var",
+        "secret=non",
+    ];
+    let shown = bench.run(&vars);
     assert_eq!(shown.code, 0, "{}", shown.errors);
     let sent = String::from_utf8(received.try_recv().unwrap()).unwrap();
-    assert!(sent.ends_with("x=a+b&y=%7B%7Btoken%7D%7D"), "{sent}");
+    assert!(sent.ends_with("x=a+b&y=t+1&z=%7B%7Bsecret%7D%7D"), "{sent}");
 }
 
 #[test]
@@ -197,7 +211,7 @@ fn the_assertion_fixture_runs_all_operators() {
     let source = include_str!(
         "../../../fixtures/collections/boutique/Scripts et vérifications/Assertions.yml"
     );
-    let body=br#"{"neq":200,"gt":2,"gte":1,"lt":1,"lte":500,"in":201,"notIn":201,"contains":"le livre","notContains":"ok","length":[1,2,3],"matches":"Livre","notMatches":"Livre","startsWith":"L'article","endsWith":"le d\u00e9sert","between":299,"isEmpty":[],"isNotEmpty":[1],"isNull":null,"isDefined":false,"isTruthy":1,"isFalsy":false,"isJson":{"x":1},"isNumber":1,"isString":"a","isBoolean":true,"isArray":[]}"#;
+    let body=br#"{"neq":200,"gt":2,"gte":1,"lt":1,"lte":500,"in":201,"notIn":201,"contains":"le livre","notContains":"ok","length":[1,2,3],"matches":"Livre","notMatches":"Livre","startsWith":"L'article","endsWith":"le d\u00e9sert","between":299,"isEmpty":[],"isNotEmpty":[1],"isNull":null,"isDefined":false,"isTruthy":true,"isFalsy":false,"isJson":{"x":1},"isNumber":1,"isString":"a","isBoolean":true,"isArray":[]}"#;
     let (port, _) = serve(reply("Content-Type: application/json\r\n", body));
     let bench = Bench::new();
     bench.write("r.yml", source);
@@ -217,7 +231,7 @@ fn hostile_scripts_stay_literal_in_templates_and_assertions() {
     let cases: Vec<_> = include_str!("../script/hostiles.txt")
         .split("\n### ")
         .skip(1)
-        .map(|case| case.split_once('\n').unwrap().1)
+        .map(|case| case.split_once('\n').unwrap().1.trim())
         .collect();
     assert_eq!(cases.len(), 84);
     let body = serde_json::to_string(&cases).unwrap();
@@ -244,7 +258,7 @@ fn hostile_scripts_stay_literal_in_templates_and_assertions() {
     let shown = bench.run(&args);
     assert_eq!(shown.code, 1, "{}", shown.errors);
     assert_eq!(
-        shown.errors.matches("Invalid response path").count(),
+        shown.errors.matches("Expected a path such as").count(),
         cases.len(),
         "{}",
         shown.errors
@@ -333,12 +347,14 @@ request:
     assert_eq!(shown.output, body);
 }
 
+/// Un secret peut recevoir une extraction, et reste masqué dans tout ce que disent les scripts d'après. Un nom qu'aucun script ne
+/// pourrait écrire est refusé avant l'envoi.
 #[test]
-fn secret_paths_cannot_receive_extractions_or_be_logged_by_later_scripts() {
-    let (port, received) = serve(ok);
+fn secret_paths_receive_extractions_and_later_scripts_never_log_them() {
+    let (port, received) = serve(reply("X-Jeton: jeton-extrait\r\n", b"ok"));
     let bench = Bench::new();
     let url = format!("http://127.0.0.1:{port}/");
-    for name in ["cred", "cred.token", "two words"] {
+    for (name, code) in [("cred", 0), ("cred.token", 0), ("two words", 1)] {
         let runtime = format!(
             r#"runtime:
   variables:
@@ -347,14 +363,24 @@ fn secret_paths_cannot_receive_extractions_or_be_logged_by_later_scripts() {
   actions:
     - type: set-variable
       phase: after-response
-      selector: {{expression: res.status, method: jsonq}}
+      selector: {{expression: 'res.headers["X-Jeton"]', method: jsonq}}
       variable: {{name: '{name}', scope: runtime}}
+  scripts:
+    - type: tests
+      code: console.log('lu', bru.getVar('{name}') === res.getHeader('X-Jeton'), bru.getVar('{name}'))
 "#
         );
         bench.request("r.yml", "GET", &url, &runtime);
         let shown = bench.run(&["r.yml", "--scripts"]);
-        assert_eq!(shown.code, 1, "{}", shown.errors);
-        assert!(received.try_recv().is_err());
+        assert_eq!(shown.code, code, "{name} : {}", shown.errors);
+        assert_eq!(received.try_recv().is_ok(), code == 0, "{name}");
+        assert!(!shown.errors.contains("jeton-extrait"), "{}", shown.errors);
+        assert_eq!(
+            shown.errors.contains("lu true •••"),
+            code == 0,
+            "{}",
+            shown.errors
+        );
     }
 }
 
@@ -384,12 +410,6 @@ fn refused_axios_requests_never_expose_credentials_in_errors_or_logs() {
     let (port, received) = serve(ok);
     let bench = Bench::with_collection();
     bench.request(
-        "other.yml",
-        "GET",
-        &format!("http://127.0.0.1:{port}/other"),
-        "",
-    );
-    bench.request(
         "r.yml",
         "GET",
         &format!("http://127.0.0.1:{port}/"),
@@ -399,8 +419,7 @@ fn refused_axios_requests_never_expose_credentials_in_errors_or_logs() {
       code: |
         const headers = {Authorization: 'Bearer credential-marker'}
         console.log(headers)
-        await bru.runRequest('other').then(() => { throw Error('secondary') }, () => {})
-        await axios.get(req.getUrl(), {headers})
+        await axios.get('http://refuse.test/', {headers})
 "#,
     );
     let shown = bench.run(&["r.yml", "--scripts"]);

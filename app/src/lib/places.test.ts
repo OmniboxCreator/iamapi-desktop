@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { declaredCertificates, fileFailure, issuesAt, issuesElsewhere, placeOf, readAt, toldIn, writeAt } from './places'
+import { declaredCertificates, fileFailure, issuesAt, issuesElsewhere, placeOf, readAt, toldIn, writeAt, writeList } from './places'
 
 const issue = (field: string | null) => ({ code: 'model.text', params: {}, field })
 
@@ -57,4 +57,13 @@ test('les certificats client se comptent là où chaque fichier les écrit', () 
   expect(declaredCertificates('environment', { clientCertificates: two })).toBe(2)
   expect(declaredCertificates('request', { config: { clientCertificates: two } })).toBe(0)
   expect(declaredCertificates('collection', { config: { clientCertificates: 'x' } })).toBe(0)
+})
+
+test('une liste vidée ne laisse rien derrière elle', () => {
+  const file = { http: { url: 'a' } }
+  const filled = writeList(file, '/runtime/assertions', [{ expression: 'res.status' }])
+  expect(filled).toEqual({ http: { url: 'a' }, runtime: { assertions: [{ expression: 'res.status' }] } })
+  expect(writeList(filled, '/runtime/assertions', [])).toEqual(file)
+  const other = { runtime: { assertions: [1], scripts: [2] } }
+  expect(writeList(other, '/runtime/assertions', [])).toEqual({ runtime: { scripts: [2] } })
 })

@@ -1,12 +1,30 @@
 //! Serveurs auxquels un secret peut aller, tels que l'utilisateur les accepte et que le coffre les retient (D-SEC-07).
 
 use super::endpoint::{Endpoint, is_loopback};
+use crate::request::Header;
 
 /// Serveur de cette adresse : `https://hôte`, et son port s'il n'est pas celui du schéma. `None` : illisible, l'envoi la refusera,
 /// ou ce poste lui-même, d'où rien ne sort.
 pub fn server_of(address: &str) -> Option<String> {
     let endpoint = Endpoint::parse(address).ok()?.0;
     (!is_loopback(&endpoint.host)).then(|| endpoint.origin())
+}
+
+/// Serveurs qui reçoivent une requête à cette adresse : le sien, et celui que nomme un en-tête `Host` écrit autrement. Une façade
+/// partagée, un CDN par exemple, donne la requête à celui-là. Aucun pour ce poste.
+pub fn servers_of(address: &str, headers: &[Header]) -> Vec<String> {
+    let Some(own) = server_of(address) else {
+        return Vec::new();
+    };
+    let scheme = own.split_once("://").map_or("", |(scheme, _)| scheme);
+    let hosts = headers.iter().filter(|one| one.is("Host"));
+    let named = hosts.map(|one| format!("{scheme}://{}", one.value));
+    // Illisible, il se montre tel quel : le serveur, lui, en fera peut-être quelque chose.
+    let named = named.map(|one| origin_of(&one).unwrap_or(one));
+    let mut servers: Vec<_> = named.filter(|one| *one != own).collect();
+    servers.insert(0, own);
+    servers.dedup();
+    servers
 }
 
 /// Même chose pour un accord écrit par l'utilisateur, ce poste compris : une redirection peut y mener.
@@ -40,6 +58,29 @@ pub fn common(lists: impl IntoIterator<Item = Vec<String>>) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::request::HeaderOrigin;
+
+    #[test]
+    fn a_host_header_names_another_server() {
+        let servers = |address: &str, host: &str| {
+            let host = Header::automatic("host", host.to_owned(), HeaderOrigin::Automatic);
+            servers_of(address, &[host])
+        };
+        assert_eq!(
+            servers("https://api.test/a", "API.test"),
+            ["https://api.test"]
+        );
+        assert_eq!(
+            servers("https://10.0.0.1/", "pirate.test:9"),
+            ["https://10.0.0.1", "https://pirate.test:9"]
+        );
+        assert_eq!(
+            servers("http://a.test/", "b c"),
+            ["http://a.test", "http://b c"]
+        );
+        assert_eq!(servers("http://localhost/", "pirate.test"), [""; 0]);
+        assert_eq!(servers_of("http://a.test/", &[]), ["http://a.test"]);
+    }
 
     #[test]
     fn a_server_is_named_as_it_is_joined() {

@@ -29,6 +29,7 @@ mod rendering;
 mod renewed;
 mod response;
 mod routes;
+mod safe;
 mod sandbox;
 mod secrets;
 mod sending;
@@ -39,6 +40,7 @@ mod tests;
 mod tokens;
 #[cfg(essai)]
 mod trial;
+mod trust;
 mod updates;
 mod values;
 mod variables;

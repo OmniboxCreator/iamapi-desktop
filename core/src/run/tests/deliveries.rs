@@ -118,3 +118,21 @@ fn dotenv_is_separate_from_variables_and_redirect_grants() {
     });
     assert!(ready.resolved.header_servers.unwrap().is_empty());
 }
+
+/// L'en-tête `Host` choisit qui répond derrière une façade partagée : ce serveur-là aussi est à accepter.
+#[test]
+fn a_host_header_is_a_server_to_accept() {
+    let source = Memory::default()
+        .file("opencollection.yml", declaring(&[hidden("c")]))
+        .with_secret("collection", "c", "C1");
+    let mut request = get("https://a.test/{{c}}");
+    let servers = |request: &Value| {
+        let context = source.load("r.yml", "", request);
+        let deliveries = context.deliveries(&prepared(&context)).into_iter();
+        deliveries.map(|one| one.server).collect::<Vec<_>>()
+    };
+    request["http"]["headers"] = json!([{"name": "Host", "value": "A.test"}]);
+    assert_eq!(servers(&request), ["https://a.test"]);
+    request["http"]["headers"] = json!([{"name": "host", "value": "pirate.test"}]);
+    assert_eq!(servers(&request), ["https://a.test", "https://pirate.test"]);
+}

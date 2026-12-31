@@ -1,6 +1,7 @@
 //! Poser une question à un script de configuration du proxy (PAC), côté application. L'enfant, ses limites et ses messages sont ceux des
 //! autres scripts ; il ne sert qu'à celui-ci, dont `net` a la charge.
 
+use super::parent::answer;
 use super::parent::{Process, Runner, gone, tell};
 use super::report::protocol;
 use super::wire::{FromChild, Numbered, Question, Reply, Thrown, ThrownKind, ToChild};
@@ -123,7 +124,7 @@ where
                     known.insert(name.clone(), found.unwrap_or_default());
                 }
                 let reply = Reply::Addresses(known.get(&name).cloned().unwrap_or_default());
-                tell(&mut link.input, run, &ToChild::Answer { id, reply }).await?;
+                tell(&mut link.input, run, &answer(id, reply)).await?;
             }
             FromChild::Chosen { answer, is_loaded }
                 if answer.as_ref().map_or(0, String::len) <= MAX_ANSWER =>

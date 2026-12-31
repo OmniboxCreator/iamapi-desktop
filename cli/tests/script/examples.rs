@@ -1,7 +1,7 @@
 //! Scripts tirés des exemples de la documentation de Bruno, comparés à ce que Bruno 4.4.0 en fait (`fixtures/scripts/releve.mjs`).
 //!
 //! Écarts voulus, donc absents d'ici : une valeur écrite par un script n'est pas relue comme gabarit, `req.url` et ses voisins suivent
-//! les modifications, `setHeader` ne tient pas compte de la casse.
+//! les modifications et les acceptent, `setHeader` ne tient pas compte de la casse.
 
 use super::*;
 use crate::bench::serve;
@@ -21,13 +21,39 @@ fn server() -> String {
     let (port, _) = serve(move |request| {
         let request = String::from_utf8_lossy(request);
         let page = &pages[request.split(' ').nth(1).unwrap()];
-        let (status, body) = (&page["status"], page["body"].as_str().unwrap());
-        let reason = if *status == 200 { "OK" } else { "Not Found" };
-        let kind = page["headers"]["content-type"].as_str().unwrap();
-        let length = body.len();
-        format!("HTTP/1.1 {status} {reason}\r\ncontent-type: {kind}\r\ncontent-length: {length}\r\n\r\n{body}").into_bytes()
+        let reason = if page["status"] == 200 {
+            "OK"
+        } else {
+            "Not Found"
+        };
+        let mut head = format!("HTTP/1.1 {} {reason}\r\n", page["status"]);
+        for (name, value) in page["headers"].as_object().unwrap() {
+            let values = value
+                .as_array()
+                .map_or(std::slice::from_ref(value), Vec::as_slice);
+            for value in values {
+                head += &format!("{name}: {}\r\n", value.as_str().unwrap());
+            }
+        }
+        // Sans corps, une adresse rend le type et le corps reçus.
+        let (sent, received) = request.split_once("\r\n\r\n").unwrap();
+        let mut lines = sent.lines().filter_map(|line| line.split_once(": "));
+        let kind = lines.find(|(name, _)| name.eq_ignore_ascii_case("content-type"));
+        let kind = kind.map_or("undefined", |(_, kind)| kind);
+        let echo = format!("{kind} {received}");
+        let body = page["body"].as_str().unwrap_or(&echo);
+        format!("{head}content-length: {}\r\n\r\n{body}", body.len()).into_bytes()
     });
     format!("http://127.0.0.1:{port}")
+}
+
+/// Corps de la réponse que ce script lit.
+fn body_for(script: &str) -> Value {
+    let mut context = context();
+    match context["corps"][script].take() {
+        Value::Null => context["response"]["body"].take(),
+        own => own,
+    }
 }
 
 struct Sending {
@@ -59,6 +85,7 @@ fn job_of(name: &str, code: String, address: &str, root: &Path) -> Job {
             },
         }));
     }
+    context["response"]["body"] = body_for(name);
     let response: Response = serde_json::from_value(context["response"].take()).unwrap();
     Job {
         root: Some(root.to_owned()),
@@ -112,7 +139,7 @@ fn variables_after(outcome: &Outcome) -> Value {
 }
 
 /// Sous la forme de `releve.json`. Les tests y sont dans l'ordre de leur fin, ici dans celui de leur début : tous sont rangés par nom.
-fn observed(outcome: &Outcome) -> Value {
+fn observed(script: &str, outcome: &Outcome) -> Value {
     if let Some(failure) = &outcome.failure {
         panic!("{} {} {:?}", failure.error, failure.message, failure.trace);
     }
@@ -132,7 +159,7 @@ fn observed(outcome: &Outcome) -> Value {
         "tests": tests.collect::<Vec<_>>(),
         "variables": variables_after(outcome),
         "request": request_after(&outcome.request),
-        "body": outcome.body.clone().unwrap_or_else(|| serde_json::from_str(context()["response"]["body"].as_str().unwrap()).unwrap()),
+        "body": outcome.body.clone().unwrap_or_else(|| serde_json::from_str(body_for(script).as_str().unwrap()).unwrap()),
     })
 }
 
@@ -152,6 +179,12 @@ async fn the_examples_of_the_documentation_do_what_bruno_does() {
             .unwrap()
             .replace("Bearer cle-de-recette", "•••")
     );
+    // Écart voulu : Bruno colle les cookies d'un envoi de script en un seul texte.
+    let cookies = r#"["s=1; Expires=Wed, 01 Jan 2031 00:00:00 GMT","t=2"]"#;
+    let console = &mut expected.get_mut("avant-envois.js").unwrap()["console"];
+    for (rank, rest) in [(0, ""), (1, " ok")] {
+        console[rank][1] = json!(format!("{cookies}{rest}"));
+    }
     let address = server();
     let folder = tempfile::tempdir().unwrap();
     let host = Sending {
@@ -169,11 +202,11 @@ async fn the_examples_of_the_documentation_do_what_bruno_does() {
         },
     };
     let mut runner = Runner::with_program(bench.program());
-    assert_eq!(expected.len(), 13);
+    assert_eq!(expected.len(), 17);
     for (name, expected) in &mut expected {
         let code = std::fs::read_to_string(examples.join(name)).unwrap();
         let job = job_of(name, code, &address, &examples);
-        let mut found = observed(&runner.run(&job, &host).await.unwrap());
+        let mut found = observed(name, &runner.run(&job, &host).await.unwrap());
         for one in [&mut *expected, &mut found] {
             one["tests"]
                 .as_array_mut()

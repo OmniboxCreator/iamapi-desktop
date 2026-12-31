@@ -13,7 +13,7 @@ pub struct Shot {
     pub confirmed: Vec<Write>,
     pub insecure: bool,
     pub allow_missing: bool,
-    pub scripts: Option<String>,
+    pub scripts: bool,
     pub answers: Vec<(String, String)>,
 }
 
@@ -25,7 +25,7 @@ impl Default for Shot {
             confirmed: Vec::new(),
             insecure: false,
             allow_missing: false,
-            scripts: None,
+            scripts: false,
             answers: Vec::new(),
         }
     }

@@ -43,7 +43,6 @@ export async function closeCollection(ws: Workspace, collection: CollectionId) {
 export function forgetCollection(ws: Workspace, collection: CollectionId) {
   if (ws.cut?.collection === collection) ws.cut = null
   ws.collections = ws.collections.filter((other) => other.id !== collection)
-  ws.revokeScripts(collection)
   ws.trees.delete(collection)
 }
 

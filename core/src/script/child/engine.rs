@@ -150,6 +150,7 @@ fn end<'js>(
                 let json = serde_json::to_string(&response).unwrap_or_default();
                 settle.call::<_, ()>((id, json))
             }
+            Some(Reply::Skipped) => settle.call::<_, ()>((id, "null")),
             Some(Reply::Refused { code, text }) => settle.call::<_, ()>((id, text, code)),
             // Attendus ailleurs, voir `Bridge::module` et `pac`.
             Some(Reply::Module { .. } | Reply::Addresses(_)) => Ok(()),

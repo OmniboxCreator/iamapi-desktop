@@ -123,7 +123,7 @@
       <button type="button" class="alert warn" data-tip={t(ws.settings.verifyTls ? 'ui.request.unverified_text' : 'ui.request.unverified_all_text')} onclick={() => (ws.settings.verifyTls ? (ws.requestTab = 'settings') : showSettings(ws, 'sending'))}><Icon name="unlock" /><span class="names">{t('ui.request.unverified')}</span></button>
     {/if}
     {#if context.preview?.ignored?.some(item => item !== 'externalSecrets')}
-      {const enabled = $derived(!!ws.scriptScope(doc))}
+      {const enabled = $derived(ws.playsScripts(doc))}
       <button type="button" class={['alert', { warn: !enabled }]} onclick={() => (ws.requestTab = 'scripts')}>
         <Icon name={enabled ? 'check' : 'alert'} /><span class="names">{t(enabled ? 'ui.scripts.active' : 'ui.scripts.skipped')}</span>
       </button>

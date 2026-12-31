@@ -2,6 +2,7 @@
 // Deux réalisations : `tauri.ts` (commandes Rust) et `fake.ts` (faux cœur, développement et tests).
 
 import type {
+  AllowedServer,
   AppEvent,
   Collection,
   CollectionId,
@@ -208,9 +209,17 @@ export interface Commands {
   filesPick(args: { doc: DocId; many: boolean }): Promise<Array<string>>
   /** Après `request.file_outside` : question du système, posée par Rust. Vrai si ce fichier est autorisé. */
   filesAllow(args: { doc: DocId; revision: number }): Promise<boolean>
-  /** Portée, nom et serveur. Aucune valeur du coffre. */
-  secretServers(args: { collection: CollectionId }): Promise<Array<[string, string, string]>>
-  serverRevoke(args: { collection: CollectionId; scope: string; name: string; server: string }): Promise<void>
+  /**
+   * Question du système, posée par Rust : jouer les scripts de cette collection, et avec `modules` leur laisser lire ses fichiers.
+   * Vrai si l'utilisateur accepte. `collectionChanged` dit l'accord en cours.
+   */
+  scriptsAllow(args: { collection: CollectionId; modules: boolean }): Promise<boolean>
+  /** Retire cet accord et oublie les variables écrites par les scripts. `modules` : retire seulement la lecture des fichiers. */
+  scriptsForget(args: { collection: CollectionId; modules: boolean }): Promise<void>
+  /** Serveurs acceptés pour les scripts, puis pour chaque secret. Aucune valeur du coffre. */
+  secretServers(args: { collection: CollectionId }): Promise<Array<AllowedServer>>
+  /** `rank` et `shown` : la ligne affichée. `ui.doc_stale` si elle a changé depuis. */
+  serverRevoke(args: { collection: CollectionId; rank: number; shown: AllowedServer }): Promise<void>
   /** Retire un accord. `file` : rang dans `Collection.allowedFiles`. */
   filesForget(args: { collection: CollectionId; file: number; certificate: boolean }): Promise<void>
   /**
@@ -284,8 +293,8 @@ export interface Commands {
     confirmed: Array<Write>
     insecure: boolean
     allowMissing: boolean
-    /** Seule collection dont les scripts sont autorisés pour cet envoi. */
-    scripts: string | null
+    /** Ce que montre l'écran : les scripts de la collection jouent, ou non. Si l'accord dit autre chose, `ui.doc_stale`. */
+    scripts: boolean
     answers: Array<[string, string]>
   }): Promise<Exchange>
   /**
@@ -293,6 +302,8 @@ export interface Commands {
    * identifiant annulé avant d'être connu, et refuse alors l'envoi à son arrivée.
    */
   sendCancel(args: { send: SendId }): Promise<void>
+  /** Une valeur par nom de `sendQuestion`, dans l'ordre. `null` : l'utilisateur renonce, et l'envoi est rejeté avec `ui.cancelled`. */
+  sendAnswer(args: { send: SendId; values: Array<string> | null }): Promise<void>
 
   // ---- Lire une réponse
 

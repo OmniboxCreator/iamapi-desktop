@@ -1,5 +1,7 @@
 //! Essais de la coquille, sans fenêtre : un système factice, un dossier temporaire, jamais le vrai trousseau.
 
+pub use bench::child;
+
 mod accepting;
 mod agreeing;
 mod agreement;
@@ -35,6 +37,7 @@ mod responses;
 mod rights;
 mod routes;
 mod saving;
+mod scripted;
 mod secrets;
 mod sending;
 mod servers;

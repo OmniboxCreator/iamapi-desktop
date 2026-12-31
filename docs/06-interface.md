@@ -40,7 +40,7 @@ Ajouts que l'interface a demandés à ce qui existait.
 
 ## 3. Commandes et événements
 
-80 commandes, plus `start`. Toutes peuvent rejeter avec un `Failure`. La colonne « Appuis » reprend les marques ci-dessus. « Particularités » dit ce que la signature ne dit pas.
+83 commandes, plus `start`. Toutes peuvent rejeter avec un `Failure`. La colonne « Appuis » reprend les marques ci-dessus. « Particularités » dit ce que la signature ne dit pas.
 
 | Commandes | Appuis | Particularités |
 |---|---|---|
@@ -72,12 +72,13 @@ Ajouts que l'interface a demandés à ce qui existait.
 | `variables_list` | R, E (`vars`) | Une fois par changement de contexte, pas à chaque frappe. Vaut pour les quatre sortes de documents. **Dossier, collection** : ce que verrait une requête posée là, donc l'environnement actif passe avant la collection. **Environnement** : les siennes, celles de ses parents (`extends`) et de la collection, qu'il soit l'actif ou non. `origin.path` vaut `null` pour le document affiché, quelle que soit sa sorte. `written` : la valeur telle qu'écrite, `null` si elle est secrète. `value` est résolue : la réenregistrer effacerait les `{{…}}` qu'elle cite. Un parent absent ou une boucle rejette avec `run.environment_parent` ou `run.environment_cycle` : l'éditeur les montre sous « Hérite de » |
 | `variable_save`, `secret_forget` | S, E (`vault`) | Cible : `null` pour le document affiché, sinon un de ceux dont il hérite, désigné par son chemin. Un dossier sans `folder.yml` en reçoit un, avec `auth: inherit`. Une variable déjà déclarée se remplit là où elle l'est. Écrit tout de suite dans le fichier cible. Rust impose le coffre pour un nom déjà secret ou un champ sensible, quoi que dise `secret`. D'une valeur typée ou à variantes, seul le texte de la variante choisie change. **Deux lignes du même nom : une seule change, celle que le cœur emploie** (`Scopes::add`) : active, la dernière secrète, sinon la dernière. Une ligne décochée garde souvent une valeur à reprendre : elle n'est jamais touchée, et si le nom n'a qu'elle, une ligne active s'ajoute. `ui.name_taken` refuse d'écraser au coffre le secret d'une ligne décochée : l'écran prend un autre nom. `ui.doc_draft_open` si la cible a un brouillon : l'enregistrer d'abord |
 | `secret_reveal`, `secret_copy` | R, E (`vault`) | Une valeur par appel. `secret_copy` ne la fait pas passer par la webview |
-| `secret_servers` | R, E (`vault`) | Renvoie la portée, le nom du secret et chaque serveur autorisé pour cette collection |
-| `server_revoke` | S, E (`vault`) | Retire l’accord pour ce secret et ce serveur |
+| `secret_servers`, `server_revoke` | A, E (`vault`) | Serveurs acceptés pour les secrets et pour les scripts de la collection (D-SEC-07), secrets masqués dans leurs noms. Le retrait cite le rang et le texte montré : une liste qui a changé entre-temps ne fait pas retirer le voisin. Retiré, le serveur redemande un accord au prochain envoi |
+| `scripts_allow`, `scripts_forget` | A | L'accord donné aux scripts d'une collection, avec ou sans lecture de ses modules. `scripts_allow` pose la question du système et rend la réponse ; rien n'en est écrit sur le disque. Voir section 7 |
 | `vault_unlock` | E (`vault`) | Ouvre, ou crée si `canCreate`. Un trousseau en panne est d'abord interrogé de nouveau : s'il répond, il ouvre, quelle que soit la phrase. Refusé dans tout autre état : le trousseau passe d'abord, la webview ne choisit pas la clé à sa place |
 | `token_read`, `token_fetch`, `token_forget` | O | Aussi pour un dossier ou la collection, où cette authentification se règle le plus souvent : le jeton qu'emploierait une requête posée là. Navigateur du système, adresse relue par l'analyseur : `http` ou `https`, un hôte, aucun identifiant, sinon `oauth.url_scheme`. Retour en `http` vers cette machine seulement (`127.0.0.1`, `[::1]`, `localhost`), sinon `oauth.callback_url`. `state` toujours complété d'une part aléatoire et vérifié ; PKCE coupé par le fichier : signalé. Écoute sur la boucle locale, fermée après usage. Un navigateur qui ne se lance pas n'arrête pas la demande : l'écoute continue, et l'adresse se copie |
 | `authorization_copy` | O, A | Pendant la phase `authorize` d'un envoi ou d'une demande de jeton : l'adresse ouverte dans le navigateur va au presse-papiers, hors historique, sans passer par la webview. Elle porte `state` et, si PKCE est `plain`, le vérificateur lui-même. `ui.cancelled` si cette demande n'attend plus |
 | `request_send`, `send_cancel` | R, C, O, E (`net`) | Voir section 7 |
+| `send_answer` | R | Réponse à `sendQuestion` : une valeur par nom, dans l’ordre. `null`, ou un compte faux, rejette l’envoi avec `ui.cancelled`. Arrivée trop tard, elle ne fait rien |
 | `response_view`, `response_rows`, `response_fold`, `response_search`, `response_copy` | A, V, E (`Redactor`) | Voir section 5. `response_search` rejette avec `ui.cancelled` quand une autre l'arrête dans la même vue : l'écran redemande la sienne si c'est encore la dernière tapée, car deux commandes n'arrivent pas toujours dans l'ordre |
 | `response_save`, `response_open_html`, `response_reveal_headers`, `response_reopen`, `response_clear` | A | `response_save` copie de fichier à fichier, sans passer par la webview. Nom proposé construit par Rust : dernier élément du chemin, sans caractère de contrôle ni d'inversion, sans nom réservé, longueur bornée, extension du type reconnu et jamais exécutable ; un secret reconnu dans ce chemin n'y passe pas. Sous Windows, marque Internet (`Zone.Identifier`). Refusé par le disque : `ui.response_unsaved`, et le fichier qui existait est intact. `response_open_html` : `ui.view_too_large` au-delà des limites de la section 10, `ui.preview_refused` si le système n'ouvre pas la fenêtre. `response_reopen` dit quel onglet montre un envoi passé, rouvert depuis « Derniers envois » : la réponse porte encore l'identifiant d'un document peut-être fermé, et Rust ne saurait ni la garder, ni retirer sa vue avec l'onglet |
 | `cookies_list`, `cookie_reveal`, `cookie_save`, `cookies_delete` | C | Un bocal par collection, un autre pour les requêtes sans collection : une requête reçue par Git ne profite pas de la session d'une autre. RFC 6265bis : domaine, chemin, `Secure`, préfixes `__Host-` et `__Secure-`, suffixes publics refusés, nombre et taille plafonnés ; après une redirection vers un autre site, ni `Strict`, ni `Lax` hors GET, HEAD, OPTIONS et TRACE. `CookieKey.domain` commence par un point si le cookie vaut aussi pour les sous-domaines : sans lui, deux cookies distincts auraient la même clé. En mémoire seulement. `shortcut: cookies et jetons perdus à la fermeture, les garder quand F-SEC-06 ou F-AUTH-10 les chiffrera` |
@@ -92,6 +93,7 @@ Ajouts que l'interface a demandés à ce qui existait.
 | `variablesChanged` | valeur, environnement ou brouillon d'un parent changé | relit variables, aperçu et jeton |
 | `vaultChanged` | ouvert, verrouillé, indisponible | barre d'état, question de phrase de passe |
 | `sendProgress` | chaque phase d'un envoi | étapes en cours |
+| `sendQuestion` | une requête qu'un script appelle (`bru.runRequest`) cite des `{{?…}}` : l'aperçu de l'envoi ne pouvait pas les nommer | demande chaque valeur, avec le chemin de cette requête, une fois finie la question déjà posée ; puis `send_answer` |
 | `importProgress` | cinq fois par seconde, tant qu'un import s'écrit | fichiers écrits, et « Annuler l'import » à la place d'« Annuler » |
 | `backgroundFailure` | surveillance arrêtée, brouillon non gardé (`ui.draft_storage`), secrets restés à l'original (`ui.secrets_left`), purge impossible | bandeau, l'application continue |
 | `closing` | fermeture demandée | confie les dernières frappes, puis `appQuit`, sauf si le coffre n'a pas pris une valeur qui ne vit que dans son champ. Rust compte alors, ces frappes comprises, les valeurs qui ne vivent qu'en mémoire (coffre fermé), et pose la question par un dialogue du système s'il en reste. Sans réponse au bout de 2 s (elle, ou un dossier qui ne répond pas), Rust demande s'il faut fermer quand même |
@@ -158,7 +160,7 @@ Prouvé par de vrais arrêts à un moment quelconque d'un renommage de dossier a
 
 - Le masquage passe en dernier et sur le texte entier. Par rangée ou par portion affichée, un secret à cheval sur deux morceaux échapperait. Recherche, repli et copie lisent la vue masquée. Changer d'environnement ne la démasque pas : elle garde les secrets de son envoi.
 - **Liste des secrets d'un envoi** : `Resolved::secrets`, plus les jetons d'accès, de renouvellement et d'identité, plus les cookies envoyés et reçus à chaque étape, et les signatures (`Exchange::cookies`). Tous les textes d'`Exchange` y passent : adresse, redirections, raison, type de contenu, en-têtes. Test par valeur sentinelle sur l'`Exchange` sérialisé.
-- **Coût mesuré** (version optimisée, worker i5-9400F partagé, JSON généré, médiane de 5), vue mise en forme et masquage compris, avec 0, 5 et 50 secrets : 140, 197 et 187 ms pour 10 Mo ; 1,4, 1,9 et 2,0 s pour 100 Mo. Pic ajouté : 3 Mo au plus. Cent rangées au hasard : 0,03 ms ; replier la racine : 16 ms à 10 Mo, 164 ms à 100 Mo ; chercher un mot rare : 43 et 433 ms. Construction du `Redactor` pour 64 Kio de secrets hostiles : 50 ms et 16 Mo au plus ; 231 ms et 23 Mo si la réponse annonce un jeu à plusieurs octets. Non mesuré sous Windows, ni à 500 Mo.
+- **Coût mesuré** (version optimisée, i5-9400F partagé, JSON généré, médiane de 5), vue mise en forme et masquage compris, avec 0, 5 et 50 secrets : 140, 197 et 187 ms pour 10 Mo ; 1,4, 1,9 et 2,0 s pour 100 Mo. Pic ajouté : 3 Mo au plus. Cent rangées au hasard : 0,03 ms ; replier la racine : 16 ms à 10 Mo, 164 ms à 100 Mo ; chercher un mot rare : 43 et 433 ms. Construction du `Redactor` pour 64 Kio de secrets hostiles : 50 ms et 16 Mo au plus ; 231 ms et 23 Mo si la réponse annonce un jeu à plusieurs octets. Non mesuré sous Windows, ni à 500 Mo.
 - **Fins de ligne** : la vue et la copie n'emploient que `\n` (`\r\n` et `\r` seul convertis après le masquage), sinon CodeMirror compterait d'autres lignes. « Enregistrer » garde les octets reçus.
 - **Type du corps** : un corps annoncé `text/plain` ou `text/html` qui commence comme du JSON sans défaut vaut `json` ; bien des serveurs oublient de l'annoncer.
 
@@ -227,15 +229,21 @@ Prouvé par de vrais arrêts à un moment quelconque d'un renommage de dossier a
 6. À signaler à côté du statut : `endUnconfirmed`, `discarded`, `tls.ignored`, `Exchange.proxySetAside` (le proxy saisi n'a pas servi, l'adresse est sur ce poste), `Exchange.scriptSkipped` (le script qui choisit le proxy n'a pas servi : la requête est partie sans lui), `redirects` et leurs en-têtes retirés, `Preview.ignored`. Une requête dont les scripts ne tournent pas encore ne part donc jamais sans le dire.
 7. « Envoyer une fois sans vérifier » ne vaut que pour l'hôte et le port cités par l'erreur `net.tls_*` que Rust vient de rendre pour ce document. Le serveur de jetons et toute autre étape restent contrôlés.
 
+**Scripts.** Ils ne jouent pas d’eux-mêmes. Depuis Scripts ou Tests, une case les permet pour une collection : `scripts_allow` pose la question du système et Rust retient la réponse en mémoire, jusqu’à la fermeture de l’application ; `scripts_forget` la retire, avec les variables qu’ils ont écrites et leurs serveurs. `Collection.scripts` dit `off`, `on` ou `modules` ; la webview ne donne aucun accord, `request_send` reçoit seulement `scripts: bool`, refusé s’il ne dit pas ce que Rust retient. L’aperçu ne les joue jamais, mais montre leurs variables gardées.
+
+Pendant un envoi, les scripts lisent les secrets de la collection et parlent au réseau (docs/05, « Scripts et réseau »). Ce qui pose une question du système, avant que rien ne parte :
+
+- un serveur jamais accepté pour les scripts de cette collection, qu’un script y envoie une requête (`ui.scripts.server_question`) ou que la requête préparée par eux y aille (`ui.scripts.request_question`) ;
+- sous un environnement protégé, chaque écriture d’un script, et la requête elle-même si les scripts en ont changé la méthode ou l’adresse (`ui.scripts.write_question`) ;
+- un script changé hors de l’application depuis qu’il a joué (`ui.scripts.changed_question`).
+
+Une question à la fois, et un refus vaut pour le reste de l’envoi, qui s’arrête (`ui.scripts.server_refused`). Les serveurs acceptés se lisent et se retirent avec ceux des secrets (`secret_servers`, `server_revoke`), rangés sous « Scripts de la collection ».
+
+Un échec avant le départ interrompt l’envoi (`ui.scripts.failed`). Après réception, l’onglet Résultats affiche les tests et erreurs de `Exchange.checks`, puis le journal des scripts (`console.log`, tableaux) de `Exchange.journal`, masqués, et la réponse reste consultable. Quand un script arrête l’envoi, la fin du journal suit le message. Au-delà de 1 000 résultats ou de 1 Mio, une ligne signale la coupure (`ui.scripts.limit`).
+
+Les variables que les scripts écrivent, de toutes les portées, restent en mémoire entre les envois de la même collection, sous le même environnement, même après un échec. Une valeur secrète reste masquée partout ; `variables_list` les montre avec l’origine `session`. Au-delà de 1 024 valeurs ou de 1 Mio, l’onglet Résultats signale `ui.scripts.runtime_limit` et garde les précédentes.
+
 OAuth 2.0 : sans jeton valide, `request_send` en demande un (phase `authorize`) puis envoie. La clé du cache réunit collection, environnement, empreinte de la configuration résolue et portée : changer d'environnement ne peut pas ressortir l'ancien jeton (D-AUTH-01).
-
-### Scripts et tests
-
-L’autorisation des scripts vaut pour la collection pendant la session. La lecture des modules locaux nécessite un accord supplémentaire. Un script peut lire les en-têtes et le corps de la requête préparée, modifier l’envoi et consulter la réponse.
-
-- `ui.scripts.failed` indique qu’un script a interrompu l’envoi.
-- `ui.scripts.runtime_limit` indique que les variables de session dépassent 1 Mio ou 1 024 noms. Les modifications de cet envoi sont écartées.
-- `ui.scripts.limit` signale un résultat tronqué à 1 000 entrées ou 1 Mio par envoi.
 
 ## 8. Erreurs, fils, accord des types
 
@@ -527,7 +535,7 @@ Le style de la maquette vaut pour tout ; ses fonctions des phases suivantes ne s
 | Phase | Se branche sur |
 |---|---|
 | 3 | « Derniers envois » et « Chronologie » existent déjà pour la session en cours, parce que la maquette les montre. Il reste l'historique sur disque (F-RESP-14, `history_*`), le détail de chaque étape et les filtres (F-RESP-11, 12, `Exchange.hops`). Autres authentifications : formes de plus dans `Auth`. Certificats et proxys : `settings_save` |
-| 4 | Onglets « Scripts » et « Tests » : `runtime` du document, `Exchange.tests`. `Ignored` perd ses valeurs une à une. `{{$guid}}` : d'ici là, variable sans valeur |
+| 4 | Onglets « Scripts » et « Tests » : `runtime` du document, `Exchange.checks`. `Ignored` perd ses valeurs une à une. `{{$guid}}` : d'ici là, variable sans valeur |
 | 5 | Exécution en série : `run_*`, sur le même canal |
 | 6 | Insomnia, OpenAPI : `ImportKind` de plus. Extraits et cURL : `export_*`, à partir de la même requête résolue. JSONPath : filtre de `response_view` |
 | 7 | GraphQL, gRPC, WebSocket : `DocKind` inchangé, blocs de plus dans `RequestFile`. D'ici là, leurs fichiers s'ouvrent en texte |
@@ -536,30 +544,17 @@ Le style de la maquette vaut pour tout ; ses fonctions des phases suivantes ne s
 
 ## 16. Construire, voir, vérifier
 
-Tout s'exécute sur le worker, depuis la racine du dépôt : `app/` lit les textes de `locales/`.
+Depuis la racine du dépôt : `app/` lit les textes de `locales/`.
 
 | But | Commande |
 |---|---|
-| Toutes les vérifications, en moins de 3 minutes | `scripts/w . app/scripts/verifier` |
-| Captures des états, dans `app/sorties/captures/`, et de chaque écran en trois vues, dans `app/sorties/ecrans/` | `scripts/w . 'cd app && npm run build:fake && npx playwright test --project=captures'` |
+| Types et logique | `cd app && npm ci && npm run check && npm test` |
 | Essayer dans un navigateur, avec le faux cœur | `cd app && npm ci && npm run demo`, puis `http://127.0.0.1:4173/` |
-| Vraie fenêtre WebKitGTK, photographiée | `scripts/w . 'cd app && scripts/fenetre demo sorties/captures/webkitgtk.png'` |
-| Coquille Tauri : `clippy` et tests | `scripts/w . 'cd app && npm run build && cd src-tauri && cargo clippy --all-targets -- -D warnings && cargo test'` |
-| Vraie application, au clavier : créer, renommer, déplacer, jeter avec un brouillon et des secrets, tuée pendant un renommage | `scripts/w . 'cd app && npx tauri build --no-bundle && (cd src-tauri && cargo test --no-run) && scripts/affichage scripts/essai-gestes <exécutable> <exécutable des essais> sorties/captures/gestes'` |
-| Vraie application, au clavier : ouvrir, taper, `kill -9`, retrouver, enregistrer, dossier retiré puis remis | `scripts/w . 'cd app && npx tauri build --no-bundle && scripts/affichage scripts/essai $CARGO_TARGET_DIR/release/iamapi sorties/captures/essai'` |
-| Vraie application : coffre sans trousseau, secret, protection, collection modifiée, copie, dossier injoignable | `scripts/w . 'cd app && npx tauri build --no-bundle && scripts/affichage scripts/essai-organiser $CARGO_TARGET_DIR/release/iamapi sorties/captures/essai-organiser'` |
-| Vraie application : fichiers joints, OAuth 2.0, réglages, certificat, complétion, un fichier YAML comparé avant et après | `scripts/w . 'cd app && npx tauri build --no-bundle && scripts/affichage scripts/essai-composer $CARGO_TARGET_DIR/release/iamapi sorties/captures/essai-composer'` |
-| Vraie application : envoyer, sous Linux puis sous Windows ; mêmes octets que `iamapi run`, fichier et environnement protégé, jeton, certificat, annulation, connexions relevées | `scripts/w . 'cd app && npx tauri build --no-bundle && scripts/affichage scripts/essai-envoyer …'` (l'en-tête du script dit ses arguments) ; `app/scripts/essai-windows <captures> envoyer` |
-| Vraie application : lire une réponse de 100 Mo, envois qui se croisent, pages hostiles dans l'aperçu, secret du coffre répété par le serveur, arrêts brutaux, blocages mesurés. Exécutable d'essai : l'application livrée, plus la commande `essai_note`, que la livrée n'a pas | `scripts/w . 'cd app && IAMAPI_ESSAI=1 npx tauri build --no-bundle --config src-tauri/essai.conf.json && AVEC_SUDO=1 scripts/affichage scripts/essai-reponse $CARGO_TARGET_DIR/release/iamapi sorties/captures/reponse'` ; `app/scripts/essai-windows <captures> reponse` |
-| Vraie application : réglages appliqués, annulés, retrouvés, mot de passe du proxy au coffre, `reglages.json` relu à chaque geste | `scripts/w . 'cd app && npx tauri build --no-bundle && scripts/affichage scripts/essai-regler $CARGO_TARGET_DIR/release/iamapi sorties/captures/essai-regler'` |
-| Vraie application : import Postman annulé, refait dans une collection, tué au milieu, curl collé, identité changée ; puis l'import et la commande collée envoyés à des serveurs locaux, et un import annulé pendant l'envoi d'une de ses requêtes | `scripts/w . 'cd app && npx tauri build --no-bundle && (cd src-tauri && cargo test --no-run) && scripts/affichage scripts/essai-importer <exécutable> <exécutable des essais> sorties/captures/essai-importer'` |
-| Vraie application, premier usage réel : une collection Postman qui demande un jeton à un serveur OpenAM (Basic, en-têtes ajoutés ; formulaire, paramètres dans l'adresse, puis OAuth 2.0 « Identifiants du client ») | `app/scripts/essai-openam <exécutable> [dossier de captures]` |
-| Parcours sur un bureau Windows, celui du worker ou de la VM : ouvrir, taper, arrêt brutal, connexions ; ou import, avec `PARCOURS=essai-importer` | `app/scripts/essai-windows <dossier de captures>`, depuis ubuntudev ; `BUREAU=win-worker` ou `win10-vm` impose la machine |
-| Blocages de la vraie webview pendant l'import de 10 000 requêtes : 50 ms au plus sous WebView2 pour le plan, le premier après un lancement compris ; à lire seulement sous WebKitGTK, qui dessine ici sans carte graphique | `PARCOURS=mesurer-import app/scripts/essai-windows <dossier de captures>`, depuis ubuntudev ; `scripts/w . 'cd app && IAMAPI_MESURE=1 npx tauri build --no-bundle && scripts/affichage scripts/mesurer-import $CARGO_TARGET_DIR/release/iamapi'` |
-| Tests de la coquille sous Windows | `app/scripts/tests-windows`, depuis ubuntudev |
-| Taille de l'exécutable, temps jusqu'à la première image | `scripts/w . 'cd app && scripts/affichage scripts/premiere-image $CARGO_TARGET_DIR/release/iamapi'` |
+| Parcours et mesures dans Chrome | `cd app && npm run build:fake && npx playwright test` |
+| Coquille Tauri : `clippy` et tests | `cargo build -p iamapi-cli && export IAMAPI_TEST_CHILD="$PWD/target/debug/iamapi"`, puis `cd app && npm run build && cd src-tauri && cargo clippy --all-targets -- -D warnings && cargo test` |
+| Cœur et commande | `bash scripts/corpus && cargo test --workspace` |
 
-- `verifier` enchaîne types, logique (vitest), constructions, parcours Playwright, puis mesures de fluidité, jouées seules. Le serveur de test pose la CSP lue dans `tauri.conf.json`, avec un nonce neuf par page. Chaque parcours échoue sur une erreur JavaScript, un refus de la CSP, une requête hors de la page ou un focus tombé sur la page après un geste. La logique des gestes et de la fenêtre se teste avec un cœur factice (`lib/state/testing.ts`).
+- Le serveur de test pose la CSP lue dans `tauri.conf.json`, avec un nonce neuf par page. Chaque parcours échoue sur une erreur JavaScript, un refus de la CSP, une requête hors de la page ou un focus tombé sur la page après un geste. La logique des gestes et de la fenêtre se teste avec un cœur factice (`lib/state/testing.ts`).
 - Les seuils de 50 ms y sont mesurés dans Chrome, sans affichage : ce n'est une preuve ni pour WebKitGTK ni pour WebView2. L'import de 10 000 requêtes, lui, se mesure dans les vraies webviews (`mesurer-import`) : construite avec `IAMAPI_MESURE=1`, la page dit chacun de ses blocages au journal. Relevé du 25/12/2026, trois tours : aucun blocage au-dessus de 30 ms pour le plan de 10 000 requêtes, premier rapport affiché depuis le lancement ou non ; dans une VM occupée par d'autres essais, 31 à 67 ms selon le tour, pour 58 à 76 ms avant. Le rapport se monte pour cela en trois fois, à une image d'écart : le cadre, la liste, les secrets. L'arbre qui suit l'écriture retient encore la page 39 à 119 ms.
 - La coquille livre toutes les commandes. La version de démonstration (`IAMAPI_DEMO=1`, autre identifiant, autre dossier de données) montre tout, avec le faux cœur.
-- Les commandes sont des fonctions sur `Shell` (`app/src-tauri/src/shell.rs`), sans Tauri : ses tests jouent un bureau et un trousseau factices, sur un dossier temporaire. Rien ne remplace le dialogue du système dans l'exécutable : `essai` et `essai-windows` y tapent un chemin.
+- Les commandes sont des fonctions sur `Shell` (`app/src-tauri/src/shell.rs`), sans Tauri : ses tests jouent un bureau et un trousseau factices, sur un dossier temporaire.

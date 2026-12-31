@@ -9,8 +9,8 @@ use iamapi_core::error::{Code, Error, Result};
 use iamapi_core::net::{Client, ClientOptions};
 use iamapi_core::request::{Defaults, Proxy};
 use iamapi_core::script::{
-    Content, DEFAULT_TIMEOUT, Failure, Host, Incoming, Job, Origin, Outcome, Outgoing, Request,
-    Response, Runner, Scope, Script, Variable,
+    Change, Content, DEFAULT_TIMEOUT, Failure, Host, Incoming, Job, Origin, Outcome, Outgoing, Ran,
+    Request, Response, Runner, Scope, Script, Variable,
 };
 use iamapi_core::store::RelPath;
 use iamapi_core::vault::Secret;
@@ -158,7 +158,18 @@ struct Network {
 }
 
 impl Host for Network {
-    async fn run_request(&self, path: String) -> Result<Incoming> {
+    async fn run_request(&self, path: String, _: Vec<Change>) -> Ran {
+        self.named_request(path).await.into()
+    }
+
+    async fn send(&self, request: Outgoing) -> Result<Incoming> {
+        let resolved = request.resolve(&self.defaults)?;
+        Incoming::send(&self.client, &resolved, None, &|_| {}).await
+    }
+}
+
+impl Network {
+    async fn named_request(&self, path: String) -> Result<Incoming> {
         // Une requête de quelques octets peut faire charger plusieurs Mio de YAML.
         let _slot = self
             .named
@@ -174,11 +185,6 @@ impl Host for Network {
             tokio::task::spawn_blocking(move || Outgoing::named(&root, &path, &defaults))
                 .await
                 .map_err(|_| Error::new(Code::ScriptEngine, []))??;
-        Incoming::send(&self.client, &resolved, None, &|_| {}).await
-    }
-
-    async fn send(&self, request: Outgoing) -> Result<Incoming> {
-        let resolved = request.resolve(&self.defaults)?;
         Incoming::send(&self.client, &resolved, None, &|_| {}).await
     }
 }
@@ -223,9 +229,11 @@ fn results(outcome: &Outcome, console: &Console) -> u8 {
     }
     let failures = outcome.rejections.iter().chain(&outcome.failure);
     failures.for_each(|failure| explain(failure, console));
-    let is_good =
-        outcome.failure.is_none() && outcome.tests.iter().all(|test| test.failure.is_none());
-    if is_good { RECEIVED } else { FAILED }
+    if outcome.has_failed() {
+        FAILED
+    } else {
+        RECEIVED
+    }
 }
 
 fn explain(failure: &Failure, console: &Console) {

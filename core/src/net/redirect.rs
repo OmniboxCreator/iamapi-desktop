@@ -8,7 +8,7 @@ use super::sign::Signature;
 use crate::cookies::{self, Jar, SiteContext};
 use crate::error::{Code, Error, Result};
 use crate::request::url::without_pairs;
-use crate::request::{Header, HeaderOrigin, Resolved};
+use crate::request::{Body, Header, HeaderOrigin, Resolved};
 use percent_encoding::{CONTROLS, percent_encode};
 use url::{Url, form_urlencoded};
 use zeroize::Zeroizing;
@@ -174,7 +174,8 @@ pub(super) fn keep_secrets(step: &Step, next: &Step, request: &Resolved) -> Resu
         return Ok(());
     }
     let has_header = next.headers.iter().any(is_sensitive);
-    let body = request.body_servers.iter().filter(|_| next.has_body);
+    let has_body = next.has_body && !matches!(request.body, Body::Empty);
+    let body = request.body_servers.iter().filter(|_| has_body);
     let headers = request.header_servers.iter().filter(|_| has_header);
     let is_accepted = |servers: &Vec<String>| servers.iter().any(|one| covers(one, &to));
     match body.chain(headers).all(is_accepted) {

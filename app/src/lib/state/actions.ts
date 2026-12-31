@@ -8,7 +8,6 @@ import { failureText, t } from '../i18n.svelte'
 import { placeOf, readAt, writeAt } from '../places'
 import { asSecret, employedAt, withText } from '../variables'
 import { mayWrite, tokenSubject } from './compose'
-import { cancelChoice } from './dialogs.svelte'
 import { authKind } from './contexts.svelte'
 import { requestFile, type Workspace } from './workspace.svelte'
 import type { OpenDocument } from './documents.svelte'
@@ -32,7 +31,7 @@ export async function send(ws: Workspace, { insecure = false, allowMissing = fal
     return focusAddress()
   }
   const environment = ws.environmentOf(doc)
-  const scripts = ws.scriptScope(doc)
+  const scripts = ws.playsScripts(doc)
   // En production, la confirmation doit citer l’adresse déjà complétée.
   if (environment?.protected) await ws.contexts.preview(doc)
   const answers = environment?.protected ? await askValues(ws, doc) : []
@@ -72,15 +71,9 @@ async function askValues(ws: Workspace, doc: OpenDocument) {
   const content = missing.length ? JSON.stringify(doc.content) : null
   for (const { name, secret } of missing) {
     if (secret || !name.startsWith('?') || !name.slice(1).trim()) continue
-    const answer = await ws.dialogs.askMore({
-      title: t('ui.send.prompt'),
-      text: t('ui.send.prompt_help'),
-      input: { label: name.slice(1), value: '', check: (text) => text ? '' : t('ui.secret.empty') },
-      choices: [cancelChoice(), { id: 'continue', label: t('ui.send.continue'), style: 'strong' }],
-      initial: 'continue',
-    })
-    if (answer?.choice !== 'continue') return null
-    answers.push([name, answer.text])
+    const value = await ws.dialogs.askValue(name)
+    if (value === null) return null
+    answers.push([name, value])
   }
   if (answers.length && content !== JSON.stringify(doc.content)) {
     ws.say('ui.doc_stale')
@@ -166,7 +159,7 @@ export function targetFor(ws: Workspace, doc: OpenDocument, missing: Missing | n
 
 export function targetName(ws: Workspace, target: VariableTarget | Origin): string {
   if (target && typeof target === 'object') {
-    if (target.level === 'global') return t('ui.origin.global')
+    if (target.level === 'global' || target.level === 'session') return t(`ui.origin.${target.level}`)
     target = target.path
   }
   if (target === null) return t(`ui.this.${ws.doc?.kind ?? 'request'}`)

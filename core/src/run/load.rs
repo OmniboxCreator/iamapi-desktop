@@ -63,7 +63,8 @@ pub(super) fn load(
 ) -> Result<Context> {
     let mut loader = Loader {
         pending_secrets: Vec::new(),
-        inputs: scripted.then(|| super::hooks::Inputs::new(target)),
+        inputs: super::hooks::Inputs::new(target),
+        scripted,
         source,
         scopes: Scopes::default(),
         ignored: BTreeSet::new(),
@@ -90,7 +91,8 @@ pub(super) fn load(
     let request = loader.request(target);
     Ok(Context {
         pending_secrets: loader.pending_secrets,
-        inputs: loader.inputs,
+        inputs: Some(loader.inputs),
+        touched: super::Touched::default(),
         collection,
         folders,
         request,
@@ -116,7 +118,9 @@ fn own_scope(target: &Target) -> String {
 
 struct Loader<'s> {
     pending_secrets: Vec<super::PendingSecret>,
-    inputs: Option<super::hooks::Inputs>,
+    inputs: super::hooks::Inputs,
+    /// Des scripts vont jouer : rien de ce qui les écrit ne doit être illisible.
+    scripted: bool,
     source: &'s dyn Source,
     scopes: Scopes,
     ignored: BTreeSet<Ignored>,
@@ -316,7 +320,7 @@ impl Loader<'_> {
         }
         issues.into_iter().find(|issue| {
             is_sent(file, issue)
-                || (self.inputs.is_some()
+                || (self.scripted
                     && [
                         "/runtime/scripts",
                         "/request/scripts",
@@ -344,9 +348,6 @@ impl Loader<'_> {
 
     /// À appeler du niveau le plus éloigné au plus proche.
     fn declare(&mut self, origin: Origin, scope: &str, variables: &[Variable]) {
-        if let Some(inputs) = &mut self.inputs {
-            inputs.declare(&origin, variables);
-        }
         for variable in model::active(variables) {
             let (is_secret, kind) = match &variable.content {
                 VariableContent::Secret(kind) => (true, *kind),
@@ -360,10 +361,13 @@ impl Loader<'_> {
             declared.kind = kind;
         }
         let vars = vars::from_model(variables, |name| self.secret(scope, name));
+        let first = self.inputs.variables.len();
+        self.inputs.declare(&origin, variables, &vars);
         if self.vault.borrow().is_some() {
-            for variable in model::active(variables) {
+            for (rank, variable) in model::active(variables).enumerate() {
                 if let VariableContent::Secret(kind) = variable.content {
                     self.pending_secrets.push(super::PendingSecret {
+                        input: first + rank,
                         scope: scope.to_owned(),
                         name: variable.name.to_string(),
                         origin: origin.clone(),

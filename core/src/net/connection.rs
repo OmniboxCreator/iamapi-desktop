@@ -483,7 +483,7 @@ impl Connection {
         drop(marks);
         self.timings.send = sent_at.saturating_duration_since(started);
         self.timings.wait = first_byte.saturating_duration_since(sent_at);
-        let head = Head::new(&response, self.probe.discarded(response.headers()));
+        let head = Head::new(&response, self.probe.received(response.headers()));
         Ok(Answer {
             head,
             inner: response,

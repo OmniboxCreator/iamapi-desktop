@@ -11,7 +11,7 @@
 //! - **Un script, un moteur neuf** (D-SCR-03). Rien ne passe d'un script au suivant, sauf ce que rapporte [`Outcome`] et que
 //!   l'appelant redonne.
 //! - **Accès aux secrets.** L’appelant décide des valeurs remises au moteur et des envois acceptés par [`Host`].
-//!   Les scripts de [`crate::run`] ne reçoivent aucune variable du coffre et leurs envois secondaires sont refusés.
+//!   Voir [`crate::run::Hooks`] pour ceux d'un envoi.
 
 mod child;
 mod chooser;
@@ -27,6 +27,7 @@ mod wire;
 
 pub use child::serve_if_child;
 pub(crate) use chooser::{Chooser, Visit};
+pub(crate) use modules::mention;
 pub use parent::Runner;
 pub(crate) use relay::too_large;
 
@@ -37,6 +38,7 @@ use crate::store::RelPath;
 use crate::vault::Secret;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use std::collections::HashSet;
 use std::path::PathBuf;
 use std::time::Duration;
 
@@ -47,6 +49,9 @@ pub const MAX_BODY: usize = 16 << 20;
 /// Journal : octets et lignes. Autant, à part, pour les tests et leurs noms : un journal plein n'en fait perdre aucun.
 pub const MAX_JOURNAL: usize = 1 << 20;
 pub const MAX_LINES: usize = 10_000;
+/// Octets des valeurs secrètes écrites par un script. Préparer leur masquage a un coût, voir `MAX_COOKIES` de `net` : au-delà, plus rien de
+/// ce qu'il dit n'est montré.
+pub(crate) const MAX_SECRETS: usize = 64 << 10;
 /// Envois et minuteries en attente, réunis.
 pub const MAX_PENDING: usize = 256;
 /// Nom, message ou pile d'une erreur, en octets. Au-delà, « … » seul : coupé, un secret ne se reconnaîtrait plus.
@@ -109,6 +114,22 @@ pub struct Variable {
     pub value: Content,
 }
 
+/// Noms secrets de ces variables. Une partie d'un secret, `cred.password`, l'est aussi.
+pub(crate) struct SecretNames<'v>(HashSet<&'v str>);
+
+pub(crate) fn secret_names(variables: &[Variable]) -> SecretNames<'_> {
+    let secret = |one: &&Variable| matches!(one.value, Content::Secret(..) | Content::Missing);
+    let names = variables.iter().filter(secret).map(|one| &*one.name);
+    SecretNames(names.collect())
+}
+
+impl SecretNames<'_> {
+    pub fn has(&self, name: &str) -> bool {
+        let mut roots = name.match_indices('.').take_while(|(at, _)| *at <= 255);
+        self.0.contains(name) || roots.any(|(at, _)| self.0.contains(&name[..at]))
+    }
+}
+
 /// De la plus forte à la plus faible, comme [`crate::vars::Origin`]. Les dossiers n'en font qu'une, comme dans Bruno.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum Scope {
@@ -169,9 +190,12 @@ pub struct Response {
     pub status: u16,
     pub reason: String,
     pub url: String,
+    /// Sous les noms qu'a écrits le serveur.
     pub headers: Vec<(String, String)>,
     /// Au-delà de [`MAX_BODY`], d'après sa longueur ou `body_size`, le script lève une erreur en le lisant : inutile alors de le donner.
     pub body: String,
+    /// Voir [`Incoming::bytes`].
+    pub bytes: Option<String>,
     pub body_size: u64,
     /// Ligne de statut et en-têtes.
     pub head_size: u64,
@@ -187,17 +211,24 @@ pub struct Outgoing {
     pub url: String,
     pub headers: Vec<(String, String)>,
     pub body: Option<String>,
+    /// `body` est en base64 : des octets, pas un texte.
+    #[serde(default)]
+    pub is_base64: bool,
     /// En millisecondes.
     pub timeout: Option<u64>,
 }
 
 /// Réponse à un [`Outgoing`]. Voir [`Incoming::send`].
-#[derive(Clone, Serialize, Deserialize)]
+#[derive(Clone, Default, Serialize, Deserialize)]
 pub struct Incoming {
     pub status: u16,
     pub reason: String,
     pub headers: Vec<(String, String)>,
     pub body: String,
+    /// Octets reçus, en base64, quand `body`, relu en UTF-8, ne les rend pas : une image, un texte en ISO-8859-1.
+    pub bytes: Option<String>,
+    /// Adresse où une redirection a mené. Toujours là pour une requête appelée par `bru.runRequest`.
+    pub moved_to: Option<String>,
 }
 
 /// Ce qu'un script obtient de l'extérieur. Abandonner le futur doit arrêter l'envoi, comme pour [`crate::net::Client::send`].
@@ -206,9 +237,40 @@ pub struct Incoming {
 pub trait Host: Sync {
     fn send(&self, request: Outgoing) -> impl Future<Output = Result<Incoming>> + Send;
 
-    /// Le chemin vient de l’enfant. Seul un hôte autorisé à lire et envoyer une requête peut le résoudre.
-    fn run_request(&self, _path: String) -> impl Future<Output = Result<Incoming>> + Send {
-        std::future::ready(Err(Error::new(crate::error::Code::ScriptRestricted, [])))
+    /// Le chemin vient de l’enfant. Seul un hôte autorisé à lire et envoyer une requête peut le résoudre. `written` : ce que le script a
+    /// écrit jusqu'ici.
+    fn run_request(
+        &self,
+        _path: String,
+        _written: Vec<Change>,
+    ) -> impl Future<Output = Ran> + Send {
+        let refused = Err(Error::new(crate::error::Code::ScriptRestricted, []));
+        std::future::ready(Ran::from(refused))
+    }
+
+    /// Temps passé à attendre l'utilisateur, question en cours comprise. Il ne compte pas dans [`Job::timeout`].
+    fn waited(&self) -> Duration {
+        Duration::ZERO
+    }
+}
+
+/// Ce que rapporte une requête jouée par `bru.runRequest`. Pas de `Debug`.
+pub struct Ran {
+    /// `None` : un de ses scripts a demandé qu'elle ne parte pas.
+    pub answer: Result<Option<Incoming>>,
+    /// Ce que ses scripts ont changé parmi les variables que voit le script appelant.
+    pub changes: Vec<Change>,
+    /// Ce que sa réponse et ses variables peuvent répéter.
+    pub secrets: Vec<Secret>,
+}
+
+impl From<Result<Incoming>> for Ran {
+    fn from(answer: Result<Incoming>) -> Self {
+        Self {
+            answer: answer.map(Some),
+            changes: Vec::new(),
+            secrets: Vec::new(),
+        }
     }
 }
 
@@ -230,6 +292,31 @@ pub struct Outcome {
     pub request: Changes,
     /// Corps que `res.setBody` met à la place de celui reçu.
     pub body: Option<Value>,
+    /// Modules de la collection qu'il a chargés : leur place, et leur texte.
+    pub(crate) modules: Vec<(RelPath, String)>,
+}
+
+impl Outcome {
+    /// Arrêt, promesse rejetée que personne n'attendait, ou test en échec.
+    pub fn has_failed(&self) -> bool {
+        let has_failed_test = self.tests.iter().any(|test| test.failure.is_some());
+        self.failure.is_some() || !self.rejections.is_empty() || has_failed_test
+    }
+
+    /// Ce que le script demande est refusé après coup.
+    pub(crate) fn refused(origin: Origin, error: Error) -> Self {
+        let failure = Failure {
+            origin,
+            error,
+            message: String::new(),
+            trace: Vec::new(),
+            excerpt: Vec::new(),
+        };
+        Self {
+            failure: Some(failure),
+            ..Self::default()
+        }
+    }
 }
 
 pub struct Failure {
@@ -276,6 +363,7 @@ pub enum Level {
 }
 
 /// Variable écrite ou supprimée (`None`). Sa valeur est littérale.
+#[derive(Clone)]
 pub struct Change {
     pub scope: Scope,
     pub name: String,
@@ -311,6 +399,9 @@ pub struct Changes {
         skip_serializing_if = "Option::is_none"
     )]
     pub body: Option<Value>,
+    /// Au lieu de `body` : des octets, en base64.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub bytes: Option<String>,
     /// En millisecondes ; zéro : sans limite.
     pub timeout: Option<u64>,
     pub max_redirects: Option<u32>,

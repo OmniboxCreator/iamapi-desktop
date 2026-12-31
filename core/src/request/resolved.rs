@@ -50,6 +50,8 @@ pub struct Resolved {
     pub body_servers: Option<Vec<String>>,
     /// De même pour les en-têtes, authentification comprise, quand [`Settings::forward_auth`] les garde.
     pub header_servers: Option<Vec<String>>,
+    /// Elle porte un secret, où qu'elle aille, ce poste compris.
+    pub has_secret: bool,
 }
 
 #[derive(Clone)]
@@ -227,6 +229,7 @@ impl Resolved {
             recipients: Vec::new(),
             body_servers: None,
             header_servers: None,
+            has_secret: false,
         }
     }
 }

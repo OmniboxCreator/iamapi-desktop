@@ -25,11 +25,11 @@ mod dotenv;
 mod external;
 mod hooks;
 mod load;
-pub use hooks::Hooks;
+pub use hooks::{Agreed, Call, Consent, Errand, Hooks, Outside, Played, Reached, Runs, Session};
 #[cfg(test)]
 pub(crate) mod tests;
 
-pub use deliveries::Delivery;
+pub use deliveries::{Delivery, SCRIPTS};
 
 /// Environnement public de l’espace de travail. Aucune valeur n’est interprétée comme gabarit.
 pub fn parse_globals(text: &str) -> Option<serde_json::Map<String, Value>> {
@@ -53,7 +53,7 @@ use crate::external::Wanted;
 use crate::model::{Folder, OpenCollection, Request, ValueType};
 use crate::net::{self, Client, Event, Exchange};
 use crate::oauth::{self, Open, Token};
-use crate::request::{self, Chain, Defaults, Proxy, Resolved};
+use crate::request::{self, Chain, Defaults, Proxy, Recipient, Resolved};
 use crate::store::RelPath;
 use crate::vars::{self, Document, Listed, Origin, Scopes, Var};
 use crate::vault::{Redactor, Secret};
@@ -92,6 +92,7 @@ pub struct Target<'a> {
 pub struct Context {
     pending_secrets: Vec<PendingSecret>,
     inputs: Option<hooks::Inputs>,
+    touched: Touched,
     collection: OpenCollection,
     folders: Vec<(Document, Folder)>,
     request: Request,
@@ -125,7 +126,21 @@ struct Declared {
     kind: Option<ValueType>,
 }
 
+/// Ce que des scripts ont changé dans la requête elle-même.
+#[derive(Default)]
+struct Touched {
+    places: BTreeSet<vars::Place>,
+    /// En minuscules.
+    headers: BTreeSet<String>,
+    /// Secrets que ces scripts ont pu y mettre.
+    known: Vec<Secret>,
+    /// Octets donnés pour corps. La requête porte un texte de même longueur, qu'ils remplacent une fois tout calculé.
+    bytes: Option<Vec<u8>>,
+}
+
 struct PendingSecret {
+    /// Rang parmi les variables que voient les scripts.
+    input: usize,
     scope: String,
     name: String,
     origin: Origin,
@@ -141,6 +156,9 @@ impl Context {
                 self.scopes.restore(&pending.origin, &pending.name, &value);
                 if let Some(placing) = &mut self.placing {
                     placing.restore(&pending.origin, &pending.name, &value);
+                }
+                if let Some(inputs) = &mut self.inputs {
+                    inputs.fill(pending.input, &secret, pending.kind);
                 }
             }
         }
@@ -262,10 +280,69 @@ impl Context {
             resolved.secrets.extend(self.read.iter().cloned());
             resolved.secrets = request::distinct(resolved.secrets);
         }
+        if let Some(bytes) = &self.touched.bytes {
+            resolved.body = request::Body::Bytes(bytes.clone());
+        }
+        if self.scopes.scripts_saw_secret {
+            self.touched.mark(&mut resolved);
+            resolved.secrets.extend(self.touched.carried(&resolved));
+            resolved.secrets = request::distinct(resolved.secrets);
+        }
         Ok(Prepared {
             resolved,
             ignored: self.ignored.iter().copied().collect(),
         })
+    }
+}
+
+impl Touched {
+    /// Ceux que la requête porte sans les nommer : un script les y a écrits.
+    fn carried(&self, resolved: &Resolved) -> Vec<Secret> {
+        let body = match &resolved.body {
+            request::Body::Bytes(bytes) if !self.places.is_empty() => {
+                String::from_utf8_lossy(bytes)
+            }
+            _ => "".into(),
+        };
+        let headers = resolved.headers.iter().map(|header| &*header.value);
+        let texts: Vec<&str> = headers.chain([&*resolved.url, &*body]).collect();
+        let is_in = |redactor: Redactor| texts.iter().any(|text| redactor.redact(text) != **text);
+        if self.places.is_empty() || !is_in(Redactor::new(&self.known)) {
+            return Vec::new();
+        }
+        let known = self.known.iter();
+        let found = known.filter(|secret| is_in(Redactor::new([*secret])));
+        found.cloned().collect()
+    }
+
+    /// Ce qu'un script a mis lui-même dans la requête compte comme ses variables : il a pu y mettre un secret.
+    fn mark(&self, resolved: &mut Resolved) {
+        let mut is_in_body = self.places.contains(&vars::Place::Body);
+        let is_in_headers = self.places.contains(&vars::Place::Headers);
+        for header in &mut resolved.headers {
+            let is_written = self.headers.contains(&header.name.to_ascii_lowercase());
+            let is_type = hooks::describes_body(&header.name, &resolved.body);
+            header.sensitive |= is_written && !is_type;
+            is_in_body |= is_written && is_type;
+        }
+        if is_in_body {
+            resolved.body_servers.get_or_insert_with(Vec::new);
+        }
+        if is_in_headers {
+            resolved.header_servers.get_or_insert_with(Vec::new);
+        }
+        if self.places.is_empty() {
+            return;
+        }
+        let servers = net::servers_of(&resolved.url, &resolved.headers).into_iter();
+        resolved.recipients.extend(servers.map(|server| Recipient {
+            name: String::new(),
+            origin: Origin::Runtime,
+            by_script: true,
+            server,
+            is_in_body,
+            is_in_headers,
+        }));
     }
 }
 

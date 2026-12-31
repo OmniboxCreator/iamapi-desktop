@@ -1,39 +1,47 @@
 <script lang="ts">
+  import { tick } from 'svelte'
   import Button from '../components/Button.svelte'
-  import type { CollectionId } from '../lib/api'
+  import type { AllowedServer, CollectionId } from '../lib/api'
   import { t } from '../lib/i18n.svelte'
+  import { scopeName } from '../lib/state/actions'
   import { useWorkspace } from '../lib/state/context'
 
-  type Rule = [string, string, string]
   let { collection }: { collection: CollectionId } = $props()
   const ws = useWorkspace()
-  let rules = $state<Rule[] | null>(null)
-  let busy = $state(false)
+  let rules = $state.raw<Array<AllowedServer> | null>(null)
+  let isBusy = false
+  let show: HTMLButtonElement | undefined = $state()
+  const about = ({ scope, name }: AllowedServer) =>
+    name ? `${name}, ${scopeName(scope, ws.collections.find((one) => one.id === collection)?.name ?? '')}` : t('ui.server.scripts')
 
-  async function load(remove?: Rule) {
-    if (busy) return
-    busy = true
+  // Un second clic s'ignore : désactiver le bouton lui ferait perdre le clavier.
+  async function load(rank?: number) {
+    if (isBusy) return
+    isBusy = true
     try {
-      if (remove) {
-        const [scope, name, server] = remove
-        const done = await ws.attempt(ws.api.serverRevoke({ collection, scope, name, server }).then(() => true))
+      if (rank !== undefined) {
+        const done = await ws.attempt(ws.api.serverRevoke({ collection, rank, shown: rules![rank]! }).then(() => true))
         if (!done) return
         ws.say('ui.server.revoked')
       }
       rules = await ws.attempt(ws.api.secretServers({ collection }))
+      if (rank === undefined) return
+      // Sa ligne n'est plus là : le clavier revient au bouton qui la montrait.
+      await tick()
+      show?.focus()
     } finally {
-      busy = false
+      isBusy = false
     }
   }
 </script>
 
-<Button disabled={busy} onclick={() => load()}>{t('ui.server.show')}</Button>
+<Button bind:element={show} onclick={() => load()}>{t('ui.server.show')}</Button>
 {#if rules?.length}
   <ul aria-label={t('ui.server.allowed')}>
-    {#each rules as [scope, name, server]}
+    {#each rules as rule, rank (`${rule.scope} ${rule.name} ${rule.server} ${rank}`)}
       <li>
-        <span class="mono"><bdi>{scope}</bdi> <strong><bdi>{name}</bdi></strong><br /><bdi>{server}</bdi></span>
-        <Button variant="icon" icon="close" disabled={busy} label={t('ui.server.revoke', { name: [scope, name].filter(Boolean).join(' '), server })} onclick={() => load([scope, name, server])} />
+        <span><bdi>{about(rule)}</bdi><br /><bdi class="mono">{rule.server}</bdi></span>
+        <Button variant="icon" icon="close" label={t('ui.server.revoke', { name: about(rule), server: rule.server })} onclick={() => load(rank)} />
       </li>
     {/each}
   </ul>
@@ -43,6 +51,6 @@
 
 <style>
   li { display: flex; align-items: center; gap: var(--s3); padding: 5px 0; border-bottom: 1px solid var(--rule) }
-  .mono { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: var(--t2) }
+  li span { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: var(--t2) }
   p { padding-top: 5px; color: var(--text2) }
 </style>

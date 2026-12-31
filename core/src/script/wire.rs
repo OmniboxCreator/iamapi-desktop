@@ -35,17 +35,25 @@ pub(super) struct Numbered<T> {
 #[derive(Serialize, Deserialize)]
 pub(super) enum ToChild {
     Run(Box<Task>),
-    Answer {
-        id: u32,
-        reply: Reply,
-    },
+    Answer(Answer),
     /// Quel proxy pour cette adresse ? Voir [`super::chooser`].
     Choose(Box<Question>),
 }
 
 #[derive(Serialize, Deserialize)]
+pub(super) struct Answer {
+    pub id: u32,
+    pub reply: Reply,
+    /// Changées par la requête que le script a appelée.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub variables: Vec<Written>,
+}
+
+#[derive(Serialize, Deserialize)]
 pub(super) enum Reply {
     Response(Incoming),
+    /// La requête appelée a demandé elle-même à ne pas partir.
+    Skipped,
     /// Module lu par le parent : son chemin réel dans la collection, et son texte.
     Module {
         path: String,
@@ -139,6 +147,8 @@ pub(super) enum FromChild {
     RunRequest {
         id: u32,
         path: String,
+        /// Ce que le script a écrit jusqu'ici : la requête appelée le lit.
+        written: Vec<Written>,
     },
     /// `require(name)`, depuis un module du dossier `from`.
     Module {
@@ -243,6 +253,17 @@ pub(super) enum ThrownKind {
     Tests,
 }
 
+impl Written {
+    /// Octets, pour les mêmes limites que [`Outgoing::size`].
+    pub(super) fn size(&self) -> usize {
+        self.name.len()
+            + self
+                .value
+                .as_ref()
+                .map_or(0, |value| value.to_string().len())
+    }
+}
+
 impl Outgoing {
     /// Ce que le parent garde jusqu'à la réponse, en octets. [`FROM_CHILD`] au plus pour tous les envois en cours : l'enfant refuse
     /// celui de trop, et le parent n'en croit pas l'enfant.
@@ -253,6 +274,7 @@ impl Outgoing {
             url,
             headers,
             body,
+            is_base64: _,
             timeout: _,
         } = self;
         let headers = headers.iter();

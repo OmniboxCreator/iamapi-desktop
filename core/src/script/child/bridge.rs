@@ -1,7 +1,7 @@
 //! Ce que les fonctions offertes au script se partagent : variables, attentes, journal, et le passage vers le parent.
 
 use super::super::report::{protocol, too_large, too_many_tests};
-use super::super::wire::{FROM_CHILD, FromChild, Reply, Task, Thrown, Written};
+use super::super::wire::{Answer, FROM_CHILD, FromChild, Reply, Task, Thrown, Written};
 use super::super::{Level, MAX_JOURNAL, MAX_LINES, MAX_PENDING, Outgoing};
 use super::engine::thrown;
 use super::variables::Variables;
@@ -145,7 +145,9 @@ impl Bridge {
     }
 
     pub fn run_request(&self, ctx: &Ctx<'_>, path: String) -> Result<u32> {
-        self.enqueue(ctx, path.len(), |id| FromChild::RunRequest { id, path })
+        let written = self.changes();
+        let size = path.len() + written.iter().map(Written::size).sum::<usize>();
+        self.enqueue(ctx, size, |id| FromChild::RunRequest { id, path, written })
     }
 
     fn enqueue(
@@ -204,7 +206,13 @@ impl Bridge {
                     let Reverse((_, id)) = waits.timers.pop()?;
                     return Some((id, None));
                 }
-                Event::Answer(id, reply) if waits.sends.remove(&id).is_some() => {
+                Event::Answer(answer) if waits.sends.remove(&answer.id).is_some() => {
+                    let Answer {
+                        id,
+                        reply,
+                        variables,
+                    } = answer;
+                    self.variables().receive(variables);
                     return Some((id, Some(reply)));
                 }
                 Event::Answer(..) => {}

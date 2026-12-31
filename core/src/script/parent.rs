@@ -1,8 +1,9 @@
 //! Côté application : lancer l'enfant, lui répondre, le tuer.
 
-use super::report::{Report, protocol};
-use super::wire::{self, Frames, FromChild, Input, Known, Numbered, Reply, Task, ToChild};
-use super::{Content, Host, Incoming, Job, MAX_BODY, MAX_PENDING, Outcome, cited, modules, relay};
+use super::report::{Report, is_plausible, protocol};
+use super::wire::{self, Answer, Frames, FromChild, Input, Known, Numbered, Reply, Task};
+use super::wire::{ToChild, Written};
+use super::{Content, Host, Job, MAX_BODY, MAX_PENDING, Outcome, Ran, cited, modules, relay};
 use crate::error::{Code, Error, Result};
 use crate::i18n::{Lang, message};
 use crate::model::ValueType;
@@ -11,6 +12,7 @@ use std::path::PathBuf;
 use std::pin::Pin;
 use std::process::Stdio;
 use std::task::Poll;
+use std::time::{Duration, Instant};
 use tokio::io::{AsyncRead, AsyncWrite, AsyncWriteExt};
 use tokio::process::{Child, Command};
 
@@ -119,11 +121,7 @@ pub(super) async fn play<W: AsyncWrite + Unpin, R: AsyncRead + Unpin>(
     host: &impl Host,
 ) -> (Outcome, bool) {
     let mut report = Report::new(job);
-    let ended = tokio::time::timeout(job.timeout, conduct(link, run, job, host, &mut report));
-    let ended = ended.await.unwrap_or_else(|_| {
-        let seconds = ("seconds", job.timeout.as_secs_f32().to_string());
-        Err(Error::new(Code::ScriptTimeout, [seconds]))
-    });
+    let ended = in_time(job, host, conduct(link, run, job, host, &mut report)).await;
     let is_answering = ended.is_ok();
     if let Err(error) = ended {
         report.stop(error);
@@ -133,6 +131,36 @@ pub(super) async fn play<W: AsyncWrite + Unpin, R: AsyncRead + Unpin>(
     let failure = outcome.failure.as_ref();
     let is_worn = failure.is_some_and(|failure| failure.error.code == Code::ScriptMemory);
     (outcome, is_answering && !is_worn)
+}
+
+/// Le délai du script, sans le temps que l'utilisateur met à répondre à [`Host::waited`].
+async fn in_time(
+    job: &Job,
+    host: &impl Host,
+    work: impl Future<Output = Result<()>>,
+) -> Result<()> {
+    /// Pendant une question, le reste ne diminue plus : ne pas s'éveiller sans cesse s'il est presque nul.
+    const PAUSE: Duration = Duration::from_millis(50);
+    let started = Instant::now();
+    // Les questions posées aux scripts d'avant ne sont pas à celui-ci.
+    let earlier = host.waited();
+    let waited = || host.waited().saturating_sub(earlier);
+    let mut work = std::pin::pin!(work);
+    loop {
+        let left = (job.timeout + waited()).checked_sub(started.elapsed());
+        let Some(left) = left.filter(|left| !left.is_zero()) else {
+            let seconds = ("seconds", job.timeout.as_secs_f32().to_string());
+            return Err(Error::new(Code::ScriptTimeout, [seconds]));
+        };
+        let left = if waited().is_zero() {
+            left
+        } else {
+            left.max(PAUSE)
+        };
+        if let Ok(ended) = tokio::time::timeout(left, work.as_mut()).await {
+            return ended;
+        }
+    }
 }
 
 #[cfg_attr(
@@ -178,9 +206,8 @@ async fn conduct<W: AsyncWrite + Unpin, R: AsyncRead + Unpin>(
     loop {
         let message = tokio::select! {
             message = link.output.next() => message.map_err(gone)?,
-            (id, answer) = sends.next() => {
-                let reply = reply(answer, job.lang);
-                tell(&mut link.input, run, &ToChild::Answer { id, reply }).await?;
+            (id, ran) = sends.next() => {
+                tell(&mut link.input, run, &ran_answer(id, ran, job.lang, report)).await?;
                 continue;
             }
         };
@@ -193,29 +220,27 @@ async fn conduct<W: AsyncWrite + Unpin, R: AsyncRead + Unpin>(
             FromChild::Log { level, text } => report.log(level, text),
             FromChild::Test { name } => report.begin_test(name)?,
             FromChild::Verdict { rank, failure } => report.end_test(rank, failure)?,
-            FromChild::RunRequest { id, path } => {
-                let size = path.len();
-                if !sends.has_room(id, size) {
+            FromChild::RunRequest { id, path, written } => {
+                let size = path.len() + written.iter().map(Written::size).sum::<usize>();
+                if !written.iter().all(is_plausible) {
                     return Err(protocol());
                 }
-                sends.0.push((id, size, Box::pin(host.run_request(path))));
+                let ran = host.run_request(path, report.changes(written));
+                sends.push(id, size, Box::pin(ran))?;
             }
             FromChild::Send { id, request } => {
+                let headers = request.headers.iter();
+                report.credentials(headers.map(|(n, v)| (n.as_str(), v.as_str())));
                 let size = request.size();
-                if !sends.has_room(id, size) {
-                    return Err(protocol());
-                }
-                report.credentials(
-                    request
-                        .headers
-                        .iter()
-                        .map(|(n, v)| (n.as_str(), v.as_str())),
-                );
-                sends.0.push((id, size, Box::pin(host.send(request))));
+                sends.push(
+                    id,
+                    size,
+                    Box::pin(async { host.send(request).await.into() }),
+                )?;
             }
             FromChild::Module { id, from, name } => {
                 let reply = module(job, from, name, report).await;
-                tell(&mut link.input, run, &ToChild::Answer { id, reply }).await?;
+                tell(&mut link.input, run, &answer(id, reply)).await?;
             }
             FromChild::Done(done) => return report.end(*done),
             // Celles d'un script PAC, voir `chooser`.
@@ -243,6 +268,11 @@ async fn module(job: &Job, from: String, name: String, report: &mut Report<'_>) 
     }
 }
 
+/// La limite porte sur les octets reçus, comptés à la réception. Relus comme un texte, ceux d'une image en prennent jusqu'à trois fois plus.
+fn is_too_long(text: &str, bytes: Option<&str>) -> bool {
+    bytes.is_none() && text.len() > MAX_BODY
+}
+
 fn task(job: &Job) -> Task {
     let variables = job.variables.iter().map(|one| Known {
         scope: one.scope,
@@ -250,10 +280,12 @@ fn task(job: &Job) -> Task {
         content: content(&one.value),
     });
     let mut response = job.response.clone();
-    let too_large = response
-        .as_mut()
-        .filter(|response| response.body.len() > MAX_BODY || response.body_size > MAX_BODY as u64);
-    let is_body_too_large = too_large.map(|response| response.body.clear()).is_some();
+    let too_large = response.as_mut().filter(|response| {
+        is_too_long(&response.body, response.bytes.as_deref())
+            || response.body_size > MAX_BODY as u64
+    });
+    let too_large = too_large.map(|response| (response.body.clear(), response.bytes = None));
+    let is_body_too_large = too_large.is_some();
     let mut request = job.request.clone();
     let body = request.body.take();
     Task {
@@ -310,10 +342,36 @@ pub(super) async fn tell(
     Ok(())
 }
 
-fn reply(answer: Result<Incoming>, lang: Lang) -> Reply {
+/// Ce qu'un envoi, ou une requête appelée, rend au script.
+fn ran_answer(id: u32, ran: Ran, lang: Lang, report: &mut Report<'_>) -> ToChild {
+    report.learn(ran.secrets);
+    let written = ran.changes.into_iter().map(|one| Written {
+        scope: one.scope,
+        name: one.name,
+        value: one.value,
+    });
+    ToChild::Answer(Answer {
+        id,
+        reply: reply(ran.answer, lang),
+        variables: written.collect(),
+    })
+}
+
+pub(super) fn answer(id: u32, reply: Reply) -> ToChild {
+    ToChild::Answer(Answer {
+        id,
+        reply,
+        variables: Vec::new(),
+    })
+}
+
+fn reply(answer: Result<Option<super::Incoming>>, lang: Lang) -> Reply {
     match answer {
-        Ok(response) if response.body.len() > MAX_BODY => refused(&relay::too_large(), lang),
-        Ok(response) => Reply::Response(response),
+        Ok(None) => Reply::Skipped,
+        Ok(Some(response)) if is_too_long(&response.body, response.bytes.as_deref()) => {
+            refused(&relay::too_large(), lang)
+        }
+        Ok(Some(response)) => Reply::Response(response),
         Err(error) => refused(&error, lang),
     }
 }
@@ -325,13 +383,21 @@ fn refused(error: &Error, lang: Lang) -> Reply {
     }
 }
 
-type Send<'h> = Pin<Box<dyn Future<Output = Result<Incoming>> + std::marker::Send + 'h>>;
+type Send<'h> = Pin<Box<dyn Future<Output = Ran> + std::marker::Send + 'h>>;
 
 /// Envois en cours : numéro, taille. Ils vivent dans le futur du script : l'abandonner les arrête tous.
 #[derive(Default)]
 struct Sends<'h>(Vec<(u32, usize, Send<'h>)>);
 
-impl Sends<'_> {
+impl<'h> Sends<'h> {
+    fn push(&mut self, id: u32, size: usize, send: Send<'h>) -> Result<()> {
+        if !self.has_room(id, size) {
+            return Err(protocol());
+        }
+        self.0.push((id, size, send));
+        Ok(())
+    }
+
     /// L'enfant s'impose les mêmes limites : seul un enfant qui ment les dépasse.
     fn has_room(&self, id: u32, size: usize) -> bool {
         let pending: usize = self.0.iter().map(|(_, size, _)| size).sum();
@@ -341,13 +407,13 @@ impl Sends<'_> {
     }
 
     /// Le premier fini. Ne répond jamais s'il n'y en a aucun.
-    async fn next(&mut self) -> (u32, Result<Incoming>) {
+    async fn next(&mut self) -> (u32, Ran) {
         std::future::poll_fn(|context| {
             for (rank, (id, _, send)) in self.0.iter_mut().enumerate() {
-                if let Poll::Ready(answer) = send.as_mut().poll(context) {
+                if let Poll::Ready(ran) = send.as_mut().poll(context) {
                     let id = *id;
                     drop(self.0.swap_remove(rank));
-                    return Poll::Ready((id, answer));
+                    return Poll::Ready((id, ran));
                 }
             }
             Poll::Pending

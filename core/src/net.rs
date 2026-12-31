@@ -46,7 +46,7 @@ pub use identity::{ClientAuth, ClientIdentity, check_certificate};
 pub use login::{LoginUsed, session_wanted};
 pub(crate) use proxy::system_secrets;
 pub use proxy::{Planned, ProxySource, proxy_for};
-pub use servers::{common, covers, origin_of, server_of};
+pub use servers::{common, covers, origin_of, server_of, servers_of};
 pub use tls::TlsInfo;
 pub(crate) use trace::Trace;
 pub use trace::{Event, Phase, Timings};
@@ -169,6 +169,8 @@ pub struct Head {
     pub reason: String,
     /// Doublons compris. hyper rend les noms en minuscules et regroupe les doublons.
     pub headers: Vec<(String, Vec<u8>)>,
+    /// Noms de `headers`, dans le même ordre, tels que le serveur les a écrits.
+    pub names: Vec<String>,
     /// Lignes reçues mais absentes de `headers`, à signaler à l'utilisateur : nom ou valeur illisible,
     /// ou `Content-Length` annulé par `Transfer-Encoding`. Toujours vide en HTTP/2.
     pub discarded: Vec<Vec<u8>>,
@@ -436,7 +438,10 @@ impl Hop {
 }
 
 impl Head {
-    fn new<B>(response: &http::Response<B>, discarded: Vec<Vec<u8>>) -> Self {
+    fn new<B>(
+        response: &http::Response<B>,
+        (names, discarded): (Vec<String>, Vec<Vec<u8>>),
+    ) -> Self {
         let status = response.status();
         let is_http2 = response.version() == http::Version::HTTP_2;
         // hyper ne garde la phrase que si elle diffère de l'usage.
@@ -458,6 +463,7 @@ impl Head {
             headers: headers
                 .map(|(name, value)| (name.to_string(), value.as_bytes().to_vec()))
                 .collect(),
+            names,
             discarded,
         }
     }

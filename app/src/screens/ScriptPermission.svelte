@@ -6,20 +6,27 @@
   let { doc }: { doc: OpenDocument } = $props()
   const ws = useWorkspace()
   const collection = $derived(ws.collectionOf(doc))
+
+  /** Le système pose la question ; refusée, la case revient à ce que dit Rust. */
+  async function change(box: HTMLInputElement, modules: boolean) {
+    const { id } = collection!
+    const isAsked = box.checked
+    box.checked = !isAsked
+    await ws.attempt<unknown>(isAsked ? ws.api.scriptsAllow({ collection: id, modules }) : ws.api.scriptsForget({ collection: id, modules }))
+  }
 </script>
 
 <div>
   {#if collection}
-    {const id = $derived(collection.id)}
     <label>
-      <input type="checkbox" checked={ws.scripted.has(id)} aria-describedby="scripts-warning"
-        onchange={event => event.currentTarget.checked ? ws.allowScripts(id) : ws.revokeScripts(id)} />
+      <input type="checkbox" checked={collection.scripts !== 'off'} aria-describedby="scripts-warning"
+        onchange={event => change(event.currentTarget, false)} />
       {t('ui.scripts.trust', { name: collection.name })}
     </label>
-    {#if ws.scripted.has(id)}
+    {#if collection.scripts !== 'off'}
       <label>
-        <input type="checkbox" checked={ws.scriptModules.has(id)}
-          onchange={event => ws.allowScripts(id, event.currentTarget.checked)} />
+        <input type="checkbox" checked={collection.scripts === 'modules'}
+          onchange={event => change(event.currentTarget, true)} />
         {t('ui.scripts.modules')}
       </label>
     {/if}

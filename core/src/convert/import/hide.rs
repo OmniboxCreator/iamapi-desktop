@@ -43,8 +43,8 @@ pub(in crate::convert) const MAX_SECRETS: usize = 50_000;
 /// En-têtes dont [`crate::sensitive`] connaît la forme, et ce qui y est public. Ailleurs, ces noms parlent comme d'autres.
 const KNOWN_HEADERS: [&str; 3] = ["Authorization", "Proxy-Authorization", "Cookie"];
 
-/// Champs dont le format fixe les valeurs, et noms : aucune variable n'y est lue.
-const FIXED: [&str; 10] = [
+/// Champs dont le format fixe les valeurs, noms et scripts : aucune variable n'y est lue.
+const FIXED: [&str; 11] = [
     "info",
     "name",
     "type",
@@ -55,6 +55,7 @@ const FIXED: [&str; 10] = [
     "signatureMethod",
     "pkce",
     "settings",
+    "scripts",
 ];
 
 /// Dernier mot d'un nom qui parle.
@@ -231,6 +232,30 @@ impl<'t> Hider<'t> {
         }
     }
 
+    /// Textes d'un script, chacun avec le nom sous lequel il est écrit quand ce nom parle. Rend ceux qui changent.
+    pub fn literals(&mut self, literals: &[(Option<String>, &str)]) -> Vec<Option<String>> {
+        let mut found = std::mem::take(&mut self.found);
+        let sought = Sought::new(&found, &self.hosts);
+        let hidden = literals
+            .iter()
+            .map(|(hint, text)| {
+                let mut hidden = match hint {
+                    Some(hint) => self.credential(hint, text),
+                    None => (*text).to_owned(),
+                };
+                self.passages(&mut hidden, after_scheme(text) > 0);
+                if let Some(sought) = sought.as_ref().filter(|sought| sought.is_in(&hidden)) {
+                    let all = sought.replace(&hidden, |hint, value| self.reference(hint, value));
+                    hidden = self.readable(all, &hidden);
+                }
+                (hidden != *text).then_some(hidden)
+            })
+            .collect();
+        found.append(&mut self.found);
+        self.found = found;
+        hidden
+    }
+
     /// Déclare cette variable secrète. `is_stable` : ce nom vaut `value` partout où ce document est lu. Il en tient alors lieu là
     /// où elle se répète.
     pub fn declare(&mut self, name: &str, value: &str, is_stable: bool) {
@@ -305,6 +330,8 @@ impl<'t> Hider<'t> {
                     match (key.as_str(), field) {
                         // Un nom ne peut pas citer de variable : celui d'une requête est masqué à part.
                         ("info" | "name", _) => {}
+                        // Du code : `token = pm.response…` n'y est pas un secret. Voir [`Self::literals`].
+                        ("scripts", _) => {}
                         (key, Value::String(url)) if is_address(key, url) => {
                             self.hosts.insert(host(url).to_owned());
                             self.passages(url, true)
@@ -438,7 +465,7 @@ fn pieces(secret: &str) -> Vec<(&str, bool)> {
 }
 
 /// Des mots et de petits nombres, comme `europe-west1` ou `Europe/Paris` : une clé tirée au hasard ne s'écrit pas ainsi.
-fn is_plain(text: &str) -> bool {
+pub(in crate::convert) fn is_plain(text: &str) -> bool {
     let text = percent_decode_str(text).decode_utf8_lossy();
     text.split(|c: char| !c.is_alphanumeric()).all(|block| {
         let word = block.trim_end_matches(|c: char| c.is_ascii_digit());

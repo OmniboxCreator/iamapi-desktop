@@ -110,7 +110,7 @@ impl Context {
                 return Err(restricted());
             }
             let name = action.variable.name.to_string();
-            if !script::valid_name(&name) || self.declaration(&name).is_secret {
+            if !script::valid_name(&name) {
                 return Err(restricted());
             }
             let scope = match action.variable.scope {

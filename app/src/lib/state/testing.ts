@@ -10,7 +10,7 @@ export const pending = <Value>() => Promise.withResolvers<Value>()
 
 export const collection: Collection = {
   id: 'c',
-  scriptScope: 'c',
+  scripts: 'off',
   name: 'Boutique',
   root: '/boutique',
   allowedFiles: [],

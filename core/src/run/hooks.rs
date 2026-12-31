@@ -1,24 +1,40 @@
-//! Scripts d'un envoi explicite. Les mutations restent dans cette exécution.
-//! Aucun accès direct au coffre ni envoi secondaire. Les destinataires de la requête
-//! modifiée sont contrôlés par le chemin habituel, après les scripts d'avant.
+//! Scripts d'un envoi explicite. Les mutations de la requête restent dans cette exécution ; celles des variables durent aussi
+//! longtemps que la [`Session`] que tient l'appelant.
+//!
+//! Comme dans Bruno et Postman, un script lit les secrets et parle au réseau. Ce qui protège le poste est plus loin : chaque serveur
+//! doit être accepté (D-SEC-07), celui d'un envoi du script ([`Consent`]) comme celui de la requête, dès lors que des scripts qui ont
+//! reçu un secret y ont écrit quelque chose ([`Context::deliveries`]).
 
 use super::*;
 use crate::i18n::Lang;
-use crate::model::{self, Details, ScriptType, Setting, VariableContent};
+use crate::model::{self, Details, ScriptType, Setting};
 use crate::script::{self, Content, Job, Outcome, Scope, Script, Variable};
-use crate::vars::VarValue;
+use crate::store::Hash;
+use crate::vars::{Place, VarValue};
+use std::collections::{BTreeMap, HashMap};
 use std::time::Duration;
 
+mod called;
 mod incoming;
+mod network;
 mod outgoing;
 mod plan;
+mod session;
 
-use outgoing::modify;
+use called::{Calls, Learned, hold};
+pub use called::{Errand, Played, Runs};
+pub(super) use network::describes_body;
+pub use network::{Agreed, Call, Consent, Outside, Reached};
+use network::{Link, Network};
+use outgoing::{Authored, modify};
+pub use session::Session;
 
 pub(super) struct Inputs {
     path: Option<RelPath>,
     environment: Option<Document>,
     pub(super) variables: Vec<Variable>,
+    /// Écrites par des scripts lors d'envois précédents.
+    scripted: BTreeSet<(Scope, String)>,
 }
 
 impl Inputs {
@@ -30,6 +46,16 @@ impl Inputs {
                 path: path.clone(),
             }),
             variables: Vec::new(),
+            scripted: BTreeSet::new(),
+        }
+    }
+
+    /// Valeur d'un secret que le coffre, fermé pendant la lecture, vient de donner.
+    pub fn fill(&mut self, rank: usize, secret: &Secret, kind: Option<ValueType>) {
+        if let Some(one) = self.variables.get_mut(rank)
+            && matches!(one.value, Content::Missing)
+        {
+            one.value = Content::Secret(secret.clone(), kind);
         }
     }
 
@@ -37,16 +63,15 @@ impl Inputs {
         let value = match value {
             VarValue::Template(text) => Content::Template(text.text(), kind),
             VarValue::Literal(one) => Content::Literal(one.clone()),
-            _ => Content::Missing,
+            VarValue::Secret(secret, kind) => Content::Secret(secret.clone(), *kind),
+            VarValue::MissingSecret => Content::Missing,
         };
-        self.variables.push(Variable {
-            scope: Scope::Runtime,
-            name: name.to_owned(),
-            value,
-        });
+        write(&mut self.variables, Scope::Runtime, name, Some(value));
     }
 
-    pub fn declare(&mut self, origin: &Origin, variables: &[model::Variable]) {
+    /// `values` : les mêmes variables, telles que la requête les lira. Le texte d'un fichier garde ses `{{…}}` : c'est lui qu'un
+    /// script peut relire.
+    pub fn declare(&mut self, origin: &Origin, variables: &[model::Variable], values: &[Var]) {
         let scope = match origin {
             Origin::Collection => Scope::Collection,
             Origin::Folder(_) => Scope::Folder,
@@ -55,13 +80,14 @@ impl Inputs {
             Origin::Global => Scope::Global,
             Origin::Runtime => Scope::Runtime,
         };
-        for var in model::active(variables) {
-            let value = match &var.content {
-                VariableContent::Secret(_) => Content::Missing,
-                VariableContent::Value(v) => v.selected().map_or_else(
+        for (var, read) in model::active(variables).zip(values) {
+            let value = match (&var.content, &read.value) {
+                (_, VarValue::Secret(secret, kind)) => Content::Secret(secret.clone(), *kind),
+                (model::VariableContent::Value(value), _) => value.selected().map_or_else(
                     || Content::Template(String::new(), None),
-                    |v| Content::Template(v.data.to_string(), v.kind),
+                    |value| Content::Template(value.data.to_string(), value.kind),
                 ),
+                _ => Content::Missing,
             };
             self.variables.push(Variable {
                 scope,
@@ -76,9 +102,38 @@ impl Inputs {
 pub struct Hooks {
     before: Vec<Script>,
     after: Vec<Stage>,
-    job: Job,
-    changed_runtime: BTreeSet<String>,
+    pub(super) job: Job,
+    /// Ce que les scripts de cet envoi ont écrit. `None` : supprimé.
+    written: BTreeMap<(Scope, String), Option<Written>>,
+    /// Secrets qu'un script a pu lire : ce qu'il écrit et qui en contient un est masqué aussi.
+    known: Vec<Secret>,
+    modules: HashMap<RelPath, Hash>,
+    /// Avec celles des envois précédents.
+    scripted: BTreeSet<(Scope, String)>,
+    /// Un script de cette session a reçu un secret, ou une requête qui en porte.
+    saw_secret: bool,
+    file: RelPath,
+    folder: Option<Document>,
     environment: Option<Document>,
+    link: Link,
+    /// Ils ont trop écrit pour que [`Outside::session`] le garde.
+    is_full: bool,
+}
+
+/// Valeur d'une variable écrite par un script.
+#[derive(Clone, PartialEq)]
+struct Written {
+    value: Value,
+    is_secret: bool,
+}
+
+impl Written {
+    fn new(value: Value, known: &[Secret]) -> Self {
+        Self {
+            is_secret: script::sensitive(&value, &|text| repeats(text, known)),
+            value,
+        }
+    }
 }
 
 enum Stage {
@@ -86,39 +141,64 @@ enum Stage {
     Rows(Script, Vec<Value>, Vec<(Scope, String)>),
 }
 
+impl Stage {
+    fn origin(&self) -> script::Origin {
+        match self {
+            Self::User(script) | Self::Rows(script, ..) => script.origin,
+        }
+    }
+}
+
 fn restricted() -> Error {
     Error::new(Code::ScriptRestricted, [])
 }
 
-struct Offline;
-impl script::Host for Offline {
-    async fn send(&self, _: script::Outgoing) -> Result<script::Incoming> {
-        Err(restricted())
+/// Remplace la variable de cette portée, ou la retire.
+fn write(variables: &mut Vec<Variable>, scope: Scope, name: &str, value: Option<Content>) {
+    variables.retain(|one| one.scope != scope || one.name != name);
+    variables.extend(value.map(|value| Variable {
+        scope,
+        name: name.to_owned(),
+        value,
+    }));
+}
+
+fn secrets_in(variables: &[Variable]) -> impl Iterator<Item = &Secret> {
+    variables.iter().filter_map(|one| match &one.value {
+        Content::Secret(secret, _) => Some(secret),
+        _ => None,
+    })
+}
+
+// Masquer trois lettres rendrait illisible tout ce qui s'affiche.
+const SHORT: usize = 8;
+
+/// Ce texte est l'un de ces secrets, ou en contient un assez long pour ne pas y être par hasard.
+fn repeats(text: &str, known: &[Secret]) -> bool {
+    let mut known = known.iter().map(Secret::expose);
+    known.any(|one| !one.is_empty() && (text == one || one.len() >= SHORT && text.contains(one)))
+}
+
+/// Valeur écrite par un script : littérale, et masquée partout si elle est secrète, ou si ce nom le dit de lui-même (`accessToken`).
+fn content(is_secret: bool, name: &str, value: &Value) -> Content {
+    let is_telling = match value {
+        Value::String(text) => text.len() >= SHORT && crate::convert::is_telling(name),
+        _ => false,
+    };
+    if !is_secret && !is_telling && !script::sensitive(value, &|_| false) {
+        return Content::Literal(value.clone());
     }
+    let (text, kind) = match value {
+        Value::String(text) => (text.clone(), None),
+        Value::Null => ("null".to_owned(), Some(ValueType::Null)),
+        Value::Bool(_) => (value.to_string(), Some(ValueType::Boolean)),
+        Value::Number(_) => (value.to_string(), Some(ValueType::Number)),
+        _ => (value.to_string(), Some(ValueType::Object)),
+    };
+    Content::Secret(Secret::new(text), kind)
 }
 
 impl Context {
-    /// Valeurs de la même session, toujours littérales. Ne jamais masquer une nouvelle déclaration secrète.
-    pub fn restore_runtime(&mut self, values: &HashMap<String, Value>) {
-        for (name, value) in values {
-            if self.declaration(name).is_secret || self.externals.contains_key(name) {
-                continue;
-            }
-            let value = VarValue::Literal(value.clone());
-            if let Some(inputs) = &mut self.inputs {
-                inputs.runtime(name, &value, None);
-            }
-            let var = Var {
-                name: name.clone(),
-                value,
-            };
-            if let Some(placing) = &mut self.placing {
-                placing.add(Origin::Runtime, vec![var.clone()]);
-            }
-            self.scopes.add(Origin::Runtime, vec![var]);
-        }
-    }
-
     /// Scripts locaux, sans autoriser la lecture de coffres externes.
     pub fn load_local_scripts(source: &dyn Source, target: &Target) -> Result<Self> {
         load::load(source, target, false, true)
@@ -127,6 +207,49 @@ impl Context {
     /// Comme load_with_external, en conservant les variables de chaque portée pour les scripts.
     pub fn load_scripted(source: &dyn Source, target: &Target) -> Result<Self> {
         load::load(source, target, true, true)
+    }
+
+    /// Pourquoi le coffre n'a pas donné les secrets que des scripts pourraient lire. À régler avant [`Context::hooks`] : ils liraient
+    /// sinon `undefined`, sans que rien ne le dise.
+    pub fn withheld_from_scripts(&self) -> Option<&Error> {
+        let has_scripts = self.ignored.contains(&Ignored::Scripts);
+        self.vault.as_ref().filter(|_| has_scripts)
+    }
+
+    /// Secrets externes que nomme un script, à lire avec [`Context::fetch`] avant [`Context::hooks`]. Les autres ne contactent personne.
+    pub fn wanted_by_scripts(&self) -> Vec<Wanted> {
+        let is_named = |name: &str| self.scripts().any(|script| script.code.contains(name));
+        let externals = self.externals.iter().filter(|(name, _)| is_named(name));
+        externals.map(|(_, (_, wanted))| wanted.clone()).collect()
+    }
+
+    /// Clés du `.env` que nomme un script, `process.env.CLE` ou `bru.getProcessEnv('CLE')`, et que ce fichier contient. Un nom calculé
+    /// n'y est pas.
+    pub fn dotenv_of_scripts(&self, store: &crate::store::Collection) -> Result<Vec<String>> {
+        let named = self.scripts().flat_map(|one| dotenv::named(&one.code));
+        let named: BTreeSet<_> = named.collect();
+        if named.is_empty() {
+            return Ok(Vec::new());
+        }
+        let known = dotenv::keys(store)?;
+        let found = named.into_iter().filter(|name| known.contains(name));
+        Ok(found.collect())
+    }
+
+    /// Un script nomme `bru.runRequest`, ou un module qu'il charge depuis `modules`, la racine de la collection : la requête appelée a
+    /// peut-être des secrets que celle-ci n'a pas. À ouvrir avant de jouer : demander une phrase de passe ensuite ferait refaire ce que les
+    /// scripts ont déjà fait. Bloquant.
+    pub fn calls_requests(&self, modules: Option<&std::path::Path>) -> bool {
+        let codes = self.scripts().map(|one| &*one.code);
+        script::mention(codes, modules, "runRequest")
+    }
+
+    fn scripts(&self) -> impl Iterator<Item = &model::Script> {
+        let folders = self.folders.iter();
+        let folders = folders.map(|(_, folder)| &folder.request.scripts);
+        let levels = std::iter::once(&self.collection.request.scripts).chain(folders);
+        let all = levels.chain([&self.request.runtime.scripts]);
+        all.flat_map(|one| model::active(one))
     }
 
     /// Extrait une fois les scripts et vérifications à exécuter pour cette requête.
@@ -143,10 +266,8 @@ impl Context {
         if let Some(error) = &self.defect {
             return Err(error.clone());
         }
-        if !self.ignored.contains(&Ignored::Scripts)
-            && !self.ignored.contains(&Ignored::Assertions)
-            && !self.ignored.contains(&Ignored::Actions)
-        {
+        let played = [Ignored::Scripts, Ignored::Assertions, Ignored::Actions];
+        if !played.iter().any(|one| self.ignored.contains(one)) {
             return Ok(None);
         }
         let inputs = self.inputs.take().ok_or_else(restricted)?;
@@ -155,42 +276,96 @@ impl Context {
             None => RelPath::new("request.yml")?,
         };
         let (before, after) = self.stages(&file)?;
-        let mut variables = inputs.variables;
-        for one in &mut variables {
-            if self.declaration(&one.name).is_secret {
-                one.value = Content::Missing;
-            }
-        }
+        let variables = self.given(inputs.variables);
+        let is_from_here = |one: &Variable| {
+            let is_kept = matches!(one.value, Content::Secret(..));
+            let at = (one.scope, one.name.clone());
+            is_kept && one.scope != Scope::Runtime && !inputs.scripted.contains(&at)
+        };
+        self.scopes.scripts_saw_secret |=
+            variables.iter().any(is_from_here) || !self.scopes.dotenv.is_empty();
+        let hidden = self.also_hidden(&variables);
+        let known = self.readable(&variables);
+        let environment = inputs.environment;
+        let job = self.initial_job(&file, lang, mode, variables, environment.as_ref())?;
+        self.ignored.retain(|one| !played.contains(one));
+        Ok(Some(Hooks {
+            job: Job {
+                secrets: hidden,
+                ..job
+            },
+            written: BTreeMap::new(),
+            known,
+            modules: HashMap::new(),
+            scripted: inputs.scripted,
+            saw_secret: self.scopes.scripts_saw_secret,
+            before,
+            after,
+            file,
+            folder: self.folders.last().map(|(folder, _)| folder.clone()),
+            environment,
+            link: Link {
+                collection: OpenCollection {
+                    config: self.collection.config.clone(),
+                    ..OpenCollection::default()
+                },
+                scopes: self.scopes.clone(),
+            },
+            is_full: false,
+        }))
+    }
+
+    /// Avec les secrets externes déjà lus et les clés autorisées du `.env`.
+    fn given(&self, mut variables: Vec<Variable>) -> Vec<Variable> {
         for name in self.externals.keys() {
+            let read = self.scopes.read_external(name);
+            let value = read.map(|(secret, kind)| Content::Secret(secret.clone(), kind));
             variables.push(Variable {
                 scope: Scope::Environment,
                 name: name.clone(),
-                value: Content::Missing,
+                value: value.unwrap_or(Content::Missing),
             });
         }
-        let job = self.initial_job(file, lang, mode, variables, inputs.environment.as_ref())?;
-        self.ignored.remove(&Ignored::Scripts);
-        self.ignored.remove(&Ignored::Assertions);
-        self.ignored.remove(&Ignored::Actions);
-        Ok(Some(Hooks {
-            job,
-            changed_runtime: BTreeSet::new(),
-            before,
-            after,
-            environment: inputs.environment,
-        }))
+        for (name, value) in &self.scopes.dotenv {
+            if let VarValue::Secret(secret, kind) = value {
+                variables.push(Variable {
+                    scope: Scope::Runtime,
+                    name: name.clone(),
+                    value: Content::Secret(secret.clone(), *kind),
+                });
+            }
+        }
+        variables
+    }
+
+    /// Secrets que des scripts pourront lire, et ceux que la requête qui appelle celle-ci leur a passés.
+    fn readable(&self, variables: &[Variable]) -> Vec<Secret> {
+        let known = secrets_in(variables).chain(&self.touched.known);
+        known.cloned().collect()
+    }
+
+    /// Valeurs écrites en clair à un niveau, sous un nom qu'un autre déclare secret.
+    fn also_hidden(&self, variables: &[Variable]) -> Vec<Secret> {
+        let hidden = variables.iter().filter_map(|one| match &one.value {
+            Content::Template(text, _) if !text.is_empty() && !text.contains("{{") => {
+                let declared = self.declaration(&one.name);
+                declared.is_secret.then(|| Secret::new(text.as_str()))
+            }
+            _ => None,
+        });
+        hidden.collect()
     }
 
     fn initial_job(
         &self,
-        file: RelPath,
+        file: &RelPath,
         lang: Lang,
         mode: script::ExecutionMode,
         variables: Vec<Variable>,
         environment: Option<&Document>,
     ) -> Result<Job> {
         Ok(Job {
-            request: self.script_request(&file, mode)?,
+            request: self.script_request(file, mode)?,
             collection: self
                 .collection
                 .info
@@ -207,59 +382,87 @@ impl Context {
             lang,
             script: Script {
                 origin: script::Origin::Request,
-                file,
+                file: file.clone(),
                 code: String::new(),
             },
         })
     }
+
+    /// Donne à la requête les variables que des scripts ont changées. `written` : celles que des scripts ont écrites.
+    fn sync(
+        &mut self,
+        variables: &[Variable],
+        scripted: &BTreeSet<(Scope, String)>,
+        environment: Option<&Document>,
+        changed: &BTreeSet<String>,
+    ) {
+        // Une suppression peut révéler une variable de même nom d'une portée plus faible.
+        for name in changed {
+            self.scopes.forget(name);
+        }
+        for one in variables.iter().filter(|one| changed.contains(&one.name)) {
+            let origin = match one.scope {
+                Scope::Runtime => Origin::Runtime,
+                Scope::Request => Origin::Request,
+                Scope::Collection => Origin::Collection,
+                Scope::Global => Origin::Global,
+                Scope::Folder => {
+                    let folder = self.folders.last().map(|(folder, _)| folder.clone());
+                    Origin::Folder(folder.unwrap_or_else(empty_document))
+                }
+                Scope::Environment => {
+                    Origin::Environment(environment.cloned().unwrap_or_else(empty_document))
+                }
+            };
+            let value = match &one.value {
+                Content::Literal(value) => VarValue::Literal(value.clone()),
+                Content::Template(text, kind) => VarValue::Template(vars::typed(*kind, text)),
+                Content::Secret(secret, kind) => VarValue::Secret(secret.clone(), *kind),
+                Content::Missing => VarValue::MissingSecret,
+            };
+            let name = one.name.clone();
+            let var = Var { name, value };
+            if scripted.contains(&(one.scope, one.name.clone())) {
+                self.scopes.add_scripted(origin, var);
+            } else {
+                self.scopes.add(origin, vec![var]);
+            }
+        }
+    }
 }
 
 impl Hooks {
+    /// `None` : le script a écrit trop de secrets pour que ce qui suit les masque.
     fn protect(&mut self, secrets: Option<Vec<Secret>>) -> Result<()> {
-        let secrets = request::distinct(secrets.ok_or_else(restricted)?);
+        let too_many = || {
+            let kib = ("kib", (script::MAX_SECRETS >> 10).to_string());
+            Error::new(Code::ScriptSecrets, [kib])
+        };
+        let secrets = request::distinct(secrets.ok_or_else(too_many)?);
         if secrets.iter().map(|one| one.expose().len()).sum::<usize>() > script::MAX_BODY {
-            return Err(restricted());
+            return Err(too_many());
         }
         self.job.secrets = secrets;
         Ok(())
     }
 
-    /// Seules les écritures de cet envoi réussi sont rejouées sur l’état courant de la session.
-    pub fn save_runtime(&self, values: &mut HashMap<String, Value>, redactor: &Redactor) -> bool {
-        if self.changed_runtime.is_empty() {
-            return true;
+    fn network<'a, C>(&'a self, outside: &'a Outside<'a, C>) -> Network<'a, C> {
+        Network {
+            outside,
+            hooks: self,
+            calls: Calls::default(),
         }
-        let mut next = values.clone();
-        next.retain(|name, _| !self.changed_runtime.contains(name));
-        let mut size: usize = next
-            .iter()
-            .map(|(key, value)| key.len() + value.to_string().len())
-            .sum();
-        let credentials = Redactor::new(&self.job.secrets);
-        let hidden = |s: &str| redactor.redact(s) != s || credentials.redact(s) != s;
-        for var in &self.job.variables {
-            let name = &var.name;
-            if var.scope != Scope::Runtime || !self.changed_runtime.contains(name) {
-                continue;
-            }
-            let Content::Literal(value) = &var.value else {
-                continue;
-            };
-            if script::valid_name(name)
-                && !name.starts_with("process.env.")
-                && !crate::convert::is_telling(name)
-                && !hidden(name)
-                && !script::sensitive(value, &hidden)
-            {
-                size += name.len() + value.to_string().len();
-                if size > 1 << 20 || next.len() >= 1024 {
-                    return false;
-                }
-                next.insert(name.clone(), value.clone());
-            }
-        }
-        *values = next;
-        true
+    }
+
+    /// Modules de la collection chargés jusqu'ici, tels qu'ils ont joué.
+    pub fn modules(&self) -> &HashMap<RelPath, Hash> {
+        &self.modules
+    }
+
+    fn loaded(&mut self, modules: &[(RelPath, String)]) {
+        let modules = modules.iter();
+        let modules = modules.map(|(path, text)| (path.clone(), Hash::of(text)));
+        self.modules.extend(modules);
     }
 
     /// Permission explicite de la session, limitée au dossier de la collection.
@@ -267,129 +470,104 @@ impl Hooks {
         self.job.root = Some(root.to_owned());
     }
 
-    /// Arrêt avant tout contact si un script ou un test échoue.
-    pub async fn before(
+    /// Arrêt avant tout contact avec le serveur de la requête si un script ou un test échoue.
+    pub async fn before<C: Consent>(
         &mut self,
         context: &mut Context,
         mut runner: script::Runner,
+        outside: &Outside<'_, C>,
         mut report: impl FnMut(&Outcome),
     ) -> Result<bool> {
-        for script in std::mem::take(&mut self.before) {
+        let scripts = std::mem::take(&mut self.before);
+        let mut authored = Authored::new(&self.job, &scripts);
+        self.publish(outside);
+        for script in scripts {
             self.job.script = script;
-            self.job.secrets.extend(request::credentials(
-                self.job
-                    .request
-                    .headers
-                    .iter()
-                    .map(|(n, v)| (n.as_str(), v.as_str())),
-            ));
-            let mut spent = vars::Spent::default();
-            for (name, value) in &self.job.request.headers {
-                if !value.contains("{{") {
-                    continue;
-                }
-                let rendered = context.scopes.render_within(value, &mut spent)?;
-                self.job
-                    .secrets
-                    .extend(request::credentials(std::iter::once((
-                        name.as_str(),
-                        rendered.text.as_str(),
-                    ))));
-            }
-            self.job.secrets = request::distinct(std::mem::take(&mut self.job.secrets));
-            let outcome = runner.run(&self.job, &Offline).await?;
+            self.hide_headers(context)?;
+            let network = self.network(outside);
+            let outcome = runner.run(&self.job, &network).await?;
+            let learned = network.calls.into_learned();
+            let mut changed = self.learn(learned, outside);
+            context.touched.known.clone_from(&self.known);
+            context.scopes.scripts_saw_secret |= self.saw_secret;
             report(&outcome);
-            if failed(&outcome) {
+            let has_failed = outcome.has_failed();
+            let texts = outcome.modules.iter().map(|(_, text)| text);
+            texts.for_each(|text| authored.add(text));
+            self.loaded(&outcome.modules);
+            let is_protected = self.protect(outcome.protected);
+            if has_failed && is_protected.is_err() {
+                return Ok(false);
+            }
+            is_protected?;
+            // Gardé même s'il a échoué ensuite : le jeton qu'il vient d'obtenir reste bon.
+            changed.extend(self.write(outcome.variables));
+            self.publish(outside);
+            if has_failed {
                 return Ok(false);
             }
             if outcome.request.skip_request {
                 return Err(Error::new(Code::ScriptSkipped, []));
             }
-            self.protect(outcome.protected)?;
-            modify(context, &mut self.job.request, outcome.request)?;
-            let mut changed = BTreeSet::new();
-            for change in outcome.variables {
-                if change.secret
-                    || context.declaration(&change.name).is_secret
-                    || change.name.starts_with(vars::EXTERNAL)
-                {
-                    return Err(restricted());
-                }
-                changed.insert(change.name.clone());
-                self.update(change);
-            }
-            self.sync(context, &changed)?;
+            modify(context, &mut self.job.request, outcome.request, &authored)?;
+            let environment = self.environment.as_ref();
+            context.sync(&self.job.variables, &self.scripted, environment, &changed);
+            self.link.scopes = context.scopes.clone();
         }
         Ok(true)
     }
 
-    fn sync(&self, context: &mut Context, changed: &BTreeSet<String>) -> Result<()> {
-        // Une suppression peut révéler une variable de même nom d'une portée plus faible.
-        for name in changed {
-            context.scopes.forget(name);
+    /// Identifiants des en-têtes tels qu'ils partiraient : le script peut les écrire dans son journal.
+    fn hide_headers(&mut self, context: &Context) -> Result<()> {
+        let headers = &self.job.request.headers;
+        let written = headers.iter().map(|(name, value)| (&**name, &**value));
+        let mut found = request::credentials(written);
+        let mut spent = vars::Spent::default();
+        for (name, value) in headers.iter().filter(|(_, value)| value.contains("{{")) {
+            let rendered = context.scopes.render_within(value, &mut spent)?;
+            let header = std::iter::once((&**name, &*rendered.text));
+            found.extend(request::credentials(header));
         }
-        for var in self
-            .job
-            .variables
-            .iter()
-            .filter(|v| changed.contains(&v.name))
-        {
-            let origin = match var.scope {
-                Scope::Runtime => Origin::Runtime,
-                Scope::Request => Origin::Request,
-                Scope::Collection => Origin::Collection,
-                Scope::Global => Origin::Global,
-                Scope::Folder => Origin::Folder(
-                    context
-                        .folders
-                        .last()
-                        .map(|(d, _)| d.clone())
-                        .unwrap_or_else(empty_document),
-                ),
-                Scope::Environment => {
-                    Origin::Environment(self.environment.clone().unwrap_or_else(empty_document))
-                }
-            };
-            let value = match &var.value {
-                Content::Literal(v) => VarValue::Literal(v.clone()),
-                Content::Template(text, kind) => VarValue::Template(vars::typed(*kind, text)),
-                _ => return Err(restricted()),
-            };
-            context.scopes.add(
-                origin,
-                vec![Var {
-                    name: var.name.clone(),
-                    value,
-                }],
-            );
-        }
+        found.append(&mut self.job.secrets);
+        self.job.secrets = request::distinct(found);
         Ok(())
     }
 
-    fn update(&mut self, change: script::Change) {
-        if change.scope == Scope::Runtime {
-            self.changed_runtime.insert(change.name.clone());
-        }
-        let script::Change {
-            scope, name, value, ..
-        } = change;
-        self.job
-            .variables
-            .retain(|v| v.scope != scope || v.name != name);
-        if let Some(value) = value {
-            self.job.variables.push(Variable {
+    /// Ce que les requêtes appelées ont changé et montré. Rend les noms changés.
+    fn learn<C>(&mut self, learned: Learned, outside: &Outside<'_, C>) -> BTreeSet<String> {
+        self.known.extend(learned.secrets);
+        self.known = request::distinct(std::mem::take(&mut self.known));
+        self.saw_secret |= hold(outside.session).saw_secret;
+        self.write(learned.changes)
+    }
+
+    /// Pour les requêtes que le script suivant appellera.
+    fn publish<C>(&mut self, outside: &Outside<'_, C>) {
+        let mut session = hold(outside.session);
+        self.is_full |= !self.keep(&mut session);
+        session.known.clone_from(&self.known);
+    }
+
+    /// Rend les noms changés.
+    fn write(&mut self, changes: Vec<script::Change>) -> BTreeSet<String> {
+        let mut changed = BTreeSet::new();
+        for change in changes {
+            let script::Change {
                 scope,
                 name,
-                value: Content::Literal(value),
-            });
+                value,
+                secret,
+            } = change;
+            let value = value.map(|value| Written::new(value, &self.known));
+            let shown = value.as_ref();
+            let shown = shown.map(|one| content(secret || one.is_secret, &name, &one.value));
+            write(&mut self.job.variables, scope, &name, shown);
+            self.scripted.insert((scope, name.clone()));
+            self.written.insert((scope, name.clone()), value);
+            changed.insert(name);
         }
+        changed
     }
-}
-
-fn failed(outcome: &Outcome) -> bool {
-    outcome.failure.is_some()
-        || !outcome.rejections.is_empty()
-        || outcome.tests.iter().any(|test| test.failure.is_some())
 }
 
 fn empty_document() -> Document {

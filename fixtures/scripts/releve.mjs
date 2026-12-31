@@ -15,9 +15,11 @@ const require = createRequire(join(resolve(process.argv[2]), 'x.js'));
 const { ScriptRuntime } = require('@usebruno/js');
 const read = (name) => readFileSync(join(here, name), 'utf8');
 
-const server = createServer((request, response) => {
+// Sans corps, une adresse rend le type et le corps reçus.
+const server = createServer(async (request, response) => {
   const { status, headers, body } = JSON.parse(read('contexte.json')).serveur[request.url];
-  response.writeHead(status, headers).end(body);
+  const received = (await request.toArray()).join('');
+  response.writeHead(status, headers).end(body ?? `${request.headers['content-type']} ${received}`);
 });
 await new Promise((ready) => server.listen(0, '127.0.0.1', ready));
 const address = `http://127.0.0.1:${server.address().port}`;
@@ -27,7 +29,8 @@ const shown = (value) => (typeof value === 'string' ? value : JSON.stringify(val
 
 const found = {};
 for (const file of readdirSync(here).filter((name) => /^(avant|apres)-.*\.js$/.test(name)).sort()) {
-  const { variables, request, response, environment, collection } = JSON.parse(read('contexte.json'));
+  const { variables, request, response, corps, environment, collection } = JSON.parse(read('contexte.json'));
+  response.body = corps[file] ?? response.body;
   variables.Global.serveur = address;
   const asked = {
     name: request.name, method: request.method, url: request.url, timeout: request.timeout, data: request.body,

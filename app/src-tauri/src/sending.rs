@@ -4,12 +4,16 @@
 //! s'il en faut un ; puis l'envoi. Rien n'est tenu pendant qu'un serveur répond : tout ce dont l'envoi dépend est figé avant, et
 //! changer d'environnement ou fermer un onglet n'y touche plus.
 
+mod called;
+pub mod consent;
 mod scripts;
+use called::Journey;
 use scripts::Scripts;
 
 use crate::agreements::shown_proxy;
 use crate::api::*;
 use crate::collections::Space;
+use crate::documents::find;
 use crate::fields::on_field;
 use crate::flights::{Ticket, cancelled};
 use crate::kept::Kept;
@@ -17,7 +21,7 @@ use crate::preview::refuse_lost;
 use crate::reading::{Cited, Outgoing, Part, Subject};
 use crate::shell::{Shell, hold};
 use crate::shown::{self, Sent, masked, redactor};
-use iamapi_core::error::{Error, Result as CoreResult};
+use iamapi_core::error::{Code, Error, Result as CoreResult};
 use iamapi_core::net::{self, Client, Event};
 use iamapi_core::oauth::Token as Granted;
 use iamapi_core::request::Proxy;
@@ -28,6 +32,7 @@ use std::fs;
 use std::mem;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime};
+use tokio::runtime::Handle;
 use tokio::task::spawn_blocking;
 use url::Url;
 
@@ -38,6 +43,8 @@ struct Order {
     confirmed: Vec<Write>,
     insecure: bool,
     allow_missing: bool,
+    /// Ce que montrait l'écran : les scripts jouent, ou non.
+    scripts: bool,
 }
 
 /// Une requête que plus rien n'empêche de partir.
@@ -60,6 +67,8 @@ pub struct Track {
     send: SendId,
     started: Instant,
     heard: Mutex<Heard>,
+    /// Une requête appelée n'a pas ses phases à l'écran, sauf l'attente du navigateur.
+    is_called: bool,
 }
 
 #[derive(Default)]
@@ -85,7 +94,7 @@ impl Shell {
         confirmed: Vec<Write>,
         insecure: bool,
         allow_missing: bool,
-        scripts: Option<String>,
+        scripts: bool,
         answers: Vec<(String, String)>,
     ) -> Result<Exchange, Failure> {
         let ticket = Arc::new(self.board(send, &doc)?);
@@ -95,14 +104,19 @@ impl Shell {
                 revision: Some(revision),
                 environment: Some(environment),
                 answers,
+                called: None,
             },
             confirmed,
             insecure,
             allow_missing,
+            scripts,
         };
         let shell = Arc::clone(&self);
         let stop = Arc::clone(&ticket);
-        let ready = in_background(move || shell.check_send(order, scripts, &stop));
+        let ready = in_background(move || {
+            let space = shell.place(&order.doc)?;
+            shell.check_send(&space, order, &stop, None)
+        });
         let (mut ready, scripts) = ticket.or_stopped(ready).await??;
         ticket.depart()?;
         let at = SystemTime::now();
@@ -114,71 +128,88 @@ impl Shell {
         in_background(move || self.arrive(&ready, &ticket, done, heard, at, scripts)).await
     }
 
+    /// La requête, une fois joués ses scripts d'avant si l'utilisateur les a permis.
     fn for_send(
-        &self,
-        space: &Space,
+        self: &Arc<Self>,
+        space: &Arc<Space>,
         order: &Order,
-        scripts: Option<String>,
-        ticket: &Ticket,
+        ticket: &Arc<Ticket>,
+        journey: Option<Arc<Journey>>,
     ) -> Result<(Outgoing, Option<Scripts>), Failure> {
-        let mut modules = None;
-        let part = match scripts.as_deref() {
+        let granted = self.granted(space)?;
+        if order.scripts != granted.is_some() {
+            return Err(Failure::ui("ui.doc_stale"));
+        }
+        let part = match granted {
+            Some(_) => Part::Scripted,
             None => Part::Whole,
-            Some(scope) if space.id.is_some() => {
-                let store = self.ready(space)?.store()?.clone();
-                let identity = store.id()?;
-                let folder = space.root.as_deref().and_then(crate::data::identity);
-                let inside = space.lock();
-                let expected = space.script_scope(&inside.choices);
-                let scope = scope
-                    .split_once(':')
-                    .filter(|(nonce, _)| uuid::Uuid::parse_str(nonce).is_ok())
-                    .map_or(scope, |(_, scope)| scope);
-                if scope == format!("modules:{expected}") {
-                    modules = space.root.as_deref();
-                }
-                if (scope != expected && modules.is_none())
-                    || identity != inside.choices.uuid
-                    || folder != inside.choices.folder
-                {
-                    return Err(Failure::ui("ui.doc_stale"));
-                }
-                Part::Scripted
-            }
-            Some(_) => return Err(Failure::ui("ui.doc_stale")),
         };
         let mut outgoing = self.outgoing_now(space, &order.doc, &order.cited, part)?;
         if outgoing.subject.kind != DocKind::Request {
             return Err(Failure::internal("ce document ne s'envoie pas"));
         }
-        let scripts = if let Some(scope) = scripts {
-            let (key, restored) = Scripts::restore(space, &mut outgoing, scope);
-            let scripts = Scripts::before(&mut outgoing, self.lang(), ticket, modules, key)?;
-            if scripts.is_none() && restored {
-                outgoing.prepare_again()?;
-            }
-            scripts
-        } else {
-            None
+        let Some(granted) = granted else {
+            return Ok((outgoing, None));
         };
+        self.agree_changed(space, &outgoing)?;
+        self.agree_dotenv_of_scripts(space, &mut outgoing)?;
+        // La requête appelée a peut-être des secrets que celle-ci n'a pas : une phrase de passe demandée plus tard ferait tout rejouer.
+        let modules = space.root.as_deref().filter(|_| granted.modules);
+        if outgoing.context.calls_requests(modules)
+            && let Err(refusal) = self.reader(space)
+            && refusal.code == Code::SecretsPassphraseRequired.as_str()
+        {
+            self.owner_to_read(space)?;
+        }
+        let journey = journey.unwrap_or_else(|| {
+            let environment = outgoing.subject.environment.as_ref();
+            Arc::new(Journey::new(space.session(environment)))
+        });
+        answer_called(&mut outgoing, order, ticket)?;
+        let loan = consent::Loan::new(self, space, &outgoing, ticket, journey)?;
+        let scripts = Scripts::before(&mut outgoing, self.lang(), ticket, granted, loan)?;
+        // Celles que ses scripts viennent d'y mettre.
+        answer_called(&mut outgoing, order, ticket)?;
         Ok((outgoing, scripts))
+    }
+
+    /// Un environnement protégé demande de confirmer ce qui s'écrit. L'aperçu ne joue pas les scripts : ce qu'ils ont changé se
+    /// confirme ici, tel que cela partira.
+    fn agree_writes(
+        &self,
+        space: &Space,
+        order: &Order,
+        writes: &[Write],
+        subject: &Subject,
+    ) -> Result<(), Failure> {
+        let refused = subject.refuse_unconfirmed(writes, &order.confirmed);
+        if refused.is_ok() || !order.scripts {
+            return refused;
+        }
+        let lines = writes.iter();
+        let lines: Vec<_> = lines
+            .map(|write| format!("{} {}", write.method, write.address))
+            .collect();
+        let about = [("write", &*lines.join("\n"))];
+        match self.agree_in(space, "ui.scripts.write_question", &about)? {
+            true => Ok(()),
+            false => Err(Failure::ui("ui.cancelled")),
+        }
     }
 
     /// Tout ce qui refuse un envoi avant le moindre contact (docs/06, section 7, point 2).
     fn check_send(
-        &self,
+        self: &Arc<Self>,
+        space: &Arc<Space>,
         order: Order,
-        scripts: Option<String>,
-        ticket: &Ticket,
+        ticket: &Arc<Ticket>,
+        journey: Option<Arc<Journey>>,
     ) -> Result<(Ready, Option<Scripts>), Failure> {
-        let space = self.place(&order.doc)?;
-        let (mut outgoing, scripts) = self.for_send(&space, &order, scripts, ticket)?;
-        self.agree_dotenv(&space, &order.doc, &mut outgoing)?;
-        let held = outgoing.held(&space);
+        let (mut outgoing, scripts) = self.for_send(space, &order, ticket, journey)?;
+        self.agree_dotenv(space, &mut outgoing)?;
+        let held = outgoing.held(space);
         let writes = outgoing.writes(held.as_ref(), &outgoing.prepared.redactor());
-        outgoing
-            .subject
-            .refuse_unconfirmed(&writes, &order.confirmed)?;
+        self.agree_writes(space, &order, &writes, &outgoing.subject)?;
         refuse_lost(&outgoing.prepared.resolved.missing)?;
         if order.allow_missing {
             outgoing
@@ -191,9 +222,9 @@ impl Shell {
         let checked = outgoing.prepared.check();
         checked.map_err(|error| on_field(error.into(), *kind, value))?;
         refuse_proxy(&outgoing)?;
-        self.agree_servers(&space, &order.doc, &mut outgoing)?;
-        self.agree_session(&space, &order.doc, &mut outgoing)?;
-        self.agree_profile(&space, &order.doc, &mut outgoing)?;
+        self.agree_servers(space, &order.doc, &mut outgoing)?;
+        self.agree_session(space, &order.doc, &mut outgoing)?;
+        self.agree_profile(space, &order.doc, &mut outgoing)?;
         let client = self.client()?;
         // Une seule fois, que l'on s'en serve ou non : ce n'est plus l'erreur que l'on vient de rendre.
         let distrusted = hold(&self.distrusted).remove(&order.doc);
@@ -212,7 +243,7 @@ impl Shell {
         Ok((
             Ready {
                 doc: order.doc,
-                space,
+                space: Arc::clone(space),
                 subject,
                 prepared,
                 held,
@@ -304,8 +335,8 @@ impl Shell {
         let id = ResponseId(uuid::Uuid::new_v4().to_string());
         let shown = shown::exchange(id.clone(), sent, &kept.redactor);
         let mut shown = shown.ok_or_else(|| Failure::internal("réponse sans étape"))?;
-        if let Some(scripts) = scripts {
-            (shown.checks, shown.tables) = scripts.after(ready, &kept, total, ticket)?;
+        if let Some(mut scripts) = scripts {
+            (shown.checks, shown.journal) = scripts.after(ready, &kept, total, ticket)?;
         }
         match self.keep_response(&id, kept, || ticket.is_stopped()) {
             true => Ok(shown),
@@ -329,6 +360,7 @@ impl Track {
             send,
             started: Instant::now(),
             heard: Mutex::default(),
+            is_called: false,
         }
     }
 
@@ -360,7 +392,8 @@ impl Track {
     }
 
     fn enter(&self, phase: Phase) {
-        if hold(&self.heard).phase.replace(phase) == Some(phase) {
+        let is_hidden = self.is_called && phase != Phase::Authorize;
+        if is_hidden || hold(&self.heard).phase.replace(phase) == Some(phase) {
             return;
         }
         self.shell.emit(AppEvent::SendProgress {
@@ -377,6 +410,19 @@ pub async fn in_background<T: Send + 'static>(
 ) -> Result<T, Failure> {
     let done = spawn_blocking(work).await;
     done.unwrap_or_else(|_| Err(Failure::internal("envoi interrompu")))
+}
+
+/// Valeurs `{{?…}}` d'une requête appelée. Celles de l'envoi, la webview les a demandées avant : l'aperçu les nomme.
+fn answer_called(outgoing: &mut Outgoing, order: &Order, ticket: &Ticket) -> Result<(), Failure> {
+    let names: Vec<_> = outgoing.prepared.prompts().map(str::to_owned).collect();
+    let Some(called) = order.cited.called.as_ref().filter(|_| !names.is_empty()) else {
+        return Ok(());
+    };
+    let values = Handle::current().block_on(ticket.ask(&called.path, &names))?;
+    for (name, value) in names.iter().zip(&values) {
+        outgoing.context.define(name, value);
+    }
+    outgoing.prepare_again()
 }
 
 /// Un proxy écrit par la collection reçoit les en-têtes en clair d'une requête `http` : un `git pull` suffirait pour y envoyer les

@@ -11,8 +11,11 @@
 use crate::api::{
     self, AppEvent, DocId, DocKind, Failure, ProxyAuth, ProxyMode, ProxyProtocol, RelPath,
 };
-use crate::collections::{Inside, MANIFEST, Space, active, still};
-use crate::db::Server;
+use crate::collections::{Inside, MANIFEST, Space, active, missing, still};
+use crate::document::Document;
+use crate::documents::{find, meet};
+
+use crate::db::{Choices, Server};
 use crate::fields::on_field;
 use crate::identity::uuid_of;
 use crate::routes::known_names;
@@ -21,7 +24,7 @@ use crate::shell::Shell;
 use iamapi_core::error::{Code, Error, Result as CoreResult};
 use iamapi_core::request::{AllowedProfile, Defaults, LoginMethod, ManualProxy, Proxy};
 use iamapi_core::request::{ProxyKind, ProxyMethod, Resolved, Signing};
-use iamapi_core::run::{self, Context, Prepared, Source, Target};
+use iamapi_core::run::{self, Context, Prepared, Session, Source, Target};
 use iamapi_core::store::RelPath as StorePath;
 use iamapi_core::vault::{Owner, Secret};
 use iamapi_core::yaml;
@@ -43,6 +46,18 @@ pub struct Cited {
     pub revision: Option<u32>,
     pub environment: Option<Option<RelPath>>,
     pub answers: Vec<(String, String)>,
+    /// Aucun document ouvert n'est en cause, mais une requête qu'un script appelle.
+    pub called: Option<Called>,
+}
+
+/// Requête qu'un script appelle (`bru.runRequest`), avec ou sans onglet.
+#[derive(Clone)]
+pub struct Called {
+    pub path: StorePath,
+    /// Celui de l'envoi en cours, même si l'écran en montre un autre depuis.
+    pub environment: Option<api::Environment>,
+    /// Ce que les scripts ont écrit jusqu'ici.
+    pub session: Session,
 }
 
 impl Cited {
@@ -52,6 +67,7 @@ impl Cited {
             revision: Some(revision),
             environment: None,
             answers: Vec::new(),
+            called: None,
         }
     }
 }
@@ -100,7 +116,7 @@ pub struct Outgoing {
     pub subject: Subject,
     pub context: Context,
     pub prepared: Prepared,
-    defaults: Defaults,
+    pub defaults: Defaults,
     /// Le proxy est écrit par la collection, donc peut-être par quelqu'un d'autre.
     pub is_collection_proxy: bool,
 }
@@ -117,6 +133,23 @@ impl Subject {
     /// Serveur de cette adresse, si son certificat n'est pas contrôlé pour ce document, sur ce poste.
     pub fn unchecked(&self, address: &str) -> Option<Server> {
         server_of(address).filter(|server| self.unchecked.contains(server))
+    }
+
+    /// Les accords que garde sa collection, en plus des siens.
+    fn accept(&mut self, choices: &Choices) {
+        self.allowed_files
+            .extend(choices.allowed_files.iter().cloned());
+        self.allowed_certificates
+            .extend(choices.allowed_certificates.iter().cloned());
+        self.allowed_proxies.clone_from(&choices.allowed_proxies);
+        self.allowed_sessions
+            .extend(choices.allowed_sessions.iter().cloned());
+        self.allowed_profiles
+            .extend(choices.allowed_profiles.iter().cloned());
+    }
+
+    pub fn unchecked_servers(&self) -> &[Server] {
+        &self.unchecked
     }
 }
 
@@ -340,7 +373,7 @@ impl Shell {
 
     /// Version courante d'un fichier de la collection : celle de son document ouvert, sinon celle du disque. Le nom d'un
     /// environnement se compare à la casse près : ses secrets sont rangés sous le vrai.
-    fn parent(&self, space: &Space, file: &StorePath) -> Parent {
+    pub(crate) fn parent(&self, space: &Space, file: &StorePath) -> Parent {
         if space.root.is_none() {
             return Ok(None);
         }
@@ -376,6 +409,25 @@ impl Shell {
         read
     }
 
+    /// Document de ce fichier de l'arbre, sans le ranger : ni onglet, ni brouillon, ni ligne au journal.
+    pub(crate) fn unlisted(
+        &self,
+        inside: &Inside,
+        id: &DocId,
+        path: &str,
+    ) -> Result<Document, Failure> {
+        let store = inside.store()?;
+        // Seulement ce que `store` range dans l'arbre : ni fichier caché, ni voisin qui n'est pas de la collection.
+        let (kind, name) = find(inside, path).ok_or_else(|| missing(path))?;
+        let mut doc = Document::new(id.clone(), kind, Some(StorePath::new(path)?), name);
+        let unchecked = inside.choices.unchecked.iter();
+        let unchecked = unchecked.filter(|(own, _)| own == path);
+        doc.unchecked = unchecked.map(|(_, server)| server.clone()).collect();
+        doc.resume(1, None, &self.print_key);
+        meet(store, &mut doc)?;
+        Ok(doc)
+    }
+
     fn subject(
         &self,
         space: &Space,
@@ -384,7 +436,18 @@ impl Shell {
         part: Part,
     ) -> Result<Subject, Failure> {
         let mut inside = self.ready(space)?;
-        let doc = self.opened(&mut inside, id)?;
+        let mut unlisted;
+        let doc = match &cited.called {
+            None => self.opened(&mut inside, id)?,
+            // Un onglet la montre peut-être, brouillon compris : c'est elle qui joue.
+            Some(called) => match self.opened_at(&mut inside, called.path.as_str()) {
+                Some(open) => self.opened(&mut inside, &open)?,
+                None => {
+                    unlisted = self.unlisted(&inside, id, called.path.as_str())?;
+                    &mut unlisted
+                }
+            },
+        };
         if cited.revision.is_some_and(|cited| cited != doc.revision()) {
             return Err(Failure::ui("ui.doc_stale"));
         }
@@ -405,27 +468,17 @@ impl Shell {
             allowed_sessions: doc.allowed_sessions.clone(),
             allowed_profiles: doc.allowed_profiles.clone(),
         };
-        subject.environment = active(&inside).cloned();
+        subject.environment = match &cited.called {
+            Some(called) => called.environment.clone(),
+            None => active(&inside).cloned(),
+        };
         let shown = subject.environment.as_ref().map(|found| &found.path);
         if let Some(cited) = &cited.environment
             && cited.as_ref() != shown
         {
             return Err(Failure::ui("ui.environment_changed"));
         }
-        let choices = &inside.choices;
-        subject
-            .allowed_files
-            .extend(choices.allowed_files.iter().cloned());
-        subject
-            .allowed_certificates
-            .extend(choices.allowed_certificates.iter().cloned());
-        subject.allowed_proxies.clone_from(&choices.allowed_proxies);
-        subject
-            .allowed_sessions
-            .extend(choices.allowed_sessions.iter().cloned());
-        subject
-            .allowed_profiles
-            .extend(choices.allowed_profiles.iter().cloned());
+        subject.accept(&inside.choices);
         Ok(subject)
     }
 
@@ -440,7 +493,11 @@ impl Shell {
     ) -> Result<(Subject, Context, Option<Failure>), Failure> {
         let subject = self.subject(space, id, cited, part)?;
         let reading = Reading::new(self, space, id);
-        let context = reading.context(&subject, part)?;
+        let mut context = reading.context(&subject, part)?;
+        match &cited.called {
+            Some(called) => context.resume(&called.session),
+            None => space.resume(&mut context, subject.environment.as_ref()),
+        }
         Ok((subject, context, reading.into_refusal()))
     }
 

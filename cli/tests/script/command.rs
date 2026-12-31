@@ -169,3 +169,16 @@ fn an_unusable_file_is_named() {
         assert_eq!((done.code, done.errors), (2, expected + "\n"));
     }
 }
+
+/// Une promesse rejetée que personne n'attendait est un échec, comme pendant un envoi.
+#[test]
+fn a_forgotten_rejection_fails_the_script() {
+    let bench = Bench::new();
+    bench.write(
+        "rejet.js",
+        "Promise.reject(new Error('oubli')); console.log('fin')",
+    );
+    let done = shown(&bench, &["rejet.js"]);
+    assert_eq!(done.code, 1, "{}", done.errors);
+    assert!(done.errors.contains("Error: oubli"), "{}", done.errors);
+}

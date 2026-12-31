@@ -9,12 +9,12 @@ use iamapi_core::store::{Collection, RelPath, holds};
 use iamapi_core::vault::{Attachment, Owner, STATION, Secret, SystemKeyring, Vault};
 use iamapi_core::yaml;
 use serde_json::Value;
-use std::cell::OnceCell;
 use std::collections::HashMap;
 use std::ffi::OsStr;
 use std::fs::{self, File};
 use std::io::{self, Read};
 use std::path::{Component, Path, PathBuf};
+use std::sync::OnceLock;
 
 const COLLECTION: &str = "opencollection.yml";
 const ENVIRONMENTS: &str = "environments";
@@ -30,10 +30,34 @@ pub struct Files {
     pub request: Value,
     pub environment: Option<RelPath>,
     passphrase: Option<Secret>,
+    /// Par un script : le terminal n'est plus à nous pour demander une phrase de passe.
+    pub is_called: bool,
     /// Ouvert au premier secret : une requête qui n'en déclare aucun n'y touche pas.
-    vault: OnceCell<Vault>,
+    vault: OnceLock<Vault>,
     /// Accès de cette collection. `None` : rien à y lire.
-    access: OnceCell<Option<Opened>>,
+    access: OnceLock<Option<Opened>>,
+}
+
+/// De quoi rouvrir la même collection pour une requête que des scripts appellent, sans redemander la phrase de passe.
+pub struct Reopening {
+    /// `None` : fichier isolé.
+    root: Option<PathBuf>,
+    environment: Option<RelPath>,
+    passphrase: Option<Secret>,
+}
+
+impl Reopening {
+    pub fn open(&self, file: &RelPath) -> Result<Files> {
+        let shown = ("path", file.to_string());
+        let Some(root) = &self.root else {
+            return Err(Error::new(Code::StoreMissing, [shown]));
+        };
+        let mut files = Files::in_collection(&root.join(file.as_str()), root, shown)?;
+        files.environment.clone_from(&self.environment);
+        files.passphrase.clone_from(&self.passphrase);
+        files.is_called = true;
+        Ok(files)
+    }
 }
 
 struct Opened {
@@ -100,8 +124,9 @@ impl Files {
             request: request.value,
             environment: None,
             passphrase: None,
-            vault: OnceCell::new(),
-            access: OnceCell::new(),
+            is_called: false,
+            vault: OnceLock::new(),
+            access: OnceLock::new(),
         })
     }
 
@@ -125,8 +150,9 @@ impl Files {
             request: read(&real).map_err(failed)??,
             environment: None,
             passphrase: None,
-            vault: OnceCell::new(),
-            access: OnceCell::new(),
+            is_called: false,
+            vault: OnceLock::new(),
+            access: OnceLock::new(),
         })
     }
 
@@ -140,11 +166,29 @@ impl Files {
         Ok(found.ok_or_else(absent)?.path)
     }
 
+    pub fn reopening(&self) -> Reopening {
+        let root = self.collection.as_ref().and(self.manifest.parent());
+        Reopening {
+            root: root.map(Path::to_owned),
+            environment: self.environment.clone(),
+            passphrase: self.passphrase.clone(),
+        }
+    }
+
+    /// Le coffre attend-il une phrase de passe ? `is_station` : même si cette collection n'y a rien.
+    pub fn is_locked(&self, is_station: bool) -> bool {
+        let opened = match data_dir().filter(|_| is_station) {
+            Some(folder) => self.vault(&folder).map(drop),
+            None => self.access().map(drop),
+        };
+        opened.is_err_and(|error| error.code == Code::SecretsPassphraseRequired)
+    }
+
     /// Réponse à `secrets.passphrase_required`.
     pub fn unlock(&mut self, passphrase: Secret) {
         self.passphrase = Some(passphrase);
-        self.vault = OnceCell::new();
-        self.access = OnceCell::new();
+        self.vault = OnceLock::new();
+        self.access = OnceLock::new();
     }
 
     /// Un secret qui manque est peut-être rangé sous l'ancienne identité de ce dossier. Il n'est pas repris d'office :

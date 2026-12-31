@@ -6,6 +6,7 @@ use iamapi_core::error::Code;
 use iamapi_core::sensitive;
 use serde_json::{Value, json};
 use std::fs;
+use std::sync::Arc;
 
 fn target(path: &str) -> VariableTarget {
     VariableTarget(Some(RelPath(path.to_owned())))
@@ -535,6 +536,10 @@ fn a_keyring_that_answers_again_opens_the_vault_on_request() {
     assert!(!can_create, "une phrase de passe n'ouvrirait pas ce coffre");
     let retry = || bench.shell.vault_unlock(String::new());
     assert_eq!(retry().unwrap_err().code, "secrets.keyring");
+    // La collection a fini de se charger, et n'a pas su à qui elle est.
+    let space = bench.shell.space(&collection.id).unwrap();
+    bench.until(|| space.lock().store.is_some() && Arc::strong_count(&space) == 2);
+    assert!(space.lock().owner.is_none());
     bench.ring.fails(false);
     retry().unwrap();
     assert_eq!(vault_state(&bench), Vault::Ready);

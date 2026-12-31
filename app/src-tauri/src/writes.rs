@@ -9,7 +9,7 @@ use iamapi_core::vault::Redactor;
 use url::Url;
 
 /// Sans effet sur le serveur.
-const SAFE: [&str; 3] = ["GET", "HEAD", "OPTIONS"];
+pub const SAFE: [&str; 3] = ["GET", "HEAD", "OPTIONS"];
 
 impl Outgoing {
     /// Ce que l'envoi écrirait, dans l'ordre : les demandes de jeton, puis la requête. Là où une redirection la mènerait n'y est pas :

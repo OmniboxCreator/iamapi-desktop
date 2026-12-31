@@ -170,6 +170,7 @@ pub(crate) fn get(url: impl Into<String>) -> Resolved {
         recipients: Vec::new(),
         body_servers: None,
         header_servers: None,
+        has_secret: false,
     }
 }
 

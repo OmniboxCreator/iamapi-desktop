@@ -102,7 +102,7 @@ async function mayReveal(ws: Workspace, doc: OpenDocument, name: string): Promis
   const variables = await ws.attempt(freshVariables(ws, doc))
   if (!variables) return null
   const listed = variables.get(name)
-  if (listed && (listed.origin.level === 'global' || listed.origin.path !== null)) {
+  if (listed && (['global', 'session'].includes(listed.origin.level) || listed.origin.path !== null)) {
     ws.dialogs.fail(t('ui.variables.out_of_reach', { name, place: targetName(ws, listed.origin) }))
     return null
   }

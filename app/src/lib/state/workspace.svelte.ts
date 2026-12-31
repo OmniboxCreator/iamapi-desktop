@@ -58,19 +58,6 @@ export class Workspace {
   settings = $state.raw<Settings>(DEFAULT_SETTINGS)
   systemScheme = $state<Scheme>('dark')
   collections = $state.raw<Array<Collection>>([])
-  readonly scripted = new SvelteMap<CollectionId, string>()
-  readonly scriptModules = new SvelteSet<CollectionId>()
-
-  allowScripts(id: CollectionId, modules = false) {
-    this.scripted.set(id, crypto.randomUUID())
-    if (modules) this.scriptModules.add(id)
-    else this.scriptModules.delete(id)
-  }
-
-  revokeScripts(id: CollectionId) {
-    this.scripted.delete(id)
-    this.scriptModules.delete(id)
-  }
   readonly trees = new SvelteMap<CollectionId, Array<TreeNode>>()
   /** Lignes de l'arbre, repliées ou non. Une seule fois pour tous : les préparer coûte sur 10 000 lignes. */
   readonly rows = $derived(allRows(this.collections.map((collection) => ({ collection, nodes: this.trees.get(collection.id) ?? [] }))))
@@ -110,7 +97,7 @@ export class Workspace {
     () => (this.doc ? this.contexts.of(this.doc.id).variables : null),
     ({ text, variable }) => this.dialogs.announce(variable?.name ?? text),
   )
-  readonly gate = new Gate(() => ({ scriptsOf: (doc) => this.scriptScope(this.documents.get(doc)), vault: this.vault, isClosing: this.#isClosing, collectionOf: (cited) => this.#collectionCited(cited) }))
+  readonly gate = new Gate(() => ({ vault: this.vault, isClosing: this.#isClosing, collectionOf: (cited) => this.#collectionCited(cited) }))
   readonly layout: Layout
   readonly documents: Documents
   readonly contexts: Contexts
@@ -150,11 +137,9 @@ export class Workspace {
   get doc(): OpenDocument | null {
     return this.documents.get(this.tabs.active)
   }
-  scriptScope(doc: OpenDocument | null): string | null {
-    const collection = this.collectionOf(doc)
-    if (!collection || !this.scripted.has(collection.id)) return null
-    const prefix = this.scriptModules.has(collection.id) ? 'modules:' : ''
-    return `${this.scripted.get(collection.id)}:${prefix}${collection.scriptScope}`
+  /** Rust pose la question, et retient l'accord. */
+  playsScripts(doc: OpenDocument | null): boolean {
+    return (this.collectionOf(doc)?.scripts ?? 'off') !== 'off'
   }
 
   collectionOf(doc: OpenDocument | null): Collection | null {
@@ -244,6 +229,8 @@ export class Workspace {
         // À lui d'agir, ailleurs qu'ici : un lecteur d'écran ne verrait pas l'attente changer de sens.
         if (event.phase === 'authorize') this.dialogs.announce(t('ui.token.browser'))
         return this.sends.progress(event.send, event.phase, event.at)
+      case 'sendQuestion':
+        return void this.#answer(event.send, event.request, event.names)
       case 'importProgress': {
         const { plan, written, total } = event
         const importing = this.sheet?.kind === 'import' ? this.sheet.importing : null
@@ -258,12 +245,22 @@ export class Workspace {
     }
   }
 
+  /** Une requête qu'un script appelle attend ces valeurs. Une seule manque : tout l'envoi s'arrête. */
+  async #answer(send: string, request: string, names: Array<string>) {
+    const values: Array<string> = []
+    for (const name of names) {
+      const value = await this.dialogs.askValue(name, request)
+      if (value === null) return void this.attempt(this.api.sendAnswer({ send, values: null }))
+      values.push(value)
+    }
+    await this.attempt(this.api.sendAnswer({ send, values }))
+  }
+
   #receiveCollection(collection: Collection) {
     const at = this.collections.findIndex((other) => other.id === collection.id)
     const before = this.collections[at]
     this.collections = at < 0 ? [...this.collections, collection] : this.collections.with(at, collection)
     const { type } = collection.state
-    if (before?.root !== collection.root || before.scriptScope !== collection.scriptScope || before.state.type !== type) this.revokeScripts(collection.id)
     const isThere = type !== 'loading' && type !== 'unreachable'
     if (isThere && !this.trees.has(collection.id)) void this.loadTree(collection.id)
     // De retour, elle peut enfin montrer l'onglet qui l'attendait.

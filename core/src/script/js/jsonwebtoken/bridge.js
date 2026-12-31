@@ -1,13 +1,13 @@
 // Les deux imports Node privés de jsonwebtoken. Les clés et les messages restent dans l’enfant.
 export default function makeJwt(native, Buffer) {
-  return loadJwt(Buffer, () => {
+  const library = loadJwt(Buffer, () => {
     class KeyObject {
-      constructor(type, text) {
-        this.type = type;
-        this.text = text;
+      constructor(type, text, isBase64 = false) {
+        Object.assign(this, { type, text, isBase64 });
       }
     }
-    const pem = (type, text) => {
+    const pem = (type, given) => {
+      const text = Buffer.isBuffer(given) ? given.toString() : given;
       if (typeof text !== 'string' || !text.includes('-----BEGIN')) throw new TypeError('expected PEM');
       const key = new KeyObject(type, text);
       if (type === 'public') key.asymmetricKeyType = native.jwtIsEc(text) ? 'ec' : 'rsa';
@@ -20,8 +20,7 @@ export default function makeJwt(native, Buffer) {
       createSecretKey(bytes) {
         if (!Buffer.isBuffer(bytes)) throw new TypeError('expected a string');
         const text = bytes.toString();
-        if (!Buffer.from(text).equals(bytes)) throw new TypeError('expected a UTF-8 secret');
-        return new KeyObject('secret', text);
+        return Buffer.from(text).equals(bytes) ? new KeyObject('secret', text) : new KeyObject('secret', bytes.toString('base64'), true);
       },
     };
     const encode = (value, encoding) => Buffer.from(typeof value === 'string' ? value : JSON.stringify(value), encoding)
@@ -29,11 +28,12 @@ export default function makeJwt(native, Buffer) {
     const jws = {
       sign({ header, payload, secret, encoding }) {
         const input = encode(header, 'binary') + '.' + encode(payload, encoding);
-        return input + '.' + native.jwtSign(header.alg, secret.text, input);
+        return input + '.' + native.jwtSign(header.alg, secret.text, secret.isBase64, input);
       },
       verify(token, alg, key) {
+        if (!key) return false;
         const dot = token.lastIndexOf('.');
-        return native.jwtVerify(alg, key.text, token.slice(0, dot), token.slice(dot + 1));
+        return native.jwtVerify(alg, key.text, key.isBase64, token.slice(0, dot), token.slice(dot + 1));
       },
       decode(token, options) {
         if (typeof token !== 'string' || !/^[\w-]+\.[\w-]+\.[\w-]*$/.test(token)) return null;
@@ -51,4 +51,12 @@ export default function makeJwt(native, Buffer) {
       throw new Error('unknown dependency');
     };
   });
+  const { sign } = library;
+  library.sign = (payload, key, options, done) => {
+    if (typeof options === 'function') return library.sign(payload, key, {}, options);
+    if (typeof done !== 'function') return sign(payload, key, options);
+    const signed = (async () => sign(payload, key, options))();
+    signed.then(token => done(null, token), done);
+  };
+  return library;
 }

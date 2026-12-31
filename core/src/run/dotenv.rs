@@ -32,21 +32,8 @@ impl Context {
             return Err(invalid());
         }
         let text = store.dotenv()?;
-        let mut found = HashMap::new();
-        for line in text.trim_start_matches('\u{feff}').lines().map(str::trim) {
-            if line.is_empty() || line.starts_with('#') {
-                continue;
-            }
-            let line = line.strip_prefix("export ").unwrap_or(line);
-            let (key, value) = line.split_once('=').ok_or_else(invalid)?;
-            let key = key.trim();
-            let value = literal(value.trim())
-                .filter(|_| valid(key))
-                .ok_or_else(invalid)?;
-            if wanted.contains(key) {
-                found.insert(key, value);
-            }
-        }
+        let found = lines(&text)?.into_iter();
+        let found: HashMap<_, _> = found.filter(|(key, _)| wanted.contains(key)).collect();
         if found.len() != wanted.len() {
             return Err(invalid());
         }
@@ -58,6 +45,50 @@ impl Context {
         }
         Ok(())
     }
+}
+
+/// Clés que nomme ce script.
+pub(super) fn named(code: &str) -> Vec<String> {
+    let after = |mark: &str| -> Vec<&str> {
+        let found = code.match_indices(mark);
+        found.map(|(at, _)| &code[at + mark.len()..]).collect()
+    };
+    let read = after("getProcessEnv(").into_iter();
+    let read = read.filter_map(|rest| rest.trim_start().strip_prefix(['\'', '"', '`']));
+    let names = after("process.env.").into_iter().chain(read).map(|rest| {
+        let end = rest.find(|c: char| !c.is_ascii_alphanumeric() && c != '_');
+        rest[..end.unwrap_or(rest.len())].to_owned()
+    });
+    names.filter(|name| valid(name)).collect()
+}
+
+/// Clés du fichier. Aucune s'il n'y en a pas.
+pub(super) fn keys(store: &Collection) -> Result<HashSet<String>> {
+    match store.dotenv() {
+        Ok(text) => {
+            let lines = lines(&text)?.into_iter();
+            Ok(lines.map(|(key, _)| key.to_owned()).collect())
+        }
+        Err(error) if error.code == Code::StoreMissing => Ok(HashSet::new()),
+        Err(error) => Err(error),
+    }
+}
+
+/// Clés et valeurs, dans l'ordre du fichier.
+fn lines(text: &str) -> Result<Vec<(&str, &str)>> {
+    let invalid = || Error::new(Code::VarsDotenv, []);
+    let mut found = Vec::new();
+    for line in text.trim_start_matches('\u{feff}').lines().map(str::trim) {
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        let line = line.strip_prefix("export ").unwrap_or(line);
+        let (key, value) = line.split_once('=').ok_or_else(invalid)?;
+        let key = key.trim();
+        let value = literal(value.trim()).filter(|_| valid(key));
+        found.push((key, value.ok_or_else(invalid)?));
+    }
+    Ok(found)
 }
 
 // shortcut: une ligne par valeur, sans échappements. Refuser les formes ambiguës

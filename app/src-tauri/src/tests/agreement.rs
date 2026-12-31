@@ -105,7 +105,7 @@ fn typescript_commands_match_rust() {
     let mut wanted = wanted();
     assert_eq!(
         wanted.len(),
-        80,
+        83,
         "commandes d'index.ts : docs/06, section 3"
     );
     for signature in commands::signatures(&config()) {
