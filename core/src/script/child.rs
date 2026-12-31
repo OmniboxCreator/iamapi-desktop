@@ -11,7 +11,7 @@ mod variables;
 
 pub(super) use engine::{MODULE_HEAD, SCRIPT_HEAD};
 
-use super::wire::{self, Answer, FromChild, Numbered, Reply, ToChild};
+use super::wire::{self, Answer, FromChild, Numbered, ToChild};
 use std::cell::RefCell;
 use std::collections::VecDeque;
 use std::io::{self, Read, Write};
@@ -110,13 +110,13 @@ impl Link {
     }
 
     /// Réponse à la demande `wanted` ; celles qui arrivent avant elle attendent leur tour. `None` : parent parti.
-    fn answer(&self, run: u32, wanted: u32) -> Option<Reply> {
+    fn answer(&self, run: u32, wanted: u32) -> Option<Answer> {
         loop {
             let Numbered { run: to, message } = self.inbox.recv().ok()?;
             match message {
                 ToChild::Answer(answer) if to == run => {
                     if answer.id == wanted {
-                        return Some(answer.reply);
+                        return Some(answer);
                     }
                     self.early.borrow_mut().push_back(answer);
                 }

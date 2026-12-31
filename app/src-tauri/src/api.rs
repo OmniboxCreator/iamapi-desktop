@@ -416,6 +416,8 @@ pub struct ConsoleLine {
 pub struct Exchange {
     pub checks: Vec<Check>,
     pub journal: Vec<ConsoleLine>,
+    /// Ses scripts ont préparé une page : `response_open_page`.
+    pub page: bool,
     pub response: ResponseId,
     pub environment: Option<Environment>,
     pub sent_at: i64,

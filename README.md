@@ -56,7 +56,7 @@ Version 0.4.0 is in preparation. These features are in the source code but not i
 - **Let a script fetch the token** — A script can request a token, keep it in memory until the app closes and add it to your request. With `bru.runRequest` it can also run another request from the same collection.
 - **Approve every server** — Scripts can read the secrets of their collection but only contact servers you have accepted. One refusal stops the whole send. Review or revoke accepted servers at any time.
 - **Notice changes from Git** — If a script changed outside the app, after a `git pull` for example, IamApi asks before running it again. In a protected environment you also confirm each write a script sends.
-- **Keep your Postman scripts** — Import translates the supported `pm.*` calls. A script using `pm.vault`, `pm.cookies` or `pm.visualizer` is kept as a comment and the report names what to adapt. Secret values found in scripts move to the vault.
+- **Keep your Postman scripts** — Import translates the supported `pm.*` calls. Secrets of the Postman vault become secret variables, kept in the local vault. A `pm.visualizer` page opens in its own isolated window. A call without an equivalent keeps the script as a comment, and the report names what to adapt. Secret values found in scripts move to the vault.
 
 ### Roadmap
 
@@ -132,7 +132,7 @@ La version 0.4.0 est en préparation. Ces fonctions sont dans le code source, ma
 - **Laissez un script demander le jeton** — Un script peut demander un jeton, le garder en mémoire jusqu’à la fermeture de l’application et l’ajouter à votre requête. Avec `bru.runRequest`, il peut aussi jouer une autre requête de la collection.
 - **Acceptez chaque serveur** — Les scripts peuvent lire les secrets de leur collection, mais ne contactent que les serveurs que vous avez acceptés. Un seul refus arrête tout l’envoi. Consultez ou retirez ces accords à tout moment.
 - **Repérez ce que Git a changé** — Si un script a changé hors de l’application, après un `git pull` par exemple, IamApi vous demande avant de le rejouer. Dans un environnement protégé, vous confirmez aussi chaque écriture envoyée par un script.
-- **Gardez vos scripts Postman** — L’import traduit les appels `pm.*` pris en charge. Un script qui emploie `pm.vault`, `pm.cookies` ou `pm.visualizer` est gardé en commentaire et le rapport nomme ce qu’il faut adapter. Les valeurs secrètes trouvées dans les scripts vont au coffre.
+- **Gardez vos scripts Postman** — L’import traduit les appels `pm.*` pris en charge. Les secrets du coffre de Postman deviennent des variables secrètes, rangées au coffre local. Une page `pm.visualizer` s’ouvre dans sa propre fenêtre isolée. Un appel sans équivalent laisse le script en commentaire, et le rapport nomme ce qu’il faut adapter. Les valeurs secrètes trouvées dans les scripts vont au coffre.
 
 ### Feuille de route
 

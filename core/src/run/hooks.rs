@@ -15,7 +15,9 @@ use std::collections::{BTreeMap, HashMap};
 use std::time::Duration;
 
 mod called;
+mod cookies;
 mod incoming;
+mod keep;
 mod network;
 mod outgoing;
 mod plan;
@@ -23,16 +25,29 @@ mod session;
 
 use called::{Calls, Learned, hold};
 pub use called::{Errand, Played, Runs};
+use keep::Kept;
+pub use keep::Rewrite;
 pub(super) use network::describes_body;
 pub use network::{Agreed, Call, Consent, Outside, Reached};
 use network::{Link, Network};
 use outgoing::{Authored, modify};
 pub use session::Session;
 
+/// Chaque variable secrète que voient les scripts, et ce que son fichier en dit.
+type Places = BTreeMap<(Scope, String), Declaration>;
+
+struct Declaration {
+    /// Portée de sa valeur au coffre.
+    at: String,
+    kind: Option<ValueType>,
+    origin: Origin,
+}
+
 pub(super) struct Inputs {
     path: Option<RelPath>,
     environment: Option<Document>,
     pub(super) variables: Vec<Variable>,
+    places: Places,
     /// Écrites par des scripts lors d'envois précédents.
     scripted: BTreeSet<(Scope, String)>,
 }
@@ -46,6 +61,7 @@ impl Inputs {
                 path: path.clone(),
             }),
             variables: Vec::new(),
+            places: Places::new(),
             scripted: BTreeSet::new(),
         }
     }
@@ -70,8 +86,14 @@ impl Inputs {
     }
 
     /// `values` : les mêmes variables, telles que la requête les lira. Le texte d'un fichier garde ses `{{…}}` : c'est lui qu'un
-    /// script peut relire.
-    pub fn declare(&mut self, origin: &Origin, variables: &[model::Variable], values: &[Var]) {
+    /// script peut relire. `at` : portée de ses secrets au coffre.
+    pub fn declare(
+        &mut self,
+        origin: &Origin,
+        at: &str,
+        variables: &[model::Variable],
+        values: &[Var],
+    ) {
         let scope = match origin {
             Origin::Collection => Scope::Collection,
             Origin::Folder(_) => Scope::Folder,
@@ -89,6 +111,19 @@ impl Inputs {
                 ),
                 _ => Content::Missing,
             };
+            let place = (scope, var.name.to_string());
+            match &var.content {
+                model::VariableContent::Secret(kind) => {
+                    let declaration = Declaration {
+                        at: at.to_owned(),
+                        kind: *kind,
+                        origin: origin.clone(),
+                    };
+                    self.places.insert(place, declaration);
+                }
+                // Le dernier déclaré gagne, ici aussi.
+                model::VariableContent::Value(_) => drop(self.places.remove(&place)),
+            }
             self.variables.push(Variable {
                 scope,
                 name: var.name.to_string(),
@@ -108,6 +143,9 @@ pub struct Hooks {
     /// Secrets qu'un script a pu lire : ce qu'il écrit et qui en contient un est masqué aussi.
     known: Vec<Secret>,
     modules: HashMap<RelPath, Hash>,
+    places: Places,
+    /// Secrets que des scripts ont rangés au coffre, ou en ont effacés, pendant cet envoi.
+    kept: BTreeSet<(Scope, String)>,
     /// Avec celles des envois précédents.
     scripted: BTreeSet<(Scope, String)>,
     /// Un script de cette session a reçu un secret, ou une requête qui en porte.
@@ -297,6 +335,8 @@ impl Context {
             written: BTreeMap::new(),
             known,
             modules: HashMap::new(),
+            places: self.places(inputs.places),
+            kept: BTreeSet::new(),
             scripted: inputs.scripted,
             saw_secret: self.scopes.scripts_saw_secret,
             before,
@@ -304,15 +344,28 @@ impl Context {
             file,
             folder: self.folders.last().map(|(folder, _)| folder.clone()),
             environment,
-            link: Link {
-                collection: OpenCollection {
-                    config: self.collection.config.clone(),
-                    ..OpenCollection::default()
-                },
-                scopes: self.scopes.clone(),
-            },
+            link: self.link(),
             is_full: false,
         }))
+    }
+
+    fn link(&self) -> Link {
+        Link {
+            collection: OpenCollection {
+                config: self.collection.config.clone(),
+                ..OpenCollection::default()
+            },
+            scopes: self.scopes.clone(),
+        }
+    }
+
+    /// Sans ceux qu'un secret externe de même nom cache : il se lit ailleurs, et ne s'écrit pas.
+    fn places(&self, mut places: Places) -> Places {
+        let is_hidden = |scope: Scope, name: &str| {
+            scope >= Scope::Environment && self.externals.contains_key(name)
+        };
+        places.retain(|(scope, name), _| !is_hidden(*scope, name));
+        places
     }
 
     /// Avec les secrets externes déjà lus et les clés autorisées du `.env`.
@@ -388,10 +441,10 @@ impl Context {
         })
     }
 
-    /// Donne à la requête les variables que des scripts ont changées. `written` : celles que des scripts ont écrites.
+    /// Donne à la requête les variables que des scripts ont changées. `scripted` : celles dont la valeur vient d'eux.
     fn sync(
         &mut self,
-        variables: &[Variable],
+        (variables, places): (&[Variable], &Places),
         scripted: &BTreeSet<(Scope, String)>,
         environment: Option<&Document>,
         changed: &BTreeSet<String>,
@@ -401,7 +454,12 @@ impl Context {
             self.scopes.forget(name);
         }
         for one in variables.iter().filter(|one| changed.contains(&one.name)) {
-            let origin = match one.scope {
+            let key = (one.scope, one.name.clone());
+            let is_scripted = scripted.contains(&key);
+            // Un secret garde sa provenance exacte, un environnement parent par exemple : ses serveurs acceptés en dépendent.
+            let declared = places.get(&key).filter(|_| !is_scripted);
+            let origin = declared.map(|one| one.origin.clone());
+            let origin = origin.unwrap_or_else(|| match one.scope {
                 Scope::Runtime => Origin::Runtime,
                 Scope::Request => Origin::Request,
                 Scope::Collection => Origin::Collection,
@@ -413,7 +471,7 @@ impl Context {
                 Scope::Environment => {
                     Origin::Environment(environment.cloned().unwrap_or_else(empty_document))
                 }
-            };
+            });
             let value = match &one.value {
                 Content::Literal(value) => VarValue::Literal(value.clone()),
                 Content::Template(text, kind) => VarValue::Template(vars::typed(*kind, text)),
@@ -422,7 +480,7 @@ impl Context {
             };
             let name = one.name.clone();
             let var = Var { name, value };
-            if scripted.contains(&(one.scope, one.name.clone())) {
+            if is_scripted {
                 self.scopes.add_scripted(origin, var);
             } else {
                 self.scopes.add(origin, vec![var]);
@@ -511,7 +569,8 @@ impl Hooks {
             }
             modify(context, &mut self.job.request, outcome.request, &authored)?;
             let environment = self.environment.as_ref();
-            context.sync(&self.job.variables, &self.scripted, environment, &changed);
+            let variables = (&*self.job.variables, &self.places);
+            context.sync(variables, &self.scripted, environment, &changed);
             self.link.scopes = context.scopes.clone();
         }
         Ok(true)
@@ -533,12 +592,30 @@ impl Hooks {
         Ok(())
     }
 
-    /// Ce que les requêtes appelées ont changé et montré. Rend les noms changés.
+    /// Ce que les requêtes appelées ont changé et montré, et les cookies vus. Rend les noms changés.
     fn learn<C>(&mut self, learned: Learned, outside: &Outside<'_, C>) -> BTreeSet<String> {
         self.known.extend(learned.secrets);
         self.known = request::distinct(std::mem::take(&mut self.known));
         self.saw_secret |= hold(outside.session).saw_secret;
-        self.write(learned.changes)
+        let mut changed = self.write(learned.changes);
+        changed.extend(self.reread(learned.kept));
+        changed
+    }
+
+    /// Le coffre vient de changer : sa valeur sert tout de suite, comme si l'envoi commençait. Elle n'est pas à la session, qui cacherait
+    /// ensuite celle que l'utilisateur saisirait.
+    fn reread(&mut self, kept: Vec<Kept>) -> Vec<String> {
+        let mut changed = Vec::new();
+        for Kept { place, value } in kept {
+            let kind = self.places.get(&place).and_then(|one| one.kind);
+            let content = value.map_or(Content::Missing, |value| Content::Secret(value, kind));
+            write(&mut self.job.variables, place.0, &place.1, Some(content));
+            self.scripted.remove(&place);
+            self.written.remove(&place);
+            changed.push(place.1.clone());
+            self.kept.insert(place);
+        }
+        changed
     }
 
     /// Pour les requêtes que le script suivant appellera.

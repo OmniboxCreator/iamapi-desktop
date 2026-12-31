@@ -2,7 +2,7 @@
 //! arguments à travers le prélude : les types de leurs paramètres sont le premier contrôle.
 
 use super::super::report::too_large;
-use super::super::{Level, Outgoing, Scope, cited, json, relay};
+use super::super::{CookieCall, Level, Outgoing, Scope, cited, json, relay};
 use super::bridge::Bridge;
 use super::engine::{MODULE_HEAD, options, thrown, wrapped};
 use super::library::Libraries;
@@ -66,10 +66,6 @@ fn set_reports<'js>(native: &Object<'js>, bridge: &Rc<Bridge>) -> Result<()> {
             named::<Level>(&ctx, level).map(|level| own.log(level, text))
         },
     )?;
-    let own = Rc::clone(bridge);
-    set(native, "cookie", move |ctx: Ctx<'js>, value: String| {
-        own.cookie(&ctx, value)
-    })?;
     let own = Rc::clone(bridge);
     set(native, "testStart", move |ctx: Ctx<'js>, name: String| {
         own.begin_test(&ctx, name)
@@ -166,6 +162,18 @@ fn set_waits<'js>(native: &Object<'js>, bridge: &Rc<Bridge>) -> Result<()> {
     set(native, "runRequest", move |ctx: Ctx<'js>, path: String| {
         own.run_request(&ctx, path)
     })?;
+    let own = Rc::clone(bridge);
+    set(native, "cookies", move |ctx: Ctx<'js>, call: String| {
+        let call: CookieCall = valid(&ctx, serde_json::from_str(&call))?;
+        let cookies = own.cookies(&ctx, call)?;
+        valid(&ctx, serde_json::to_string(&cookies))
+    })?;
+    let own = Rc::clone(bridge);
+    set(
+        native,
+        "keep",
+        move |ctx: Ctx<'js>, name: String, value: Opt<String>| own.keep(&ctx, name, value.0),
+    )?;
     let own = Rc::clone(bridge);
     set(native, "send", move |ctx: Ctx<'js>, request: String| {
         let request: Outgoing = valid(&ctx, serde_json::from_str(&request))?;

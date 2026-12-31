@@ -332,6 +332,8 @@ export interface Commands {
   responseSave(args: { response: ResponseId }): Promise<boolean>
   /** Aperçu dans une fenêtre isolée, sans script ni réseau. */
   responseOpenHtml(args: { response: ResponseId }): Promise<void>
+  /** Page que les scripts ont préparée, si `Exchange.page`. Un fichier d'ailleurs demande l'accord de son serveur. */
+  responseOpenPage(args: { response: ResponseId }): Promise<void>
   /** En-têtes sans masquage : geste explicite. */
   responseRevealHeaders(args: { response: ResponseId }): Promise<Array<Header>>
   /** L'onglet de `doc` montre cet envoi passé : Rust garde sa réponse tant qu'il est ouvert, ou n'en reçoit pas d'autre. */

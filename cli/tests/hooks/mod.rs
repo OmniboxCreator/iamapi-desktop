@@ -3,8 +3,10 @@ use super::*;
 mod assertions;
 mod bytes;
 mod called;
+mod cookies;
 mod network;
 mod postman;
+mod vault;
 
 fn parents(bench: &Bench, sequential: bool) {
     let flow = if sequential { "sequential" } else { "sandwich" };

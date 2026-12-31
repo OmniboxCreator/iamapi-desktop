@@ -40,6 +40,8 @@ pub struct Options {
     pub allowed_profiles: Vec<AllowedProfile>,
     /// Serveurs où les secrets de la requête peuvent partir, tels que les retient le coffre.
     pub allowed_hosts: Vec<String>,
+    /// Secrets du coffre de ce poste que des scripts ont le droit de changer.
+    pub secret_writes: Vec<String>,
     /// `https://hôte:port` des serveurs et des proxys qui peuvent demander la session ouverte.
     pub allowed_sessions: Vec<String>,
     /// Coffres où l'environnement a le droit de lire ses secrets externes.
@@ -77,6 +79,7 @@ impl Options {
                 let host = host.ok_or_else(|| refused(Code::CliOptionValue, name))?;
                 self.allowed_hosts.push(host);
             }
+            "--allow-secret-write" => self.secret_writes.push(text(value()?, name)?),
             "--allow-session" => self.allowed_sessions.push(text(value()?, name)?),
             "--allow-vault" => {
                 let vault = text(value()?, name)?;

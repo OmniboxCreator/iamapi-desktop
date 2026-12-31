@@ -28,7 +28,7 @@ use crate::vault::{MASK, Redactor, Secret};
 use passages::replace;
 use percent_encoding::percent_decode_str;
 use serde_json::Value;
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::io::Read;
 
 /// Caractères gardés d'un nom de variable.
@@ -161,6 +161,8 @@ pub(in crate::convert) struct Hider<'t> {
     pub hosts: HashSet<String>,
     /// Plus de [`MAX_SECRETS`] : la recherche s'est arrêtée là, et ce document ne doit pas servir.
     pub found: Vec<(String, Secret)>,
+    /// Variables secrètes que ses scripts lisent, sans valeur dans la source.
+    pub vault: BTreeSet<String>,
 }
 
 impl<'t> Hider<'t> {
@@ -172,6 +174,7 @@ impl<'t> Hider<'t> {
             given: HashSet::new(),
             hosts: HashSet::new(),
             found: Vec::new(),
+            vault: BTreeSet::new(),
         }
     }
 

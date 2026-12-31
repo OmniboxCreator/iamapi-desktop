@@ -215,6 +215,13 @@ pub fn trace(outcome: &Outcome, console: &Console) {
 }
 
 fn results(outcome: &Outcome, console: &Console) -> u8 {
+    if outcome
+        .page
+        .as_ref()
+        .is_some_and(|page| !page.template.is_empty())
+    {
+        console.tell(&Error::new(Code::CliPage, []));
+    }
     for notice in &outcome.notices {
         console.tell(notice);
     }

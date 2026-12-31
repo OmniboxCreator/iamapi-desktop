@@ -9,7 +9,9 @@ use iamapi_core::cookies::Jar;
 use iamapi_core::error::{Code, Error, Result};
 use iamapi_core::net::{Client, covers};
 use iamapi_core::request::Defaults;
-use iamapi_core::run::{Agreed, Call, Consent, Errand, Outside, Played, Reached, Runs, Session};
+use iamapi_core::run::{
+    Agreed, Call, Consent, Errand, Outside, Played, Reached, Rewrite, Runs, Session,
+};
 use iamapi_core::store::RelPath;
 use std::collections::BTreeSet;
 use std::pin::Pin;
@@ -25,6 +27,8 @@ pub struct Allowed<'a> {
     pub defaults: &'a Defaults,
     pub reopening: Reopening,
     pub refused: Mutex<BTreeSet<String>>,
+    /// Secrets que des scripts n'ont pas eu le droit de changer.
+    pub unwritten: Mutex<BTreeSet<String>>,
     /// Un accord a manqué, ici ou dans une requête appelée : plus rien ne part, même si le script l'a tu.
     pub is_refused: AtomicBool,
     /// Le premier de ces refus, tant que rien ne l'a dit.
@@ -58,6 +62,20 @@ impl Consent for Allowed<'_> {
 
     async fn play(&self, errand: Errand) -> Played {
         self.called(errand).await
+    }
+
+    async fn rewrite(&self, secret: Rewrite) -> Result<()> {
+        self.check()?;
+        if !self.options.secret_writes.contains(&secret.name) {
+            let refused = Error::new(Code::ScriptSecretRefused, [("name", secret.name.clone())]);
+            hold(&self.unwritten).insert(secret.name);
+            self.refuse(refused.clone());
+            return Err(refused);
+        }
+        let trusted = &self.options.allowed_hosts;
+        // Le script croirait rangé ce qui ne l'est pas : rien ne part.
+        let written = self.reopening.rewrite(secret, trusted);
+        written.inspect_err(|error| self.refuse(error.clone()))
     }
 }
 
@@ -165,6 +183,10 @@ impl Allowed<'_> {
             self.console
                 .tell(&Error::new(Code::CliHost, [("server", server)]));
         }
+        for name in std::mem::take(&mut *hold(&self.unwritten)) {
+            self.console
+                .tell(&Error::new(Code::CliSecretWrite, [("name", name)]));
+        }
         self.check().is_ok()
     }
 }
@@ -183,5 +205,6 @@ fn is_refusal(code: Code) -> bool {
             | Code::SignaturesAwsUnconfirmed
             | Code::NetRedirectSecret
             | Code::SecretsCopy
+            | Code::ScriptSecretRefused
     )
 }

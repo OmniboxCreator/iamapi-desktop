@@ -8,7 +8,7 @@
 
 use super::*;
 use crate::i18n::message;
-use crate::script::{Change, Incoming, Ran};
+use crate::script::{Answered, Change, Incoming, Ran};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Instant;
@@ -101,11 +101,15 @@ pub(super) struct Calls {
     pub learned: Mutex<Learned>,
 }
 
-/// Ce que le script appelant et la suite de son envoi doivent savoir des requêtes appelées.
+/// Ce que la suite de l'envoi doit savoir des requêtes appelées et des cookies vus.
 #[derive(Default)]
 pub(super) struct Learned {
     pub changes: Vec<Change>,
     pub secrets: Vec<Secret>,
+    /// Ceux des cookies, triés, qui sont aussi dans `secrets`.
+    pub cookies: Vec<Secret>,
+    /// Secrets changés au coffre.
+    pub kept: Vec<Kept>,
 }
 
 /// Le temps d'une requête appelée. Abandonnée, elle rend aussi la main.
@@ -165,15 +169,27 @@ impl<C: Consent> Network<'_, C> {
             let _playing = Playing::new(&self.calls);
             self.outside.consent.play(errand).await
         };
-        let changes = self.hooks.changes_between(&before, &played.session);
+        let mut changes = self.hooks.changes_between(&before, &played.session);
         let mut secrets = played.secrets;
         secrets.extend_from_slice(&played.session.known);
-        *hold(self.outside.session) = played.session;
-        let mut learned = hold(&self.calls.learned);
-        learned.changes.extend_from_slice(&changes);
-        learned.secrets.extend_from_slice(&secrets);
+        let mut session = played.session;
+        session.is_chosen = false;
+        let rewritten = std::mem::take(&mut session.rewritten);
+        {
+            let mut own = hold(self.outside.session);
+            session.rewritten = std::mem::take(&mut own.rewritten);
+            *own = session;
+        }
+        {
+            let mut learned = hold(&self.calls.learned);
+            learned.changes.extend_from_slice(&changes);
+            learned.secrets.extend_from_slice(&secrets);
+        }
+        // Après les variables que la requête appelée a écrites : le coffre l'emporte.
+        changes.extend(self.learn_kept(rewritten));
+        let answered = |answer: Option<_>| answer.map_or(Answered::Skipped, Answered::Response);
         Ran {
-            answer: played.answer.map_err(|problem| {
+            answer: played.answer.map(answered).map_err(|problem| {
                 let path = ("path", stem_of(&file).to_owned());
                 Error::new(Code::ScriptCalled, [path, ("problem", problem)])
             }),
@@ -185,7 +201,10 @@ impl<C: Consent> Network<'_, C> {
     fn errand(&self, path: &str, written: Vec<Change>) -> Result<Errand> {
         let file = file_of(path)?;
         let runs = self.outside.runs.enter(&file)?;
+        let is_chosen = self.has_seen_secret();
         let mut session = hold(self.outside.session).clone();
+        session.is_chosen = is_chosen;
+        session.rewritten.clear();
         // Le script choisit ce qu'il donne à cette requête et ce qu'il fera de sa réponse, sans que l'utilisateur le voie. Un cookie, une
         // session ou le réseau suffisent à rendre une réponse confidentielle : ce qu'il écrit ne part que vers un serveur accepté.
         session.saw_secret = true;

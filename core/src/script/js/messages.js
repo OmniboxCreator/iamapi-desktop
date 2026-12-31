@@ -69,39 +69,6 @@ function headerList(read, request) {
   };
 }
 
-// Seul l'en-tête explicite de la requête est accessible, jamais le bocal de la collection.
-function cookieList(req, absent, native) {
-  const all = () => String(req.getHeader('Cookie') ?? '').split(';').flatMap(pair => {
-    const i = pair.indexOf('=');
-    const key = pair.slice(0, i).trim();
-    return i > 0 && key ? [{ key, value: pair.slice(i + 1).trim() }] : [];
-  });
-  const render = items => items.map(({ key, value }) => key + '=' + value).join('; ');
-  const write = (items, cb) => {
-    if (items.length) req.setHeader('Cookie', render(items));
-    else req.deleteHeader('Cookie');
-    return cb ? cb(null) : Promise.resolve();
-  };
-  const remove = (name, cb) => write(all().filter(item => item.key !== name), cb);
-  const upsert = (cookie, cb) => {
-    const { key, value, ...options } = cookie;
-    if (typeof key !== 'string' || !/^[!#$%&'*+.^_\x60|~0-9A-Za-z-]+$/.test(key) ||
-        typeof value !== 'string' || /[;\x00-\x1f\x7f]/.test(value) || Object.keys(options).length) {
-      throw new TypeError('Expected a cookie with only key and value');
-    }
-    native.cookie(value);
-    const items = all().filter(item => item.key !== key);
-    return write([...items, { key, value }], cb);
-  };
-  return {
-    ...propertyList(all, (item, name) => item.key === (name?.key ?? name)),
-    toString: () => render(all()),
-    add: upsert, append: upsert, upsert, remove, delete: remove,
-    clear: cb => write([], cb),
-    jar: absent('bru.cookies.jar'),
-  };
-}
-
 function makeRequest(given, body) {
   const { name, method, url, timeout, headers, path_params: params } = given;
   const now = { method, url, body, timeout: timeout ?? undefined, headers: Object.fromEntries(headers) };

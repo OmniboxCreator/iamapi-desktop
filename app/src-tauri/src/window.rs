@@ -31,8 +31,13 @@ pub const DEAD_PROXY: &str = "http://127.0.0.1:9";
 #[cfg(windows)]
 pub const ISOLATION: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection \
     --proxy-server=http://127.0.0.1:9 --proxy-bypass-list=<-loopback> \
+    --host-resolver-rules=\"MAP * ~NOTFOUND\" \
     --webrtc-ip-handling-policy=disable_non_proxied_udp --disable-background-networking \
     --disable-component-update --disable-domain-reliability --no-pings";
+
+/// Rien de ce que montre l'interface ne change les objets dont elle se sert. Pas le réglage de Tauri, qui vaut pour toutes les fenêtres :
+/// il casserait celle des pages de scripts, où Handlebars et bien des bibliothèques redéfinissent `toString`.
+const FROZEN: &str = "Object.freeze(Object.prototype)";
 
 /// Temps laissé à la webview pour confier ses dernières frappes. Au-delà, l'utilisateur choisit.
 const LAST_WORDS: Duration = Duration::from_secs(2);
@@ -140,6 +145,7 @@ fn build(
 ) -> tauri::Result<WebviewWindow> {
     let builder = WebviewWindowBuilder::from_config(app, config)?
         .visible(false)
+        .initialization_script(FROZEN)
         .theme(theme(settings))
         // Sinon elle en crée un dans le profil. L'interface n'y garde rien.
         .data_directory(webview.to_owned())
@@ -342,14 +348,21 @@ impl Host for Window {
         picked.flatten().map(|file| file.path().to_owned())
     }
 
-    fn preview(&self, response: &ResponseId, title: &str) -> bool {
-        let opened = sandbox::open(&self.app, response, title);
+    fn preview(&self, response: &ResponseId, title: &str, is_made: bool) -> bool {
+        let opened = sandbox::open(&self.app, response, title, is_made);
         if let Err(error) = &opened {
             self.app
                 .state::<Arc<Shell>>()
                 .log(&format!("aperçu : {error}"));
         }
         opened.is_ok()
+    }
+
+    fn raise_page(&self) {
+        if let Some(page) = self.app.get_webview_window(sandbox::MADE) {
+            // Restée derrière, elle est ouverte quand même.
+            let _ = page.set_focus();
+        }
     }
 
     fn pick_files(&self, title: &str, many: bool) -> Vec<PathBuf> {

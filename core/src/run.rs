@@ -25,7 +25,9 @@ mod dotenv;
 mod external;
 mod hooks;
 mod load;
-pub use hooks::{Agreed, Call, Consent, Errand, Hooks, Outside, Played, Reached, Runs, Session};
+pub use hooks::{
+    Agreed, Call, Consent, Errand, Hooks, Outside, Played, Reached, Rewrite, Runs, Session,
+};
 #[cfg(test)]
 pub(crate) mod tests;
 
@@ -134,6 +136,8 @@ struct Touched {
     headers: BTreeSet<String>,
     /// Secrets que ces scripts ont pu y mettre.
     known: Vec<Secret>,
+    /// Rien n'y est écrit, mais un script a choisi qu'elle parte (voir [`hooks::Session`]), ou comment : son serveur demande un accord.
+    is_chosen: bool,
     /// Octets donnés pour corps. La requête porte un texte de même longueur, qu'ils remplacent une fois tout calculé.
     bytes: Option<Vec<u8>>,
 }
@@ -331,10 +335,19 @@ impl Touched {
         if is_in_headers {
             resolved.header_servers.get_or_insert_with(Vec::new);
         }
-        if self.places.is_empty() {
+        if self.places.is_empty() && !self.is_chosen {
             return;
         }
-        let servers = net::servers_of(&resolved.url, &resolved.headers).into_iter();
+        let mut servers = net::servers_of(&resolved.url, &resolved.headers);
+        if self.places.is_empty() {
+            // Un serveur tiré d'un secret ne se montre pas, donc ne s'accepterait jamais : celui que l'accord de ce secret couvre suffit.
+            let redactor = Redactor::new(&resolved.secrets);
+            servers.retain(|server| {
+                let is_seen = redactor.redact(server) == **server;
+                is_seen || !resolved.recipients.iter().any(|one| one.server == *server)
+            });
+        }
+        let servers = servers.into_iter();
         resolved.recipients.extend(servers.map(|server| Recipient {
             name: String::new(),
             origin: Origin::Runtime,

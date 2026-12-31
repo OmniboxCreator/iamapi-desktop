@@ -19,6 +19,10 @@ pub struct Session {
     /// Secrets que les scripts de l'envoi en cours ont pu lire, pour reconnaître dans la requête suivante la valeur qui en contient un.
     /// Seulement dans [`Outside::session`] : [`Hooks::keep`] ne les garde pas d'un envoi à l'autre.
     pub(super) known: Vec<Secret>,
+    /// Un script qui a vu un secret a choisi d'appeler cette requête : parmi cent, laquelle part en dit déjà quelque chose.
+    pub(super) is_chosen: bool,
+    /// Secrets que des scripts ont changés au coffre, par portée et nom, à relire par la requête qui a appelé la leur. Transitoire aussi.
+    pub(super) rewritten: BTreeMap<(String, String), Option<Secret>>,
 }
 
 impl Session {
@@ -37,13 +41,14 @@ impl Session {
 
 impl Hooks {
     pub fn wrote(&self) -> bool {
-        !self.written.is_empty()
+        !self.written.is_empty() || !self.kept.is_empty()
     }
 
     /// Ajoute à `session` ce que les scripts de cet envoi ont écrit jusqu'ici. Faux : elle n'a plus la place, et rien n'y change.
     pub fn keep(&self, session: &mut Session) -> bool {
         let mut next = session.clone();
         next.saw_secret |= self.saw_secret;
+        self.uncover(&mut next, &self.kept);
         for ((scope, name), value) in &self.written {
             let place = (*scope, self.owner(*scope), name.clone());
             // Aucun fichier ne déclare une variable d'exécution : supprimée, il n'en reste rien.
@@ -58,6 +63,18 @@ impl Hooks {
             *session = next;
         }
         fits
+    }
+
+    /// Le coffre a de ces secrets une valeur plus récente que celle qu'un script avait mise à leur place.
+    pub(super) fn uncover<'k>(
+        &self,
+        session: &mut Session,
+        kept: impl IntoIterator<Item = &'k (Scope, String)>,
+    ) {
+        for (scope, name) in kept {
+            let place = (*scope, self.owner(*scope), name.clone());
+            session.written.remove(&place);
+        }
     }
 
     /// Ajoute ce que le script en cours a écrit. Faux : `session` n'a plus la place.
@@ -112,6 +129,7 @@ impl Context {
         let own = inputs.path.as_ref().map(ToString::to_string);
         self.scopes.scripts_saw_secret |= session.saw_secret;
         self.touched.known.clone_from(&session.known);
+        self.touched.is_chosen = session.is_chosen;
         let mut changed = BTreeSet::new();
         for ((scope, owner, name), value) in &session.written {
             let is_here = match scope {
@@ -131,7 +149,7 @@ impl Context {
         }
         let environment = inputs.environment.clone();
         self.sync(
-            &inputs.variables,
+            (&inputs.variables, &inputs.places),
             &inputs.scripted,
             environment.as_ref(),
             &changed,

@@ -30,7 +30,7 @@ use iamapi_core::vault::Secret;
 use iamapi_core::view;
 use std::fs;
 use std::mem;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant, SystemTime};
 use tokio::runtime::Handle;
 use tokio::task::spawn_blocking;
@@ -166,7 +166,13 @@ impl Shell {
             Arc::new(Journey::new(space.session(environment)))
         });
         answer_called(&mut outgoing, order, ticket)?;
-        let loan = consent::Loan::new(self, space, &outgoing, ticket, journey)?;
+        let loan = consent::Loan::new(
+            self,
+            space,
+            &outgoing,
+            (order, granted.id),
+            (ticket, journey),
+        )?;
         let scripts = Scripts::before(&mut outgoing, self.lang(), ticket, granted, loan)?;
         // Celles que ses scripts viennent d'y mettre.
         answer_called(&mut outgoing, order, ticket)?;
@@ -322,6 +328,7 @@ impl Shell {
             exchange,
             redactor,
             kind,
+            page: OnceLock::new(),
         };
         let sent = Sent {
             exchange: &kept.exchange,
@@ -337,6 +344,8 @@ impl Shell {
         let mut shown = shown.ok_or_else(|| Failure::internal("réponse sans étape"))?;
         if let Some(mut scripts) = scripts {
             (shown.checks, shown.journal) = scripts.after(ready, &kept, total, ticket)?;
+            let page = scripts.page(&kept.redactor);
+            shown.page = page.is_some_and(|page| kept.page.set(page).is_ok());
         }
         match self.keep_response(&id, kept, || ticket.is_stopped()) {
             true => Ok(shown),

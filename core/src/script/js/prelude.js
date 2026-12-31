@@ -75,10 +75,10 @@ export default function install(native) {
 
   const bru = makeBru(native, later, input, absent);
   const runnerChanges = installRunner(bru, input);
-  const showTables = installTables(bru, native);
+  const showVisuals = installVisuals(bru, native);
   missing(bru, 'bru.', ABSENT.bru);
   const request = makeRequest(input.request, parse(input.body));
-  bru.cookies = cookieList(request.req, absent, native);
+  bru.cookies = cookieList(request.req, native, Boolean(input.response));
   missing(request.req, 'req.', ABSENT.req);
   define(globalThis, 'bru', bru);
   define(globalThis, 'req', request.req);
@@ -131,8 +131,8 @@ export default function install(native) {
     },
     /** Ce que le script a changé. Un corps y est un texte JSON, voir `as_text` en Rust. */
     finish() {
-      showTables();
-      return pack({ request: { ...request.changes(), ...runnerChanges() }, ...response?.changes() });
+      const page = showVisuals();
+      return pack({ request: { ...request.changes(), ...runnerChanges() }, ...response?.changes(), page });
     },
   };
 }
@@ -149,14 +149,38 @@ function inspect(value) {
   }
 }
 
-// Tableau de texte uniquement. Aucun rendu HTML ni appel aux fonctions des colonnes.
-function installTables(bru, native) {
+/** Page de `bru.visualize('html')`, contrôlée comme par `pm.visualizer.set`. Son modèle n'est rendu que dans sa fenêtre. */
+function writtenPage({ content, template, data, options }) {
+  // Déjà prête, comme Bruno la prend aussi.
+  if (template === undefined && typeof content === 'string') return writtenPage({ template: '{{{content}}}', data: { content } });
+  const wrong = (name, type, value) => { throw new TypeError(`Invalid ${name.toLowerCase()}. ${name} must be ${type}, found ${typeof value}`); };
+  if (typeof template !== 'string') wrong('Template', 'of type string', template);
+  if (data && typeof data !== 'object') wrong('Data', 'an object', data);
+  if (options && typeof options !== 'object') wrong('Options', 'an object', options);
+  const page = { template: template.toWellFormed(), data: pack(data || {}), options: pack(options || {}) };
+  if (page.template.length + page.data.length + page.options.length > 4 * 1024 ** 2) throw new RangeError('Too large a page');
+  return page;
+}
+
+// Tableau de texte, sans rendu ni appel aux fonctions des colonnes, ou page.
+function installVisuals(bru, native) {
   const tables = [];
   let size = 0;
-  bru.clearVisualizations = () => { tables.length = size = 0; };
-  bru.visualize = (type, { name, provider, props } = {}) => {
+  let page;
+  bru.clearVisualizations = () => {
+    tables.length = size = 0;
+    page = { template: '' };
+  };
+  bru.visualize = (type, config = {}) => {
+    if (type === 'html') {
+      writtenPage(config);
+      // Comme dans Postman, ses données se lisent à la fin : une réponse attendue peut encore les compléter.
+      page = config;
+      return;
+    }
+    const { name, provider, props } = config;
     if (type !== 'table' || !['ag-grid', 'react-table'].includes(provider))
-      throw new TypeError('Expected an ag-grid or react-table table');
+      throw new TypeError('Expected a page, or an ag-grid or react-table table');
     const { rowData, columnDefinitions } = props ?? {};
     if (typeof name !== 'string' || !name || !Array.isArray(rowData) ||
         !Array.isArray(columnDefinitions) || !columnDefinitions.length)
@@ -181,7 +205,14 @@ function installTables(bru, native) {
     size += text.length;
     tables.push(text.toWellFormed());
   };
-  return () => { for (const text of tables) native.log('table', text); };
+  return () => {
+    for (const text of tables) native.log('table', text);
+    try {
+      return page && writtenPage(page);
+    } catch (error) {
+      native.log('error', inspect(error).toWellFormed());
+    }
+  };
 }
 
 function installConsole(native) {
@@ -409,6 +440,13 @@ function makeBru(native, later, input, absent) {
       const text = native.secret(String(name));
       return text === undefined ? undefined : parse(text);
     },
+    // Bruno n'a que la lecture. Rangé au coffre de ce poste, pour les envois suivants aussi. Une promesse : l'utilisateur peut avoir à répondre.
+    async setSecretVar(name, value) {
+      const text = typeof value === 'string' ? value : stringify(value ?? undefined);
+      if (text === undefined) throw new TypeError('Expected a secret value');
+      native.keep(String(name), text);
+    },
+    async deleteSecretVar(name) { native.keep(String(name)); },
     isSafeMode: () => true,
     sleep: (ms) => later(native.sleep(Number(ms))),
     interpolate: (value) => {

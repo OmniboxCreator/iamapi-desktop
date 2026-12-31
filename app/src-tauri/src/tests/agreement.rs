@@ -105,7 +105,7 @@ fn typescript_commands_match_rust() {
     let mut wanted = wanted();
     assert_eq!(
         wanted.len(),
-        83,
+        84,
         "commandes d'index.ts : docs/06, section 3"
     );
     for signature in commands::signatures(&config()) {
@@ -151,5 +151,27 @@ fn every_code_of_the_shell_has_its_texts() {
                 "{code} absent de {language}.json"
             );
         }
+    }
+}
+
+/// Tauri laisse toute webview lire la file des gros messages de `Channel`, sans aucune capacité : la page d'un script y prendrait ce qui est
+/// destiné à l'interface.
+#[test]
+fn no_message_waits_where_a_script_page_could_read_it() {
+    let sources = fs::read_dir("src")
+        .unwrap()
+        .map(|entry| entry.unwrap().path());
+    let sources = sources.chain(
+        fs::read_dir("src/sending")
+            .unwrap()
+            .map(|entry| entry.unwrap().path()),
+    );
+    for path in sources.filter(|path| path.extension().is_some_and(|kind| kind == "rs")) {
+        let text = fs::read_to_string(&path).unwrap();
+        assert!(
+            !text.contains("ipc::Channel") && !text.contains("Channel<"),
+            "{}",
+            path.display()
+        );
     }
 }

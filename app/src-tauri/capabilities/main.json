@@ -78,6 +78,7 @@
     "allow-response-copy",
     "allow-response-save",
     "allow-response-open-html",
+    "allow-response-open-page",
     "allow-response-reveal-headers",
     "allow-response-reopen",
     "allow-response-clear",

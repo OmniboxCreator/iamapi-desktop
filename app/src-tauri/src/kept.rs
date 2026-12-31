@@ -18,6 +18,7 @@
 
 use crate::api::{DocId, Failure, ResponseId, ViewId};
 use crate::data::DataDir;
+use crate::page::Page;
 use crate::sandbox;
 use crate::shell::{Shell, hold};
 use iamapi_core::files;
@@ -47,6 +48,8 @@ pub(crate) struct Kept {
     /// Secrets de cet envoi, même si l'environnement a changé depuis.
     pub redactor: Redactor,
     pub kind: BodyKind,
+    /// Celle que ses scripts ont préparée.
+    pub page: OnceLock<Page>,
 }
 
 impl Drop for Kept {

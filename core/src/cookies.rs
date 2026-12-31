@@ -6,6 +6,7 @@
 //!
 //! shortcut: cookies perdus à la fermeture, les garder quand F-SEC-06 les chiffrera.
 
+mod scripted;
 mod set_cookie;
 mod site;
 #[cfg(test)]
@@ -54,7 +55,7 @@ pub struct CookieKey {
 #[derive(Clone, Debug)]
 pub struct Cookie {
     pub key: CookieKey,
-    /// Toujours `None` en lecture : voir [`Jar::value`]. En écriture, `None` : inchangée.
+    /// `None` en lecture, sauf pour un script : voir [`Jar::value`]. En écriture, `None` : inchangée.
     pub value: Option<Secret>,
     /// `None` : jusqu'à la fermeture de l'application.
     pub expires_at: Option<SystemTime>,
@@ -145,20 +146,12 @@ impl Jar {
         context: SiteContext,
         now: SystemTime,
     ) -> Option<Zeroizing<Vec<u8>>> {
-        let host = url.host()?;
-        let is_secure = site::is_secure(url);
         let mut shelf = self.shelf(now);
         shelf.clock += 1;
         let clock = shelf.clock;
-        let is_sent = |cookie: &&mut Stored| {
-            site::covers(&cookie.key.domain, &host)
-                && site::path_matches(&cookie.key.path, url.path())
-                && (is_secure || !cookie.secure)
-                && context.allows(cookie.same_site)
-        };
-        let mut sent: Vec<_> = shelf.cookies.iter_mut().filter(is_sent).collect();
-        // Le chemin le plus précis d'abord, puis le plus ancien.
-        sent.sort_by_key(|cookie| (Reverse(cookie.key.path.len()), cookie.created));
+        let cookies = shelf.cookies.iter_mut();
+        let mut sent: Vec<_> = cookies.filter(|one| one.goes_to(url, context)).collect();
+        sent.sort_by_key(|cookie| cookie.rank());
         let mut line = Zeroizing::new(Vec::new());
         for cookie in sent {
             cookie.used = clock;
@@ -228,24 +221,8 @@ impl Jar {
         let old = shelf.cookies.iter().position(|kept| kept.key == *old);
         let kept = old.map(|at| &shelf.cookies[at]);
         let value = written.or(kept.map(|kept| kept.value.as_slice()));
-        let value = value.ok_or_else(|| Error::new(Code::CookiesMissing, []))?;
-        let is_text = |text: &[u8]| !text.iter().any(|byte| set_cookie::is_control(*byte));
-        if !is_text(value) || value.contains(&b';') || value.trim_ascii() != value {
-            return Err(Error::new(Code::CookiesValue, []));
-        }
         let created = kept.map(|kept| kept.created);
-        let mut stored = Stored {
-            owner: site::owner(&key.domain),
-            key,
-            value: Zeroizing::new(value.to_vec()),
-            expires_at: cookie.expires_at,
-            secure: cookie.secure,
-            http_only: cookie.http_only,
-            same_site: cookie.same_site,
-            created: 0,
-            used: 0,
-        };
-        stored.check(true)?;
+        let mut stored = Stored::written(&cookie, key, value)?;
         if let Some(at) = old {
             shelf.cookies.swap_remove(at);
         }
@@ -309,9 +286,52 @@ impl Shelf {
     }
 }
 
+impl Cookie {
+    /// Ce que [`Jar::save`] refuserait, sans rien ranger. Un cookie sans valeur en est un.
+    pub(crate) fn check(&self) -> Result<()> {
+        let value = self.value.as_ref().map(|value| value.expose().as_bytes());
+        Stored::written(self, own_key(self)?, value).map(drop)
+    }
+}
+
 impl Stored {
+    fn written(cookie: &Cookie, key: CookieKey, value: Option<&[u8]>) -> Result<Self> {
+        let value = value.ok_or_else(|| Error::new(Code::CookiesMissing, []))?;
+        let is_text = |text: &[u8]| !text.iter().any(|byte| set_cookie::is_control(*byte));
+        if !is_text(value) || value.contains(&b';') || value.trim_ascii() != value {
+            return Err(Error::new(Code::CookiesValue, []));
+        }
+        let stored = Self {
+            owner: site::owner(&key.domain),
+            key,
+            value: Zeroizing::new(value.to_vec()),
+            expires_at: cookie.expires_at,
+            secure: cookie.secure,
+            http_only: cookie.http_only,
+            same_site: cookie.same_site,
+            created: 0,
+            used: 0,
+        };
+        stored.check(true)?;
+        Ok(stored)
+    }
+
     fn is_expired(&self, now: SystemTime) -> bool {
         self.expires_at.is_some_and(|at| at <= now)
+    }
+
+    /// Part-il vers cette adresse ?
+    fn goes_to(&self, url: &Url, context: SiteContext) -> bool {
+        let is_there = |host: Host<&str>| site::covers(&self.key.domain, &host);
+        url.host().is_some_and(is_there)
+            && site::path_matches(&self.key.path, url.path())
+            && (site::is_secure(url) || !self.secure)
+            && context.allows(self.same_site)
+    }
+
+    /// Ordre d'envoi : le chemin le plus précis d'abord, puis le plus ancien.
+    fn rank(&self) -> (Reverse<usize>, u64) {
+        (Reverse(self.key.path.len()), self.created)
     }
 
     fn described(&self) -> Cookie {

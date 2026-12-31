@@ -5,7 +5,7 @@
 //! envoi se sentirait. Ce qu'il garde d'une adresse, il l'a reçu, et ne peut le dire qu'au résolveur de noms.
 
 use super::super::chooser::{MAX_ANSWER, MAX_NAME};
-use super::super::wire::{FromChild, Question, Reply, Thrown, ThrownKind};
+use super::super::wire::{Answer, FromChild, Question, Reply, Thrown, ThrownKind};
 use super::Link;
 use super::engine::{caught, limit, options, runtime};
 use super::library::{Libraries, PAC};
@@ -174,7 +174,10 @@ impl Names {
         self.link
             .tell(self.run.get(), &FromChild::Lookup { id, name });
         match self.link.answer(self.run.get(), id) {
-            Some(Reply::Addresses(found)) => found,
+            Some(Answer {
+                reply: Reply::Addresses(found),
+                ..
+            }) => found,
             _ => Vec::new(),
         }
     }

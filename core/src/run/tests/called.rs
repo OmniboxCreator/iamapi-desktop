@@ -8,11 +8,14 @@ use std::pin::Pin;
 use std::sync::Mutex;
 
 /// Joue une requête comme le font la commande et l'application, et retient les serveurs demandés.
-struct Bench {
-    source: Mutex<Memory>,
+pub(super) struct Bench {
+    pub source: Mutex<Memory>,
     client: Client,
+    pub jar: Jar,
+    /// Serveur, ou secret à changer, refusé quand il est demandé.
+    pub refused: Option<String>,
     defaults: Defaults,
-    asked: Mutex<Vec<String>>,
+    pub asked: Mutex<Vec<String>>,
     /// Journal et erreurs, dans l'ordre.
     told: Mutex<Vec<String>>,
     timeout: Duration,
@@ -20,7 +23,7 @@ struct Bench {
     passed: Mutex<Vec<Session>>,
 }
 
-fn text(received: Vec<u8>) -> String {
+pub(super) fn text(received: Vec<u8>) -> String {
     String::from_utf8(received).unwrap()
 }
 
@@ -41,6 +44,13 @@ impl Consent for Bench {
     async fn agree(&self, call: Call<'_>) -> Result<Agreed> {
         let servers: Vec<_> = call.servers.into_iter().map(|one| one.server).collect();
         self.asked.lock().unwrap().extend(servers.iter().cloned());
+        if let Some(server) = servers
+            .iter()
+            .find(|one| self.refused.as_ref() == Some(one))
+        {
+            let server = ("server", server.clone());
+            return Err(Error::new(Code::ScriptServer, [server]));
+        }
         Ok(Agreed {
             servers,
             insecure: None,
@@ -51,14 +61,33 @@ impl Consent for Bench {
         self.passed.lock().unwrap().push(errand.session.clone());
         self.boxed(errand).await
     }
+
+    async fn rewrite(&self, secret: Rewrite) -> Result<()> {
+        let Rewrite { scope, name, value } = secret;
+        if self.refused.as_ref() == Some(&name) {
+            return Err(Error::new(Code::ScriptSecretRefused, [("name", name)]));
+        }
+        let mut source = self.source.lock().unwrap();
+        let place = (scope, name);
+        match value {
+            Some(value) => {
+                let value = value.expose().to_owned();
+                source.secrets.insert(place, value)
+            }
+            None => source.secrets.remove(&place),
+        };
+        Ok(())
+    }
 }
 
 impl Bench {
-    fn new(source: Memory) -> (Self, tempfile::TempDir) {
+    pub fn new(source: Memory) -> (Self, tempfile::TempDir) {
         let (client, folder) = client();
         let bench = Self {
             source: Mutex::new(source),
             client,
+            jar: Jar::default(),
+            refused: None,
             defaults: defaults(""),
             asked: Mutex::default(),
             told: Mutex::default(),
@@ -66,6 +95,17 @@ impl Bench {
             passed: Mutex::default(),
         };
         (bench, folder)
+    }
+
+    pub fn outside<'b>(&'b self, session: &'b Mutex<Session>, runs: &'b Runs) -> Outside<'b, Self> {
+        Outside {
+            client: &self.client,
+            jar: Some(&self.jar),
+            defaults: &self.defaults,
+            consent: self,
+            session,
+            runs,
+        }
     }
 
     fn boxed(&self, errand: Errand) -> Playing<'_> {
@@ -81,7 +121,7 @@ impl Bench {
         told.extend(failed.map(|one| format!("✗ {}", one.name)));
     }
 
-    fn told(&self) -> Vec<String> {
+    pub fn told(&self) -> Vec<String> {
         std::mem::take(&mut *self.told.lock().unwrap())
     }
 
@@ -97,14 +137,7 @@ impl Bench {
         };
         context.resume(&errand.session);
         let session = Mutex::new(errand.session);
-        let outside = Outside {
-            client: &self.client,
-            jar: None,
-            defaults: &self.defaults,
-            consent: self,
-            session: &session,
-            runs: &errand.runs,
-        };
+        let outside = self.outside(&session, &errand.runs);
         let runner = || Runner::with_program(PathBuf::new());
         let note = |outcome: &Outcome| self.note(outcome);
         let mut hooks = context.hooks(Lang::Fr).unwrap();
@@ -123,7 +156,10 @@ impl Bench {
             return unanswered(answer, left());
         }
         let prepared = context.prepare(&self.defaults).unwrap();
-        let exchange = prepared.send(&self.client, None, &|_| {}).await.unwrap();
+        let exchange = prepared
+            .send(&self.client, Some(&self.jar), &|_| {})
+            .await
+            .unwrap();
         let resolved = &prepared.resolved;
         if let Some(hooks) = &mut hooks {
             let received = (resolved, &exchange, Duration::ZERO);
@@ -136,7 +172,12 @@ impl Bench {
     }
 
     /// Envoie cette requête de la collection, en premier.
-    async fn send(&self, path: &str, session: Session) -> Played {
+    pub fn replace(&self, path: &str, file: Value) {
+        let mut source = self.source.lock().unwrap();
+        source.files.insert(path.to_owned(), file);
+    }
+
+    pub async fn send(&self, path: &str, session: Session) -> Played {
         let errand = Errand {
             file: rel(path),
             session,
@@ -163,7 +204,7 @@ impl Bench {
     }
 
     /// La requête suivante, telle qu'elle partirait.
-    fn next(&self, url: &str, session: &Session) -> Prepared {
+    pub fn next(&self, url: &str, session: &Session) -> Prepared {
         let source = self.source.lock().unwrap();
         let mut context = source.load("z.yml", "", &get(url));
         context.resume(session);
@@ -536,4 +577,88 @@ async fn variables_too_large_to_pass_on_stop_the_call() {
     assert!(told[0].contains("1 Mio"), "{told:?}");
     let sent: Vec<_> = received.try_iter().map(text).collect();
     assert_eq!(sent.len(), 1, "{sent:?}");
+}
+
+/// Parmi cent requêtes de la collection, celle qu'un script appelle après avoir lu un secret dit quelque chose à son serveur.
+#[tokio::test]
+async fn the_choice_of_a_called_request_needs_an_agreement_after_a_secret() {
+    let (port, _received) = serve(ok);
+    let at = format!("http://127.0.0.1:{port}/");
+    let caller = "await bru.runRequest('un'); await bru.runRequest('un');";
+    let files = |source: Memory| {
+        let request = scripted(&at, &[("before-request", caller)]);
+        source.file("un.yml", get(&at)).file("me.yml", request)
+    };
+    let secret = Memory::default()
+        .file("opencollection.yml", declaring(&[hidden("cle")]))
+        .with_secret("collection", "cle", "valeur-du-coffre");
+    // Sans secret, la première part comme si l'utilisateur l'envoyait. Sa réponse, personne d'autre ne l'a vue : la suivante demande.
+    for (source, expected) in [(Memory::default(), [0, 1]), (secret, [1, 1])] {
+        let (bench, _folder) = Bench::new(files(source));
+        let played = bench.send("me.yml", Session::default()).await;
+        let passed = std::mem::take(&mut *bench.passed.lock().unwrap());
+        let asked = passed.iter().map(|session| {
+            let mut context = Memory::default().load("un.yml", "", &get("http://ailleurs.test/"));
+            context.resume(session);
+            let prepared = context.prepare(&bench.defaults).unwrap();
+            let asked = context.deliveries(&prepared);
+            let is_expected =
+                |one: &Delivery| one.scope == SCRIPTS && one.server == "http://ailleurs.test";
+            assert!(asked.iter().all(is_expected));
+            asked.len()
+        });
+        assert_eq!(asked.collect::<Vec<_>>(), expected);
+        assert!(played.answer.is_ok());
+    }
+}
+
+/// L'adresse de la requête appelée est au coffre : elle ne se montre pas, et l'accord de ce secret pour ce serveur suffit. Le délai qu'un
+/// script choisit compte comme un choix, même pour sa propre requête.
+#[tokio::test]
+async fn a_chosen_request_at_a_secret_address_needs_the_agreement_of_that_secret_only() {
+    let (port, _received) = serve(ok);
+    let at = format!("http://127.0.0.1:{port}/");
+    let caller = scripted(&at, &[("before-request", "await bru.runRequest('un')")]);
+    let slow = |url: &str| scripted(url, &[("before-request", "req.setTimeout(5000)")]);
+    let source = || {
+        Memory::default()
+            .file("opencollection.yml", declaring(&[hidden("base")]))
+            .with_secret("collection", "base", "http://interne.test")
+    };
+    let (bench, _folder) = Bench::new(source().file("un.yml", get(&at)).file("me.yml", caller));
+    bench.send("me.yml", Session::default()).await;
+    let passed = std::mem::take(&mut *bench.passed.lock().unwrap());
+    let places = |context: &Context| -> Vec<(String, String)> {
+        let prepared = context.prepare(&bench.defaults).unwrap();
+        let asked = context.deliveries(&prepared).into_iter();
+        asked.map(|one| (one.scope, one.server)).collect()
+    };
+    let mut called = source().load("un.yml", "", &get("{{base}}/login"));
+    called.resume(&passed[0]);
+    let of_secret = ("collection".to_owned(), "http://interne.test".to_owned());
+    assert_eq!(places(&called), std::slice::from_ref(&of_secret));
+
+    for (url, expected) in [
+        ("{{base}}/lente", of_secret),
+        (
+            "http://ailleurs.test/",
+            (SCRIPTS.to_owned(), "http://ailleurs.test".to_owned()),
+        ),
+    ] {
+        let mut context = source().scripted("lente.yml", "", &slow(url));
+        let mut hooks = context.hooks(Lang::Fr).unwrap().unwrap();
+        let (session, runs) = (Mutex::default(), Runs::default());
+        let outside = Outside {
+            client: &bench.client,
+            jar: None,
+            defaults: &bench.defaults,
+            consent: &bench,
+            session: &session,
+            runs: &runs,
+        };
+        let runner = Runner::with_program(PathBuf::new());
+        let is_done = hooks.before(&mut context, runner, &outside, |_| ()).await;
+        assert!(is_done.unwrap());
+        assert_eq!(places(&context), [expected]);
+    }
 }

@@ -3,7 +3,9 @@
 //! Chacun porte le numéro du script en cours : un message d'un autre script est ignoré par l'enfant, et fait jeter l'enfant par le
 //! parent. L'enfant est tenu pour hostile : types stricts, taille contrôlée avant de lire, mémoire prise au fil des octets reçus.
 
-use super::{Changes, Incoming, Level, Outgoing, Request, Response, Scope, json};
+use super::{
+    Changes, Cookie, CookieCall, Incoming, Level, Outgoing, Page, Request, Response, Scope, json,
+};
 use crate::i18n::Lang;
 use serde::de::{DeserializeOwned, Error as _};
 use serde::ser::Error as _;
@@ -54,6 +56,9 @@ pub(super) enum Reply {
     Response(Incoming),
     /// La requête appelée a demandé elle-même à ne pas partir.
     Skipped,
+    Cookies(Vec<Cookie>),
+    /// Le secret est au coffre. Sa valeur est dans [`Answer::variables`].
+    Kept,
     /// Module lu par le parent : son chemin réel dans la collection, et son texte.
     Module {
         path: String,
@@ -126,7 +131,16 @@ pub(super) enum Content {
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) enum FromChild {
-    Cookie(String),
+    Cookies {
+        id: u32,
+        call: CookieCall,
+    },
+    /// Secret à ranger au coffre, ou à en effacer (`None`).
+    Keep {
+        id: u32,
+        name: String,
+        value: Option<String>,
+    },
     Log {
         level: Level,
         text: String,
@@ -207,6 +221,8 @@ pub(super) struct Left {
         skip_serializing_if = "Option::is_none"
     )]
     pub body: Option<Value>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub page: Option<Page>,
 }
 
 /// Une valeur voyage comme un texte JSON, relu à part du message qui la porte. Celui-ci ne s'ajoute donc pas à sa profondeur, limitée par
@@ -261,6 +277,25 @@ impl Written {
                 .value
                 .as_ref()
                 .map_or(0, |value| value.to_string().len())
+    }
+}
+
+impl CookieCall {
+    /// Octets, pour les mêmes limites que [`Outgoing::size`].
+    pub(super) fn size(&self) -> usize {
+        match self {
+            Self::Clear {} => 0,
+            Self::List { url } | Self::Empty { url } => url.len(),
+            Self::Remove { url, name } => url.len() + name.len(),
+            Self::Save { url, cookies } => {
+                let size = |one: &Cookie| {
+                    let others = [&one.domain, &one.path, &one.same_site];
+                    let others = others.into_iter().flatten().map(String::len);
+                    HEADER_SIZE + one.key.len() + one.value.len() + others.sum::<usize>()
+                };
+                url.len() + cookies.iter().map(size).sum::<usize>()
+            }
+        }
     }
 }
 

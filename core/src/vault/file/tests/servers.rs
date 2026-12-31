@@ -86,11 +86,55 @@ fn revocation_is_persistent_and_scoped() {
     vault.revoke(&owner, &place("jeton"), THERE).unwrap();
     let vault = bench.open();
     let rules = vault.server_rules(&owner).unwrap();
-    assert!(rules.contains(&(place("jeton"), vec![], true)));
-    assert!(
-        rules
-            .iter()
-            .any(|(at, _, revoked)| *at == place("cle") && !revoked)
-    );
+    let of = |name: &str| rules.iter().find(|one| one.place == place(name)).unwrap();
+    assert!(of("jeton").was_revoked && of("jeton").servers.is_empty());
+    assert!(!of("cle").was_revoked);
     assert_eq!(exposed(&vault, &owner, "jeton").as_deref(), Some("v"));
+}
+
+/// Un script a pu y copier un autre secret : à chaque écriture, seuls restent les serveurs acceptés aussi pour les scripts.
+#[test]
+fn a_value_written_by_a_script_only_goes_where_scripts_may_talk() {
+    let bench = Bench::new();
+    let mut vault = bench.open();
+    let owner = owner(&mut vault, ID, &bench.collection("a"));
+    let accept = |vault: &mut Vault, server: &str| {
+        let one = (place("jeton"), server.to_owned());
+        vault.accept(&owner, &[one]).unwrap();
+    };
+    let write = |vault: &mut Vault, value: &str| {
+        let trusted = ["http://api.test".to_owned()];
+        let value = Secret::new(value);
+        vault
+            .rewrite(&owner, place("jeton"), value, &trusted)
+            .unwrap();
+    };
+    let is_revoked = |vault: &Vault| {
+        let rules = vault.server_rules(&owner).unwrap();
+        rules[0].was_revoked && rules[0].is_scripted
+    };
+    vault
+        .set(&owner, "dev", "jeton", Secret::new("v1"))
+        .unwrap();
+    accept(&mut vault, HERE);
+    accept(&mut vault, THERE);
+    write(&mut vault, "v2");
+    assert_eq!(servers(&bench.open(), &owner, "jeton"), [HERE]);
+    assert!(is_revoked(&vault), "sa première destination se demande");
+    // L'utilisateur l'accepte pour cette valeur-là. La suivante peut être un autre secret.
+    accept(&mut vault, THERE);
+    write(&mut vault, "v3");
+    assert_eq!(servers(&vault, &owner, "jeton"), [HERE]);
+    assert_eq!(exposed(&vault, &owner, "jeton").as_deref(), Some("v3"));
+
+    // Saisie de nouveau par l'utilisateur : ce n'est plus celle d'un script.
+    vault
+        .set(&owner, "dev", "jeton", Secret::new("v4"))
+        .unwrap();
+    assert!(!is_revoked(&vault));
+
+    // Sans valeur jusque-là : aucun serveur, et pas le privilège du premier envoi.
+    vault.delete(&owner, "dev", "jeton").unwrap();
+    write(&mut vault, "v6");
+    assert!(servers(&vault, &owner, "jeton").is_empty() && is_revoked(&vault));
 }

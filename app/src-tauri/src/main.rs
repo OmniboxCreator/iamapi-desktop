@@ -22,6 +22,7 @@ mod jars;
 mod kept;
 #[path = "../../../cli/src/launch.rs"]
 mod launch;
+mod page;
 mod preview;
 mod reading;
 #[cfg(target_os = "linux")]

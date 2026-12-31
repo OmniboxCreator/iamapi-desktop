@@ -50,7 +50,7 @@
 
   const checks = $derived(shown?.checks ?? [])
   const journal = $derived(shown?.journal ?? [])
-  const hasResults = $derived(checks.length > 0 || journal.length > 0)
+  const hasResults = $derived(checks.length > 0 || journal.length > 0 || shown?.page === true)
   const passed = $derived(checks.filter(check => check.failure === null).length)
   const tab = $derived(ws.responseTab === 'checks' && !hasResults ? 'body' : ws.responseTab)
   const items = $derived<Array<{ id: ResponseTab; label: string; short?: string; count?: number | string; isBad?: boolean }>>([
@@ -142,7 +142,7 @@
       {:else if tab === 'timeline'}
         <Timeline {doc} exchange={shown} />
       {:else if tab === 'checks'}
-        <ScriptResults {checks} {journal} />
+        <ScriptResults exchange={shown} />
       {/if}
     {/key}
   {:else if broken}

@@ -3,6 +3,8 @@
 
 mod called;
 mod guarded;
+mod page;
+mod vault;
 
 use super::bench::*;
 use super::servers::*;

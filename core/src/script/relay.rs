@@ -103,13 +103,30 @@ impl Incoming {
         jar: Option<&crate::cookies::Jar>,
         events: &(dyn Fn(net::Event) + Send + Sync),
     ) -> Result<Self> {
+        let done = Self::exchange(client, request, jar, events).await;
+        done.map(|(answer, _)| answer)
+    }
+
+    /// Dit aussi si des cookies sont partis ou revenus.
+    pub(crate) async fn exchange(
+        client: &net::Client,
+        request: &Resolved,
+        jar: Option<&crate::cookies::Jar>,
+        events: &(dyn Fn(net::Event) + Send + Sync),
+    ) -> Result<(Self, bool)> {
         check_method(&request.method)?;
         let exchange = client
             .send_to(request, jar, events, net::Destination::Script)
             .await?;
         let result = Self::read(request, &exchange);
         let _ = fs::remove_file(&exchange.response.body.path);
-        result
+        result.map(|answer| (answer, !exchange.cookies().is_empty()))
+    }
+
+    /// Les octets reçus.
+    pub fn into_bytes(self) -> Vec<u8> {
+        let bytes = self.bytes.and_then(|bytes| STANDARD.decode(bytes).ok());
+        bytes.unwrap_or_else(|| self.body.into_bytes())
     }
 
     /// Réponse à `request`. Bloquant : lit le corps gardé sur le disque, dans le jeu de caractères que l'écran emploie. Un compte de

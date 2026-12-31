@@ -155,6 +155,43 @@ fn a_hushed_refusal_in_the_called_request_stops_the_send() {
     assert!(proxy.got_nothing());
 }
 
+/// Un script qui tient un secret choisit la requête à appeler : son serveur se demande, une fois, même si rien n'y est écrit.
+#[test]
+fn a_request_chosen_after_a_secret_asks_for_its_server_once() {
+    let proxy = Server::new(sso);
+    let code = "await bru.runRequest('un')";
+    let files = [
+        ("me.yml", &*caller("before-request", "", code)),
+        ("un.yml", &*request("GET", "http://ailleurs.test/1", "")),
+    ];
+    let (bench, collection) = opened_in(&proxy, &files);
+    accept(&bench, false);
+    let refused = play_here(&bench, &collection, "me.yml").unwrap_err();
+    assert_eq!(refused.code, "ui.scripts.server_refused");
+    assert_eq!(refused.params["server"], "http://ailleurs.test");
+    assert_eq!(questions(&bench).len(), 1);
+    assert!(proxy.got_nothing());
+
+    accept(&bench, true);
+    for count in [1, 0] {
+        play_here(&bench, &collection, "me.yml").unwrap();
+        let asked = questions(&bench);
+        assert_eq!(asked.len(), count, "{asked:#?}");
+        for path in ["GET http://ailleurs.test/1 ", "GET http://local.test/me "] {
+            assert!(proxy.next().starts_with(path));
+        }
+    }
+    // Celle que l'utilisateur envoie lui-même ensuite n'a rien à demander.
+    accept(&bench, false);
+    let id = collection.id.clone();
+    let rows = bench.shell.secret_servers(id.clone()).unwrap();
+    assert_eq!(rows.len(), 1, "{rows:#?}");
+    let revoked = bench.shell.server_revoke(id, 0, rows[0].clone());
+    revoked.unwrap();
+    play_here(&bench, &collection, "un.yml").unwrap();
+    assert!(questions(&bench).is_empty());
+}
+
 /// L'utilisateur change d'environnement pendant l'envoi : la requête appelée garde celui de l'envoi, comme la première.
 #[test]
 fn the_called_request_keeps_the_environment_of_the_send() {
@@ -286,8 +323,16 @@ fn a_refusal_hushed_anywhere_stops_everything() {
         ),
         ("deux.yml", &*caller("before-request", "", &then)),
         ("simple.yml", &*request("GET", "{{api}}/simple", "")),
+        (
+            "avant.yml",
+            &*caller("before-request", "", "await bru.runRequest('simple')"),
+        ),
     ];
     let (bench, collection) = opened_in(&proxy, &files);
+    // Leur serveur est déjà accepté pour les scripts : le refus sera celui de l'autre.
+    play_here(&bench, &collection, "avant.yml").unwrap();
+    assert_eq!(questions(&bench).len(), 1);
+    assert!(proxy.next().contains("/simple ") && proxy.next().contains("/me "));
     accept(&bench, false);
     for (name, sent) in [("me.yml", Some("/bavarde")), ("deux.yml", None)] {
         let refused = play_here(&bench, &collection, name).unwrap_err();

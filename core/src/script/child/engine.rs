@@ -152,8 +152,10 @@ fn end<'js>(
             }
             Some(Reply::Skipped) => settle.call::<_, ()>((id, "null")),
             Some(Reply::Refused { code, text }) => settle.call::<_, ()>((id, text, code)),
-            // Attendus ailleurs, voir `Bridge::module` et `pac`.
-            Some(Reply::Module { .. } | Reply::Addresses(_)) => Ok(()),
+            // Attendus ailleurs, voir `Bridge::ask` et `pac`.
+            Some(Reply::Module { .. } | Reply::Cookies(_) | Reply::Kept | Reply::Addresses(_)) => {
+                Ok(())
+            }
         };
         caught(ctx, settled)?;
     }

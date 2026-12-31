@@ -88,6 +88,9 @@ test('l’accord de la session commande les résultats et se retire depuis les d
   const journal = panel.getByRole('list', { name: 'Journal des scripts' }).getByRole('listitem')
   await expect(journal).toHaveText(['jeton demandé', 'il expire bientôt', /1 \| <img src=x>/])
   await expect(panel.locator('img')).toHaveCount(0)
+  // La page des scripts s'ouvre dans sa fenêtre, que ce faux cœur n'a pas : seul le chemin jusqu'à elle se voit ici.
+  await expect(panel.getByText('Page préparée par les scripts')).toBeVisible()
+  expect(await app.isReachable(panel.getByRole('button', { name: 'Ouvrir la page' }))).toBe(true)
   // Ce que les scripts ont écrit se lit parmi les variables, un jeton masqué, sans rien qui le modifie.
   await app.requestTab('Variables').click()
   const written = page.getByRole('row').filter({ hasText: 'variables écrites par des scripts' })

@@ -26,6 +26,8 @@ pub struct Desk {
     pub saves: Mutex<VecDeque<PathBuf>>,
     pub names: Mutex<Vec<String>>,
     pub previews: Mutex<Vec<ResponseId>>,
+    /// Fois où la page des scripts est repassée devant.
+    pub raised: Mutex<usize>,
     /// Fichiers que l'utilisateur choisira au prochain dialogue.
     pub files: Mutex<Vec<PathBuf>>,
     /// Adresses ouvertes dans le navigateur du système. Personne n'y répond de soi-même.
@@ -51,9 +53,12 @@ impl Host for Arc<Desk> {
         self.names.lock().unwrap().push(name.to_owned());
         self.saves.lock().unwrap().pop_front()
     }
-    fn preview(&self, response: &ResponseId, _: &str) -> bool {
+    fn preview(&self, response: &ResponseId, _: &str, _: bool) -> bool {
         self.previews.lock().unwrap().push(response.clone());
         true
+    }
+    fn raise_page(&self) {
+        *self.raised.lock().unwrap() += 1;
     }
     fn pick_files(&self, _: &str, many: bool) -> Vec<PathBuf> {
         let files = std::mem::take(&mut *self.files.lock().unwrap());

@@ -171,6 +171,7 @@ fn exchange(options: &Options, mut files: Files, console: &Console) -> Result<u8
         defaults: &defaults,
         reopening: files.reopening(),
         refused: Mutex::default(),
+        unwritten: Mutex::default(),
         is_refused: AtomicBool::default(),
         hushed: Mutex::default(),
         has_failed: AtomicBool::default(),
