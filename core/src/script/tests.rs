@@ -5,6 +5,7 @@ mod api;
 mod failures;
 mod guard;
 mod isolation;
+mod libraries;
 mod modules;
 mod pac;
 mod relay;

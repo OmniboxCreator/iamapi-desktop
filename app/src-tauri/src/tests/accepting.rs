@@ -248,13 +248,9 @@ fn revoking_the_last_server_requires_consent_without_retyping() {
     assert!(proxy.next().contains("sentinelle-jeton"));
     let mut rules = bench.shell.secret_servers(id.clone()).unwrap();
     assert_eq!(rules.len(), 1);
-    let (scope, name, server) = rules.pop().unwrap();
-    assert_eq!(name, "jeton");
-    assert_eq!(server, "http://api.test");
-    bench
-        .shell
-        .server_revoke(id.clone(), scope, name, server)
-        .unwrap();
+    let rule = rules.pop().unwrap();
+    assert_eq!((&*rule.name, &*rule.server), ("jeton", "http://api.test"));
+    bench.shell.server_revoke(id.clone(), 0, rule).unwrap();
     assert!(bench.shell.secret_servers(id).unwrap().is_empty());
     accept(&bench, false);
     assert_eq!(bench.send(&doc).unwrap_err().code, "ui.server_refused");
@@ -264,8 +260,29 @@ fn revoking_the_last_server_requires_consent_without_retyping() {
     assert!(proxy.next().contains("sentinelle-jeton"));
 }
 
+/// Retirer un accord est un geste de méfiance : il ne rend pas à la collection le premier serveur sans question.
 #[test]
-fn dotenv_requires_consent_for_the_key_and_its_destination_on_each_send() {
+fn revoking_a_server_does_not_let_another_secret_leave_unasked() {
+    let proxy = Server::new(|_| ok("", ""));
+    let files = [
+        ("r.yml", &*request("GET", HERE, BEARER)),
+        ("k.yml", &*request("GET", THERE, KEY)),
+    ];
+    let (bench, collection) = opened(&proxy, &files);
+    bench.send(&bench.doc(&collection, "r.yml")).unwrap();
+    proxy.next();
+    let id = collection.id.clone();
+    let rule = bench.shell.secret_servers(id.clone()).unwrap().remove(0);
+    bench.shell.server_revoke(id, 0, rule).unwrap();
+    accept(&bench, false);
+    let refused = bench.send(&bench.doc(&collection, "k.yml")).unwrap_err();
+    assert_eq!(refused.code, "ui.server_refused");
+    assert_eq!(questions(&bench).len(), 1);
+    assert!(proxy.got_nothing());
+}
+
+#[test]
+fn dotenv_requires_consent_for_the_key_and_its_destination_once_per_session() {
     let proxy = Server::new(|_| ok("", "ok"));
     let text = request(
         "GET",
@@ -284,11 +301,11 @@ fn dotenv_requires_consent_for_the_key_and_its_destination_on_each_send() {
     assert!(questions(&bench)[0].contains("TEST_TOKEN"));
     assert!(proxy.got_nothing());
     accept(&bench, true);
-    for _ in 0..2 {
+    for count in [2, 0] {
         let exchange = bench.send(&doc).unwrap();
         let asked = questions(&bench);
-        assert_eq!(asked.len(), 2);
-        assert!(asked[1].contains("api.test"));
+        assert_eq!(asked.len(), count);
+        assert!(count == 0 || asked[1].contains("api.test"));
         assert!(!asked.join("").contains("sentinelle"));
         assert!(proxy.next().contains("sentinelle"));
         assert!(

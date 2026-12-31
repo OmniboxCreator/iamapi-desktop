@@ -420,6 +420,7 @@ codes! {
     /// L'enfant n'a pas pu être lancé.
     ScriptRestricted = "script.restricted" (),
     ScriptSkipped = "script.skipped" (),
+    ScriptServer = "script.server" ("server"),
     ScriptEngine = "script.engine" (),
     /// Erreur que le script n'a pas attrapée. Son message n'est pas ici : `script::Failure` le porte, masqué.
     ScriptException = "script.exception" (),
@@ -455,6 +456,17 @@ codes! {
     ScriptLocale = "script.locale" ("name"),
     /// Fonction ou variable dynamique de Bruno, pas encore écrite ici.
     ScriptAbsent = "script.absent" ("name"),
+    /// `bru.runRequest` : `problem` dit pourquoi la requête appelée n'a pas abouti, masqué.
+    ScriptCalled = "script.called" ("path", "problem"),
+    /// `chain` : requêtes en cours, de la première appelée à la dernière.
+    ScriptCallDepth = "script.call_depth" ("max", "chain"),
+    ScriptCalls = "script.calls" ("max"),
+    /// Un script de la requête appelée a échoué, ou un de ses tests : elle n'est pas partie.
+    ScriptCalledStopped = "script.called_stopped" (),
+    /// Après un refus : rien d'autre ne part, même si le script l'a tu.
+    ScriptRefused = "script.refused" (),
+    /// Les scripts ont trop écrit pour le passer à la requête appelée.
+    ScriptSession = "script.session" (),
     ScriptLibrary = "script.library" ("name"),
     ScriptVariableName = "script.variable_name" ("name"),
     /// `name` : ce qui est écrit dans `require`.
@@ -491,8 +503,16 @@ codes! {
     ImportArchive = "import.archive" (),
     /// Plan inconnu ou déjà appliqué : l'application le dit.
     ImportGone = "import.gone" (),
-    /// `name` : `Pre-request` ou `Tests`.
+    /// `name` : `Pre-request` ou `Tests`. Rien n'en est repris.
     ImportScript = "import.script" ("name"),
+    /// Repris en commentaire. `calls` : appels sans équivalent, sans aucune valeur.
+    ImportScriptCalls = "import.script_calls" ("name", "calls"),
+    /// `pm.execution.runRequest` : l'export de Postman ne dit pas quelle requête a cet identifiant.
+    ImportScriptRequest = "import.script_request" ("name"),
+    ImportScriptSecret = "import.script_secret" ("name"),
+    /// Le script marche : il lit au coffre la valeur qui y était écrite.
+    ImportScriptVault = "import.script_vault" ("name"),
+    ImportScriptSyntax = "import.script_syntax" ("name"),
     /// Exemple de réponse illisible.
     ImportExample = "import.example" (),
     ImportDynamic = "import.dynamic" ("name"),
@@ -606,6 +626,7 @@ codes! {
     CliAwsProfile = "cli.aws_profile" ("name", "host"),
     /// Aucun accord de ce poste ne laisse le secret `name` partir vers `server`, `•••` s'il vient lui-même d'un secret.
     CliServer = "cli.server" ("name", "server"),
+    CliScriptServer = "cli.script_server" ("server"),
     /// Suite de `cli.server` et de `net.redirect_secret` : l'option à ajouter.
     CliHost = "cli.host" ("server"),
     /// Suite de `login.session_unconfirmed` : l'option à ajouter.

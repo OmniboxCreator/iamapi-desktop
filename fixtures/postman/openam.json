@@ -1,0 +1,73 @@
+{
+  "info": {
+    "name": "OpenAM",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Demande un jeton s'il n'y en a pas, ou s'il expire dans moins de 30 s.",
+          "const expiry = pm.collectionVariables.get('token_expiry');",
+          "if (!pm.collectionVariables.get('access_token') || !expiry || Date.now() > expiry - 30000) {",
+          "    pm.sendRequest({",
+          "        url: pm.collectionVariables.get('openam') + '/oauth2/access_token',",
+          "        method: 'POST',",
+          "        header: { 'Content-Type': 'application/x-www-form-urlencoded' },",
+          "        body: {",
+          "            mode: 'urlencoded',",
+          "            urlencoded: [",
+          "                { key: 'grant_type', value: 'client_credentials' },",
+          "                { key: 'client_id', value: pm.collectionVariables.get('client_id') },",
+          "                { key: 'client_secret', value: pm.collectionVariables.get('client_secret') }",
+          "            ]",
+          "        }",
+          "    }, function (err, res) {",
+          "        if (err) {",
+          "            console.log('jeton refusé : ' + err);",
+          "            return;",
+          "        }",
+          "        const body = res.json();",
+          "        pm.collectionVariables.set('access_token', body.access_token);",
+          "        pm.collectionVariables.set('token_expiry', Date.now() + body.expires_in * 1000);",
+          "    });",
+          "}"
+        ]
+      }
+    }
+  ],
+  "variable": [
+    { "key": "openam", "value": "http://openam.test/openam" },
+    { "key": "api", "value": "http://api.test" },
+    { "key": "client_id", "value": "iamapi" },
+    { "key": "client_secret", "value": "S3cret-du-client" },
+    { "key": "access_token", "value": "" },
+    { "key": "token_expiry", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Comptes",
+      "request": {
+        "method": "GET",
+        "url": "{{api}}/comptes",
+        "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{access_token}}", "type": "string" }] }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('compte trouvé', function () {",
+              "    pm.response.to.have.status(200);",
+              "    pm.expect(pm.response.json().compte).to.eql('ada');",
+              "});"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

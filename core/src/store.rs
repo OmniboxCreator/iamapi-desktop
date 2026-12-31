@@ -99,7 +99,7 @@ pub struct Snapshot {
 pub struct Hash([u8; 32]);
 
 impl Hash {
-    fn of(text: impl AsRef<[u8]>) -> Self {
+    pub(crate) fn of(text: impl AsRef<[u8]>) -> Self {
         Self(Blake2b::<U32>::digest(text).into())
     }
 }

@@ -46,7 +46,7 @@ pub fn exchange(response: ResponseId, sent: Sent, redactor: &Redactor) -> Option
     let discarded = exchange.hops.iter().map(|hop| hop.response.discarded.len());
     Some(Exchange {
         checks: Vec::new(),
-        tables: Vec::new(),
+        journal: Vec::new(),
         response,
         environment: subject.environment.clone(),
         sent_at: millis(sent.at),
@@ -182,10 +182,13 @@ pub fn origin(origin: &vars::Origin, subject: &Subject) -> Origin {
         }
         vars::Origin::Collection => (Level::Collection, String::new(), String::new()),
         vars::Origin::Request | vars::Origin::Runtime => {
-            let (level, name) = (Level::Request, String::new());
+            let level = match origin {
+                vars::Origin::Runtime => Level::Session,
+                _ => Level::Request,
+            };
             return Origin {
                 level,
-                name,
+                name: String::new(),
                 path: None,
             };
         }

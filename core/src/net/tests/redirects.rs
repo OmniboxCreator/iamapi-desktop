@@ -42,6 +42,7 @@ fn redirection(status: u16, location: impl AsRef<[u8]>) -> Head {
         status,
         reason: String::new(),
         headers: vec![("location".to_owned(), location.as_ref().to_vec())],
+        names: vec!["Location".to_owned()],
         discarded: Vec::new(),
     }
 }
@@ -112,6 +113,10 @@ fn a_secret_body_does_not_follow_to_an_unknown_server() {
         let (next, _) = next_step(&step, &head, false).unwrap().unwrap();
 
         let mut request = get(from);
+        // Sans corps, rien ne partirait avec elle.
+        request.body_servers = Some(Vec::new());
+        assert!(redirect::keep_secrets(&step, &next, &request).is_ok());
+        request.body = Body::Bytes(b"secret".to_vec());
         request.body_servers = servers.map(<[_]>::to_vec);
         // Retirés avant même ce contrôle : ils ne le concernent pas.
         request.header_servers = Some(Vec::new());

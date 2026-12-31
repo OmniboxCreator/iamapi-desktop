@@ -17,7 +17,7 @@ function opened(http: RequestFile['http']) {
   const value = found.value as RequestFile
   found.value = { ...value, http: { ...value.http, ...http } }
   const { id: doc, revision } = core.world.openItem(collection!, found, nameOf(found))
-  const send = (id: string, confirmed: Array<Write>, scripts: string | null = null) => sendCommands(core).requestSend({ doc, revision, environment, send: id, confirmed, insecure: false, allowMissing: false, scripts, answers: [] })
+  const send = (id: string, confirmed: Array<Write>, scripts = false) => sendCommands(core).requestSend({ doc, revision, environment, send: id, confirmed, insecure: false, allowMissing: false, scripts, answers: [] })
   const preview = (used = environment) => previewCommands(core).requestPreview({ doc, revision, environment: used, answers: [] })
   return { core, collection: collection!, doc, revision, send, preview }
 }
@@ -54,10 +54,12 @@ test('ne pas contrôler un certificat vaut pour le serveur de cet environnement,
   expect((await preview(collection.environment)).verifyTls).toBe(true)
 })
 
-test('les résultats dépendent de l’accord pour la collection de la requête', async () => {
+test('les résultats dépendent de l’accord que tient Rust, pas de ce qu’annonce l’écran', async () => {
   const { core, collection, send } = opened({ method: 'GET' })
   core.options.set('checks', '')
   expect((await send('a', [])).checks).toEqual([])
-  await expect(send('b', [], 'ailleurs')).rejects.toMatchObject({ code: 'ui.doc_stale' })
-  expect((await send('c', [], collection.id)).checks).toMatchObject([{ failure: null }, { failure: expect.stringContaining('AssertionError') }])
+  await expect(send('b', [], true)).rejects.toMatchObject({ code: 'ui.doc_stale' })
+  await previewCommands(core).scriptsAllow({ collection: collection.id, modules: false })
+  await expect(send('c', [])).rejects.toMatchObject({ code: 'ui.doc_stale' })
+  expect((await send('d', [], true)).checks).toMatchObject([{ failure: null }, { failure: expect.stringContaining('AssertionError') }])
 })

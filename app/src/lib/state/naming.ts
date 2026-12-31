@@ -31,6 +31,7 @@ export async function editVariable(ws: Workspace, name: string) {
   if (ws.doc !== doc) return
   const variable = variables.get(name) ?? null
   if (variable?.origin.level === 'global') return showSettings(ws, 'sending', 'globalVariables')
+  if (variable?.origin.level === 'session') return ws.dialogs.fail(t('ui.variables.by_script', { name }))
   const target = variable ? variable.origin.path : targetFor(ws, doc, null)
   if (target === null && doc.content.type !== 'value') return ws.dialogs.fail(t('ui.variables.as_text'))
   ws.naming = { kind: 'edit', doc, name, variable, target }

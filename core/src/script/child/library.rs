@@ -50,7 +50,15 @@ const SOURCES: [(&str, &str); 11] = [
     ("xml2js", include_str!("../js/xml2js/bundle.js")),
 ];
 
-pub(super) const PRELUDE: (&str, &str) = ("prelude", include_str!("../js/prelude.js"));
+pub(super) const PRELUDE: (&str, &str) = (
+    "prelude",
+    concat!(
+        include_str!("../js/prelude.js"),
+        include_str!("../js/expect.js"),
+        include_str!("../js/network.js"),
+        include_str!("../js/messages.js"),
+    ),
+);
 pub(super) const PAC: (&str, &str) = ("pac", include_str!("../js/pac.js"));
 
 #[derive(Default)]

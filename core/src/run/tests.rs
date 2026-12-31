@@ -1,11 +1,13 @@
 //! Documents et secrets en mémoire, serveurs locaux pour les envois.
 
+mod called;
 mod certificates;
 mod cookies;
 mod corpus;
 mod deliveries;
 mod external;
 mod load;
+mod scripts;
 mod send;
 mod sentinel;
 mod signed;

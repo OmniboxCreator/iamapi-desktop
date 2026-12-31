@@ -13,6 +13,7 @@ use crate::documents::read_documents;
 use crate::identity::uuid_of;
 use crate::reading::Parent;
 use crate::shell::{Shell, hold, hold_soon};
+use crate::trust::Trust;
 use iamapi_core::cookies::Jar;
 use iamapi_core::error::Code;
 use iamapi_core::files;
@@ -50,18 +51,15 @@ pub struct Space {
     pub jar: Jar,
     /// Jetons OAuth 2.0, de même.
     pub tokens: Mutex<HashMap<TokenKey, Granted>>,
-    pub runtime: Mutex<ScriptSession>,
+    /// Accord donné à ses scripts, et ce qu'ils ont écrit. Se prend après `inside`, jamais l'inverse.
+    pub trust: Mutex<Trust>,
+    /// Une question à la fois sur les serveurs de ses scripts. Se prend sans tenir aucun autre verrou.
+    pub asking: Mutex<()>,
     pub me: Weak<Self>,
 }
 
 /// Environnement, puis empreinte de la configuration résolue : en changer ne ressort jamais le jeton du précédent (D-AUTH-01).
 pub type TokenKey = (Option<RelPath>, [u8; 32]);
-
-#[derive(Default)]
-pub struct ScriptSession {
-    pub key: (String, Option<RelPath>),
-    pub values: HashMap<String, serde_json::Value>,
-}
 
 pub struct Inside {
     /// `None` : pas encore lue, ou injoignable.
@@ -136,7 +134,8 @@ impl Space {
             watcher: Mutex::default(),
             jar: Jar::default(),
             tokens: Mutex::default(),
-            runtime: Mutex::default(),
+            trust: Mutex::default(),
+            asking: Mutex::default(),
             me: Weak::clone(me),
         })
     }
@@ -149,17 +148,10 @@ impl Space {
         hold_soon(&self.inside)
     }
 
-    pub fn script_scope(&self, choices: &Choices) -> String {
-        let local = self.id.as_ref().map_or("", |id| id.0.as_str());
-        let folder = choices.folder.as_deref().unwrap_or_default();
-        let uuid = choices.uuid.map(|id| id.to_string()).unwrap_or_default();
-        format!("{local}/{folder}/{uuid}")
-    }
-
     pub fn describe(&self, inside: &Inside) -> Collection {
         let written = |files: &[PathBuf]| files.iter().map(|file| files::shown(file)).collect();
         Collection {
-            script_scope: self.script_scope(&inside.choices),
+            scripts: self.trust().access(),
             id: self.id.clone().unwrap_or(CollectionId(String::new())),
             name: inside.name.clone(),
             root: self

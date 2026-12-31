@@ -50,6 +50,7 @@ impl Host for Echo {
             reason: "OK".to_owned(),
             headers: Vec::new(),
             body: request.url,
+            ..Incoming::default()
         })
     }
 }

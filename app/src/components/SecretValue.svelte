@@ -27,6 +27,8 @@
   const ws = useWorkspace()
   const id = $props.id()
   const { origin, name } = untrack(() => variable)
+  /** Écrite par un script : elle se lit, mais aucun document ni coffre ne la garde. */
+  const isKept = origin.level !== 'session'
   const shown = new Revealed<string>()
   const lines = () => (readAt(doc.value, placeOf(doc.kind, 'variables')) ?? []) as Array<FileVariable>
   /** Sa ligne est encore là, secrète et sous ce nom : sinon, ranger la valeur la déclarerait de nouveau. */
@@ -96,7 +98,7 @@
     ws.popups.open({
       anchor: event.currentTarget as HTMLElement,
       label: t('ui.secret.actions', { name }),
-      items: variable.missing ? items.filter((item) => item.id === 'replace') : items,
+      items: items.filter(({ id }) => (isKept || (id !== 'replace' && id !== 'forget')) && (id === 'replace' || !variable.missing)),
       pick: (id) => actions[id]?.(),
     })
   }
@@ -136,9 +138,9 @@
         {#if !variable.missing}
           <Button variant="icon" icon="eye" label={t(shown.value === null ? 'ui.secret.show_of' : 'ui.secret.hide_of', { name })} aria-pressed={shown.value !== null} onclick={reveal} />
           <Button variant="icon" icon="copy" label={t('ui.secret.copy_of', { name })} onclick={copy} />
-          <Button variant="icon" icon="close" label={t('ui.secret.forget_of', { name })} onclick={forget} />
+          {#if isKept}<Button variant="icon" icon="close" label={t('ui.secret.forget_of', { name })} onclick={forget} />{/if}
         {/if}
-        <Button variant="icon" icon="edit" label={t('ui.secret.replace_of', { name })} bind:element={editButton} onclick={() => held.set('')} />
+        {#if isKept}<Button variant="icon" icon="edit" label={t('ui.secret.replace_of', { name })} bind:element={editButton} onclick={() => held.set('')} />{/if}
       </span>
       {#if isBare}<span class="narrow"><Button variant="icon" icon="more" label={t('ui.secret.actions', { name })} aria-haspopup="menu" bind:element={moreButton} onclick={showActions} /></span>{/if}
     {/if}
@@ -147,7 +149,7 @@
 {#if !isBare}
   <p class="note">
     <Icon name={variable.secret ? 'lock' : 'arrow'} />
-    <span>{variable.secret ? t('ui.secret.where', { place: targetName(ws, origin.path) }) : targetName(ws, origin.path)}</span>
+    <span>{variable.secret ? t('ui.secret.where', { place: targetName(ws, origin) }) : targetName(ws, origin)}</span>
   </p>
 {/if}
 

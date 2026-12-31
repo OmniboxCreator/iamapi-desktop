@@ -135,6 +135,24 @@ impl Variables {
         self.scopes = None;
     }
 
+    /// Ce qu'une requête appelée a changé. Le parent le sait déjà : ce ne sont pas des changements de ce script.
+    pub fn receive(&mut self, written: Vec<Written>) {
+        for Written { scope, name, value } in written {
+            match value {
+                Some(value) => self.put(Known {
+                    scope,
+                    name,
+                    content: Content::Literal(value),
+                }),
+                None => {
+                    self.known
+                        .retain(|one| one.scope != scope || one.name != name);
+                    self.scopes = None;
+                }
+            }
+        }
+    }
+
     /// Une variable inconnue reste écrite `{{nom}}`, comme chez Bruno. Un nom réservé non pris en charge est refusé.
     pub fn render(&mut self, template: &str) -> Result<String> {
         if !template.contains("{{") {
@@ -204,6 +222,12 @@ fn scopes(known: &[Known]) -> Scopes {
             Scope::Collection => Origin::Collection,
             Scope::Global => Origin::Global,
         };
+        // Un nom réservé, que seule une clé autorisée du `.env` peut prendre.
+        if one.name.starts_with("process.env.") {
+            let values = var(one).into_iter().map(|one| (one.name, one.value));
+            scopes.dotenv.extend(values);
+            continue;
+        }
         scopes.add(origin, var(one));
     }
     scopes

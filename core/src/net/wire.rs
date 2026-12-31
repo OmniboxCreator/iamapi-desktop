@@ -72,11 +72,15 @@ impl Probe {
         };
     }
 
-    /// Voir [`super::Head::discarded`].
-    pub fn discarded(&self, kept: &HeaderMap) -> Vec<Vec<u8>> {
+    /// Voir [`super::Head::names`] et [`super::Head::discarded`].
+    pub fn received(&self, kept: &HeaderMap) -> (Vec<String>, Vec<Vec<u8>>) {
         let marks = self.marks();
         let received = marks.received.as_ref();
-        received.map_or_else(Vec::new, |received| received.discarded(kept))
+        let names = || kept.iter().map(|(name, _)| name.to_string()).collect();
+        received.map_or_else(
+            || (names(), Vec::new()),
+            |received| (received.names(kept), received.discarded(kept)),
+        )
     }
 
     /// Le serveur a fermé cette connexion sans rien répondre au dernier message.

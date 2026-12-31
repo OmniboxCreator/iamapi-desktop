@@ -11,7 +11,7 @@ mod variables;
 
 pub(super) use engine::{MODULE_HEAD, SCRIPT_HEAD};
 
-use super::wire::{self, FromChild, Numbered, Reply, ToChild};
+use super::wire::{self, Answer, FromChild, Numbered, Reply, ToChild};
 use std::cell::RefCell;
 use std::collections::VecDeque;
 use std::io::{self, Read, Write};
@@ -81,7 +81,7 @@ pub(super) fn serve(inbox: Receiver<Numbered<ToChild>>, out: Box<dyn Write>) {
                 pac::answer(run, *question, &link, &libraries, &mut chooser);
             }
             // Une réponse à un script terminé n'intéresse plus personne.
-            ToChild::Answer { .. } => {}
+            ToChild::Answer(_) => {}
         }
     }
 }
@@ -91,11 +91,11 @@ struct Link {
     inbox: Receiver<Numbered<ToChild>>,
     out: RefCell<Box<dyn Write>>,
     /// Réponses arrivées pendant l'attente d'une autre.
-    early: RefCell<VecDeque<(u32, Reply)>>,
+    early: RefCell<VecDeque<Answer>>,
 }
 
 enum Event {
-    Answer(u32, Reply),
+    Answer(Answer),
     /// L'heure demandée est venue.
     Due,
     /// Le parent est parti.
@@ -114,11 +114,11 @@ impl Link {
         loop {
             let Numbered { run: to, message } = self.inbox.recv().ok()?;
             match message {
-                ToChild::Answer { id, reply } if to == run => {
-                    if id == wanted {
-                        return Some(reply);
+                ToChild::Answer(answer) if to == run => {
+                    if answer.id == wanted {
+                        return Some(answer.reply);
                     }
-                    self.early.borrow_mut().push_back((id, reply));
+                    self.early.borrow_mut().push_back(answer);
                 }
                 _ => {}
             }
@@ -127,8 +127,8 @@ impl Link {
 
     /// Prochaine réponse au script `run`, ou l'heure `due`.
     fn wait(&self, run: u32, due: Option<Instant>) -> Event {
-        if let Some((id, reply)) = self.early.borrow_mut().pop_front() {
-            return Event::Answer(id, reply);
+        if let Some(answer) = self.early.borrow_mut().pop_front() {
+            return Event::Answer(answer);
         }
         loop {
             let received = match due {
@@ -145,8 +145,8 @@ impl Link {
                 Err(RecvTimeoutError::Timeout) => return Event::Due,
                 Err(RecvTimeoutError::Disconnected) => return Event::Gone,
                 Ok(Numbered { run: to, message }) if to == run => {
-                    if let ToChild::Answer { id, reply } = message {
-                        return Event::Answer(id, reply);
+                    if let ToChild::Answer(answer) = message {
+                        return Event::Answer(answer);
                     }
                 }
                 Ok(_) => {}

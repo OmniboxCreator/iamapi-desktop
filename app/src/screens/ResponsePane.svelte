@@ -18,6 +18,7 @@
   import HeadersTable from './HeadersTable.svelte'
   import MissingPanel from './MissingPanel.svelte'
   import ResponseBody from './ResponseBody.svelte'
+  import ScriptResults from './ScriptResults.svelte'
   import SendProgress from './SendProgress.svelte'
   import Timeline from './Timeline.svelte'
 
@@ -48,8 +49,8 @@
   })
 
   const checks = $derived(shown?.checks ?? [])
-  const tables = $derived(shown?.tables ?? [])
-  const hasResults = $derived(checks.length > 0 || tables.length > 0)
+  const journal = $derived(shown?.journal ?? [])
+  const hasResults = $derived(checks.length > 0 || journal.length > 0)
   const passed = $derived(checks.filter(check => check.failure === null).length)
   const tab = $derived(ws.responseTab === 'checks' && !hasResults ? 'body' : ws.responseTab)
   const items = $derived<Array<{ id: ResponseTab; label: string; short?: string; count?: number | string; isBad?: boolean }>>([
@@ -141,18 +142,7 @@
       {:else if tab === 'timeline'}
         <Timeline {doc} exchange={shown} />
       {:else if tab === 'checks'}
-        <div class="scroll" id="response-panel" role="tabpanel" aria-labelledby="response-checks" tabindex="0">
-          {#each tables as table, i (i)}
-            <pre class="check mono">{table}</pre>
-          {/each}
-          {#each checks as check, i (i)}
-            <div class="check">
-              <strong class={check.failure === null ? 'good' : 'bad'}>{t(check.failure === null ? 'ui.scripts.pass' : 'ui.scripts.fail')}</strong>
-              {check.name}
-              {#if check.failure}<p class="mono">{check.failure}</p>{/if}
-            </div>
-          {/each}
-        </div>
+        <ScriptResults {checks} {journal} />
       {/if}
     {/key}
   {:else if broken}
@@ -171,8 +161,6 @@
 </section>
 
 <style>
-  .check { padding: var(--s3) 14px; border-bottom: 1px solid var(--rule); white-space: pre-wrap; overflow-wrap: anywhere }
-  .check strong { margin-right: var(--s2) }
   .status { display: flex; align-items: center; flex: none; height: var(--bar); gap: var(--s4); padding: 0 var(--s4) 0 14px; white-space: nowrap; background: var(--bg3); border-bottom: 1px solid var(--rule) }
   .none { color: var(--text2) }
   .code { display: flex; align-items: center; gap: 6px; min-width: 0; font: 600 var(--t4)/1 var(--mono) }

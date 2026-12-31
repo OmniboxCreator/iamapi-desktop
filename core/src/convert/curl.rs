@@ -16,16 +16,14 @@ mod words;
 
 use super::import::hide::{Hider, MAX_SECRETS, is_telling};
 use super::import::{ImportLine, ImportStatus, Notes, shown};
-use super::postman::{
-    after_scheme, cite, credentials, entry, note_dynamic, param, placeholders, split_query,
-};
+use super::postman::{after_scheme, cite, credentials, entry, note_dynamic, param, split_query};
 use crate::error::Code;
 use crate::model::{
     Auth, AwsV4, Bearer, Body, Credentials, Details, Entry, Http, Ntlm, ParamKind, Request,
     Selectable, Setting, Settings, Text,
 };
 use crate::request::NEGOTIATE;
-use crate::vars::next_placeholder;
+use crate::vars::{next_placeholder, placeholders};
 use crate::vault::Secret;
 use crate::yaml;
 use body::Data;

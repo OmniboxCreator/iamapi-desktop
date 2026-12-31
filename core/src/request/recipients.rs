@@ -1,11 +1,12 @@
 //! Quel secret va à quel serveur (D-SEC-07). L'adresse est choisie par la collection, qu'un `git pull` change ; le secret vient de ce
 //! poste. L'appelant n'envoie qu'avec l'accord de l'utilisateur pour ce couple.
 
+use super::Header;
 use super::auth::Applied;
 use super::login::realm;
 use super::{LoginMethod, ManualProxy, Proxy, ProxyMethod};
 use crate::model::{OAuth2, OAuth2Flow};
-use crate::net::server_of;
+use crate::net::{server_of, servers_of};
 use crate::vars::{Origin, Place};
 use crate::vault::Secret;
 use std::collections::BTreeMap;
@@ -16,6 +17,8 @@ use url::Url;
 pub struct Recipient {
     pub name: String,
     pub origin: Origin,
+    /// Écrite par un script qui a reçu un secret. L'accord est alors celui des scripts, pas celui de ce nom.
+    pub by_script: bool,
     /// Voir [`crate::net::server_of`], ou `kerberos://ROYAUME` : le contrôleur que nomme le compte. Il peut être tiré d'un secret.
     pub server: String,
     /// Le corps en porte un, ou un en-tête : une redirection peut l'emmener ailleurs.
@@ -25,13 +28,19 @@ pub struct Recipient {
 
 pub(super) const HEADERS: [Place; 2] = [Place::Auth, Place::Headers];
 
-/// Secrets employés, par nom et par partie de la requête. `None` : le proxy.
-pub(super) type Sent = BTreeMap<(String, Option<Place>), Origin>;
+/// Secrets employés, par nom et par partie de la requête, d'où ils viennent, et si un script les a écrits. `None` : le proxy.
+pub(super) type Sent = BTreeMap<(String, Option<Place>), Source>;
+type Source = (Origin, bool);
 
 /// Le proxy lui-même n'y est pas : il a son propre accord. Ni une adresse incomplète ou illisible, que l'envoi refuse. `others` :
 /// voir [`others`].
-pub(super) fn of(sent: &Sent, url: &str, others: &[String], proxy: &Proxy) -> Vec<Recipient> {
-    let target = server_of(url);
+pub(super) fn of(
+    sent: &Sent,
+    (url, headers): (&str, &[Header]),
+    others: &[String],
+    proxy: &Proxy,
+) -> Vec<Recipient> {
+    let own = servers_of(url, headers);
     let by_proxy = match proxy {
         Proxy::Manual(ManualProxy {
             method: ProxyMethod::Login(method),
@@ -40,26 +49,29 @@ pub(super) fn of(sent: &Sent, url: &str, others: &[String], proxy: &Proxy) -> Ve
         }) => controller(*method, credentials.as_ref()),
         _ => None,
     };
-    let mut found: BTreeMap<(&str, String), (&Origin, Vec<Place>)> = BTreeMap::new();
+    let mut found: BTreeMap<(&str, String), (&Source, Vec<Place>)> = BTreeMap::new();
     for ((name, place), origin) in sent {
-        let (target, more) = match place {
-            None => (None, by_proxy.as_slice()),
-            Some(Place::Auth) => (target.as_ref(), others),
-            Some(_) => (target.as_ref(), &[][..]),
+        let (own, more) = match place {
+            None => (&[][..], by_proxy.as_slice()),
+            Some(Place::Auth) => (&*own, others),
+            Some(_) => (&*own, &[][..]),
         };
-        for server in target.into_iter().chain(more) {
+        for server in own.iter().chain(more) {
             let known = found.entry((name, server.clone()));
             known.or_insert((origin, Vec::new())).1.extend(place);
         }
     }
     let found = found.into_iter();
-    let recipients = found.map(|((name, server), (origin, places))| Recipient {
-        name: name.to_owned(),
-        origin: origin.clone(),
-        server,
-        is_in_body: places.contains(&Place::Body),
-        is_in_headers: places.iter().any(|place| HEADERS.contains(place)),
-    });
+    let recipients = found.map(
+        |((name, server), ((origin, by_script), places))| Recipient {
+            name: name.to_owned(),
+            origin: origin.clone(),
+            by_script: *by_script,
+            server,
+            is_in_body: places.contains(&Place::Body),
+            is_in_headers: places.iter().any(|place| HEADERS.contains(place)),
+        },
+    );
     recipients.collect()
 }
 

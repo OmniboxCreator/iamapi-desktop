@@ -1,5 +1,6 @@
 //! Dossier jetable, commande et serveurs locaux.
 
+use iamapi_core::convert::Import;
 use iamapi_core::error::Result;
 use iamapi_core::files::VAULT;
 use iamapi_core::store::{Collection, holds};
@@ -77,6 +78,24 @@ impl Bench {
             "request:\n  variables:\n    - name: s\n      secret: true\n",
         );
         bench.secret("collection", "s", value);
+        bench
+    }
+
+    /// Collection Postman de `fixtures/`, importée comme par l'application, ses secrets au coffre.
+    pub fn imported(name: &str) -> Self {
+        let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("../fixtures/postman");
+        Self::from_postman(&fixtures.join(name))
+    }
+
+    pub fn from_postman(file: &Path) -> Self {
+        let bench = Self::new();
+        let import = Import::open(file).unwrap();
+        let plan = import.plan(import.name(), None).unwrap();
+        fs::remove_dir(bench.root()).unwrap();
+        Collection::init_with(&bench.root(), &plan.files).unwrap();
+        for (place, secret) in plan.secrets {
+            bench.secret(&place.scope, &place.name, secret.expose());
+        }
         bench
     }
 

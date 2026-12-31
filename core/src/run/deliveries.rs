@@ -6,6 +6,9 @@ use crate::request::Recipient;
 use crate::store::RelPath;
 use crate::vars::Origin;
 
+/// Place d'un envoi que des scripts ont préparé après avoir reçu un secret. Aucun nom : ils ont pu mettre n'importe lequel n'importe où.
+pub const SCRIPTS: &str = "scripts";
+
 /// Un secret du coffre, à la place que [`super::Source::secret`] lui connaît, et un serveur qui le recevrait.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Delivery {
@@ -21,10 +24,24 @@ impl Context {
     pub fn deliveries(&self, prepared: &Prepared) -> Vec<Delivery> {
         let recipients = prepared.resolved.recipients.iter();
         let deliveries = recipients.filter_map(|one| self.delivery(one));
-        deliveries.collect()
+        let mut found = Vec::new();
+        for one in deliveries {
+            // Plusieurs variables des scripts vont souvent au même serveur : c'est un seul accord.
+            if one.scope != SCRIPTS || !found.contains(&one) {
+                found.push(one);
+            }
+        }
+        found
     }
 
     fn delivery(&self, one: &Recipient) -> Option<Delivery> {
+        if one.by_script {
+            return Some(Delivery {
+                scope: SCRIPTS.to_owned(),
+                name: String::new(),
+                server: one.server.clone(),
+            });
+        }
         Some(Delivery {
             scope: if self.scopes.dotenv.contains_key(&one.name) {
                 ".env".to_owned()

@@ -8,15 +8,17 @@ use crate::gestures::real;
 use crate::reading::{Cited, Outgoing, Part, Place, Reading};
 use crate::sending::refuse_proxy;
 use crate::shell::Shell;
+use crate::shown::redactor;
 use iamapi_core::error::{Code, Result as CoreResult};
 use iamapi_core::model::{OpenCollection, Request};
 use iamapi_core::net::{covers, session_wanted};
 use iamapi_core::request::{self, Chain, Defaults, ManualProxy, Proxy, Signing};
 use iamapi_core::request::{AllowedProfile, profile_wanted};
-use iamapi_core::run::Delivery;
+use iamapi_core::run::{Delivery, SCRIPTS};
 use iamapi_core::vars::Scopes;
+use iamapi_core::vault::Owner;
 use serde_json::json;
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use url::Host;
 
@@ -99,37 +101,70 @@ impl Shell {
         Ok(true)
     }
 
-    pub fn secret_servers(
-        &self,
-        collection: CollectionId,
-    ) -> Result<Vec<(String, String, String)>, Failure> {
-        let space = self.space(&collection)?;
-        let Some(owner) = self.reader(&space)? else {
-            return Ok(Vec::new());
-        };
-        let known = self.vault(|vault| vault.servers(&owner))?;
-        let mut rows = Vec::new();
-        for ((scope, name), servers) in known {
-            for server in servers {
-                rows.push((scope.clone(), name.clone(), server));
-            }
-        }
-        rows.sort();
-        Ok(rows)
+    /// Accords de cette collection, serveur par serveur : ceux de ses scripts, puis ceux de chaque secret. Un serveur tiré d'un secret
+    /// se montre masqué, comme partout.
+    pub fn secret_servers(&self, collection: CollectionId) -> Result<Vec<AllowedServer>, Failure> {
+        let rows = self.allowed_servers(&*self.space(&collection)?)?;
+        Ok(rows.into_iter().map(|(_, shown)| shown).collect())
     }
 
+    /// `rank` et `shown` : la ligne telle que l'écran la montre. Si elle a changé depuis, rien n'est retiré.
     pub fn server_revoke(
         &self,
         collection: CollectionId,
-        scope: String,
-        name: String,
-        server: String,
+        rank: u32,
+        shown: AllowedServer,
     ) -> Result<(), Failure> {
         let space = self.space(&collection)?;
+        let mut rows = self.allowed_servers(&space)?.into_iter();
+        let found = rows.nth(rank as usize).filter(|(_, own)| *own == shown);
+        let (server, AllowedServer { scope, name, .. }) =
+            found.ok_or_else(|| Failure::ui("ui.doc_stale"))?;
+        if scope == SCRIPTS {
+            let mut inside = self.ready(&space)?;
+            let servers = &mut inside.choices.allowed_script_servers;
+            servers.retain(|one| *one != server);
+            self.keep_collection(&space, &inside);
+            return Ok(());
+        }
         if let Some(owner) = self.reader(&space)? {
             self.vault(|vault| vault.revoke(&owner, &(scope, name), &server))?;
         }
         Ok(())
+    }
+
+    /// Chaque serveur en clair, et sa ligne.
+    fn allowed_servers(&self, space: &Space) -> Result<Vec<(String, AllowedServer)>, Failure> {
+        let for_scripts = self.ready(space)?.choices.allowed_script_servers.clone();
+        let mut rows: Vec<_> = for_scripts
+            .into_iter()
+            .map(|server| (SCRIPTS.to_owned(), String::new(), server))
+            .collect();
+        let mut secrets = Vec::new();
+        if let Some(owner) = self.reader(space)? {
+            for ((scope, name), servers) in self.vault(|vault| vault.servers(&owner))? {
+                let own = servers.into_iter();
+                rows.extend(own.map(|server| (scope.clone(), name.clone(), server)));
+            }
+            let kept = self.vault(|vault| vault.all(&owner))?;
+            secrets.extend(kept.into_iter().map(|(_, _, value)| value));
+        }
+        let first = rows
+            .iter()
+            .take_while(|(scope, ..)| scope == SCRIPTS)
+            .count();
+        rows[first..].sort();
+        let redactor = redactor(secrets);
+        let shown = rows.into_iter().map(|(scope, name, server)| {
+            let masked = redactor.redact(&server).into_owned();
+            let server_shown = AllowedServer {
+                scope,
+                name,
+                server: masked,
+            };
+            (server, server_shown)
+        });
+        Ok(shown.collect())
     }
 
     pub fn files_forget(
@@ -154,38 +189,83 @@ impl Shell {
         Ok(())
     }
 
-    /// Accord pour cet envoi. Ni le fichier ni ses valeurs ne passent par la webview.
+    /// Chaque clé du `.env`, puis chaque serveur où elle partirait, une fois jusqu'à la fermeture de l'application. Ni le fichier ni ses
+    /// valeurs ne passent par la webview.
     pub(crate) fn agree_dotenv(
         &self,
         space: &Space,
-        doc: &DocId,
         outgoing: &mut Outgoing,
     ) -> Result<(), Failure> {
-        let names: Vec<_> = outgoing
-            .prepared
-            .dotenv_names()
-            .map(str::to_owned)
-            .collect();
-        if names.is_empty() || space.root.is_none() {
-            return Ok(());
+        let names = outgoing.prepared.dotenv_names();
+        let names: Vec<_> = names.map(str::to_owned).collect();
+        if !names.is_empty() && space.root.is_some() {
+            self.agree_dotenv_keys(space, &names)?;
+            let store = self.ready(space)?.store()?.clone();
+            outgoing.context.read_dotenv(&store, &names)?;
+            outgoing.prepare_again()?;
         }
-        let store = self.ready(space)?.store()?.clone();
-        for key in &names {
-            if !self.agree(space, doc, "ui.dotenv.read", &[("key", key)])? {
-                return Err(Failure::ui("ui.cancelled"));
-            }
-        }
-        outgoing.context.read_dotenv(&store, &names)?;
-        outgoing.prepare_again()?;
         let redactor = outgoing.prepared.redactor();
         for target in outgoing.context.deliveries(&outgoing.prepared) {
             if target.scope != ".env" {
                 continue;
             }
-            let server = redactor.redact(&target.server);
-            let about = [("key", target.name.as_str()), ("server", &*server)];
-            if server != target.server || !self.agree(space, doc, "ui.dotenv.send", &about)? {
-                return Err(Failure::ui("ui.server_refused").with("server", server.into_owned()));
+            let (key, server) = (&*target.name, &*target.server);
+            if space.trust().allows_dotenv(key, Some(server)) {
+                continue;
+            }
+            let shown = redactor.redact(server);
+            let about = [("key", key), ("server", &*shown)];
+            if shown != server || !self.agree_in(space, "ui.dotenv.send", &about)? {
+                return Err(Failure::ui("ui.server_refused").with("server", shown.into_owned()));
+            }
+            space.trust().allow_dotenv(key, Some(server));
+        }
+        Ok(())
+    }
+
+    /// Clés que des scripts nomment. Absente du fichier, une clé reste inconnue du script : c'est à lui de s'en passer.
+    pub(crate) fn agree_dotenv_of_scripts(
+        &self,
+        space: &Space,
+        outgoing: &mut Outgoing,
+    ) -> Result<(), Failure> {
+        let store = self.ready(space)?.store()?.clone();
+        let names = outgoing.context.dotenv_of_scripts(&store)?;
+        if names.is_empty() {
+            return Ok(());
+        }
+        self.agree_dotenv_keys(space, &names)?;
+        outgoing.context.read_dotenv(&store, &names)?;
+        Ok(())
+    }
+
+    fn agree_dotenv_keys(&self, space: &Space, names: &[String]) -> Result<(), Failure> {
+        for key in names {
+            if space.trust().allows_dotenv(key, None) {
+                continue;
+            }
+            if !self.agree_in(space, "ui.dotenv.read", &[("key", key)])? {
+                return Err(Failure::ui("ui.cancelled"));
+            }
+            space.trust().allow_dotenv(key, None);
+        }
+        Ok(())
+    }
+
+    /// Ce que des scripts ont préparé après avoir reçu un secret : chaque serveur qui le recevrait, comme pour leurs propres envois.
+    fn agree_prepared(&self, space: &Space, outgoing: &Outgoing) -> Result<(), Failure> {
+        let deliveries = outgoing.context.deliveries(&outgoing.prepared);
+        for one in deliveries.iter().filter(|one| one.scope == SCRIPTS) {
+            let shown = outgoing
+                .prepared
+                .redactor()
+                .redact(&one.server)
+                .into_owned();
+            // Tiré d'un secret, il ne se montre ni ne se retient.
+            let is_seen = shown == one.server;
+            if !is_seen || !self.agree_script_server(space, true, &one.server)? {
+                let refused = Failure::ui("ui.scripts.server_refused");
+                return Err(refused.with("server", shown));
             }
         }
         Ok(())
@@ -204,22 +284,16 @@ impl Shell {
         doc: &DocId,
         outgoing: &mut Outgoing,
     ) -> Result<(), Failure> {
-        let deliveries = outgoing.context.deliveries(&outgoing.prepared);
+        let mut deliveries = outgoing.context.deliveries(&outgoing.prepared);
         if space.root.is_none() || deliveries.is_empty() {
             return Ok(());
         }
-        let Some(owner) = self.reader(space)? else {
-            return Ok(());
-        };
-        let rules = self.vault(|vault| vault.server_rules(&owner))?;
-        let mut known = HashMap::new();
-        let mut revoked = std::collections::HashSet::new();
-        for (place, servers, was_revoked) in rules {
-            if was_revoked {
-                revoked.insert(place.clone());
-            }
-            known.insert(place, servers);
-        }
+        self.agree_prepared(space, outgoing)?;
+        deliveries.retain(|one| one.scope != SCRIPTS);
+        let for_scripts = self.ready(space)?.choices.allowed_script_servers.clone();
+        // Sans identité, elle n'a aucun secret au coffre : il reste ce que ses scripts ont préparé.
+        let owner = self.reader(space)?;
+        let (mut known, revoked) = self.server_rules(owner.as_ref())?;
         let reading = Reading::new(self, space, doc);
         let place = |one: &Delivery, known: &HashMap<Place, _>| {
             reading.place(&one.scope, &one.name, |place| known.contains_key(place))
@@ -234,13 +308,16 @@ impl Shell {
                 return Err(Failure::ui("ui.server_refused").with("server", shown));
             }
         }
-        if !new.is_empty() {
+        if let Some(owner) = owner.filter(|_| !new.is_empty()) {
             self.vault(|vault| vault.accept(&owner, &new))?;
         }
         for (place, server) in new {
             known.entry(place).or_default().push(server);
         }
         let accepted = |one: Option<&Delivery>| {
+            if one.is_some_and(|one| one.scope == SCRIPTS) {
+                return Some(for_scripts.clone());
+            }
             let place = place(one?, &known)?;
             known.get(&place).cloned()
         };
@@ -249,6 +326,23 @@ impl Shell {
         } = outgoing;
         context.let_secrets_follow(prepared, |one| accepted(one).unwrap_or_default());
         Ok(())
+    }
+
+    /// Serveurs acceptés pour chaque secret du coffre, et ceux dont un accord a été retiré.
+    fn server_rules(&self, owner: Option<&Owner>) -> Result<Rules, Failure> {
+        let rules = match owner {
+            Some(owner) => self.vault(|vault| vault.server_rules(owner))?,
+            None => Default::default(),
+        };
+        let mut known = HashMap::new();
+        let mut revoked = HashSet::new();
+        for (place, servers, was_revoked) in rules {
+            if was_revoked {
+                revoked.insert(place.clone());
+            }
+            known.insert(place, servers);
+        }
+        Ok((known, revoked))
     }
 
     /// La session ouverte sur ce poste ne va qu'aux adresses acceptées : la collection choisit l'adresse. Demandé à l'envoi,
@@ -354,13 +448,27 @@ impl Shell {
                 None => Some(self.opened(&mut inside, doc)?.name.clone()),
             }
         };
-        let name = name.unwrap_or_default();
-        let name = ("name", &*name);
+        Ok(self.confirm_for(&name.unwrap_or_default(), question, about))
+    }
+
+    /// La même, pour une collection.
+    pub(crate) fn agree_in(
+        &self,
+        space: &Space,
+        question: &str,
+        about: &[(&'static str, &str)],
+    ) -> Result<bool, Failure> {
+        let name = self.ready(space)?.collection_name().to_owned();
+        Ok(self.confirm_for(&name, question, about))
+    }
+
+    fn confirm_for(&self, name: &str, question: &str, about: &[(&'static str, &str)]) -> bool {
+        let name = ("name", name);
         let about = about.iter().chain([&name]);
         let params: BTreeMap<_, _> = about.map(|(key, text)| (*key, legible(text))).collect();
         let question = self.say_with(question, &params);
         let [yes, no] = ["ui.agree", "ui.action.cancel"].map(|key| self.say(key));
-        Ok(self.host.confirm(&question, &yes, &no))
+        self.host.confirm(&question, &yes, &no)
     }
 
     /// Une collection garde ses accords ; un document qui n'en a pas garde les siens, en mémoire. `file` : chemin réel, liens suivis.
@@ -406,6 +514,13 @@ impl Shell {
     }
 }
 
+/// Ces accords couvrent-ils ce serveur ?
+pub(crate) fn accepted(servers: &[String], server: &str) -> bool {
+    servers.iter().any(|one| covers(one, server))
+}
+
+type Rules = (HashMap<Place, Vec<String>>, HashSet<Place>);
+
 /// Un secret, et un serveur où il peut partir.
 type Agreed = (Place, String);
 
@@ -414,11 +529,12 @@ type Agreed = (Place, String);
 fn unaccepted(
     placed: Vec<Agreed>,
     known: &HashMap<Place, Vec<String>>,
-    revoked: &std::collections::HashSet<Place>,
+    revoked: &HashSet<Place>,
 ) -> (Vec<Agreed>, Vec<(String, String)>) {
     const SHOWN: usize = 10;
-    let is_first = known.values().all(Vec::is_empty);
-    let is_in = |servers: &[String], server: &str| servers.iter().any(|one| covers(one, server));
+    // Un accord retiré laisse la liste vide : la collection n'est pas neuve pour autant.
+    let is_first = revoked.is_empty() && known.values().all(Vec::is_empty);
+    let is_in = accepted;
     let is_employed = |server: &str| known.values().any(|servers| is_in(servers, server));
     let (mut new, mut asked) = (Vec::new(), BTreeMap::<String, Vec<String>>::new());
     for (place, server) in placed {

@@ -4,6 +4,7 @@
 //! entre accolades : `{path}`. Une accolade à afficher se double : `{{{{{name}}}}}` donne `{{host}}`.
 
 use crate::error::Error;
+use std::borrow::Borrow;
 use std::collections::BTreeMap;
 use std::sync::LazyLock;
 
@@ -57,13 +58,17 @@ pub fn message(lang: Lang, error: &Error) -> String {
 }
 
 /// Texte d'une clé du catalogue, `ui.…` comprises. `None` si elle est inconnue ou qu'un paramètre manque.
-pub fn text(lang: Lang, key: &str, params: &BTreeMap<&'static str, String>) -> Option<String> {
+pub fn text<K: Borrow<str> + Ord>(
+    lang: Lang,
+    key: &str,
+    params: &BTreeMap<K, String>,
+) -> Option<String> {
     fill(lang.catalog().get(key)?, params)
 }
 
 /// Remplace les `{param}` en une seule passe : une valeur qui contient `{…}` n'est pas relue.
 /// `None` si une accolade est orpheline ou un paramètre inconnu.
-fn fill(text: &str, params: &BTreeMap<&'static str, String>) -> Option<String> {
+fn fill<K: Borrow<str> + Ord>(text: &str, params: &BTreeMap<K, String>) -> Option<String> {
     let mut filled = String::with_capacity(text.len());
     let mut rest = text;
     while let Some(at) = rest.find(['{', '}']) {

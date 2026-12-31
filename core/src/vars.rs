@@ -10,7 +10,7 @@ mod tests;
 pub(crate) use dynamic::generator;
 pub use json::Json;
 pub(crate) use path::keys;
-pub(crate) use render::{Spent, next_placeholder};
+pub(crate) use render::{Spent, next_placeholder, placeholders};
 
 use crate::error::Result;
 use crate::model::{self, ValueType, VariableContent};
@@ -94,6 +94,8 @@ pub struct Use {
     pub name: String,
     pub origin: Origin,
     pub secret: bool,
+    /// Écrite par un script qui a pu y mettre un secret : voir [`Scopes::scripts_saw_secret`].
+    pub by_script: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -123,6 +125,8 @@ pub enum Place {
 pub struct Listed {
     pub name: String,
     pub origin: Origin,
+    /// Valeur écrite par un script : celle du fichier, à ce niveau, ne sert pas.
+    pub by_script: bool,
     /// Valeur résolue, chaque passage secret masqué ; telle qu'écrite si elle ne peut pas l'être (boucle,
     /// texte démesuré). `None` : la variable est secrète.
     pub value: Option<String>,
@@ -141,12 +145,16 @@ pub struct Scopes {
     pub(crate) dotenv: HashMap<String, VarValue>,
     /// Noms des secrets externes.
     external: HashSet<String>,
+    /// Un script a reçu un secret : rien ne dit ce qu'il en a fait. Tout ce que les scripts écrivent, même coupé ou retourné, ne part
+    /// alors que vers un serveur accepté pour eux (D-SEC-07).
+    pub(crate) scripts_saw_secret: bool,
 }
 
 #[derive(Clone)]
 struct Defined {
     origin: Origin,
     value: VarValue,
+    by_script: bool,
     shadows: Vec<Origin>,
 }
 
@@ -155,6 +163,7 @@ struct Found<'s, 'p> {
     name: &'s str,
     origin: &'s Origin,
     value: &'s VarValue,
+    by_script: bool,
     path: Vec<Cow<'p, str>>,
     /// Secret externe : ce chemin tel qu'écrit, qui est d'abord une clé. `api.key` est un nom courant dans Vault.
     key: Option<&'p str>,
@@ -180,6 +189,14 @@ impl Scopes {
         self.defined.remove(name);
     }
 
+    /// Valeur du secret externe `name`, s'il a été lu.
+    pub(crate) fn read_external(&self, name: &str) -> Option<(&Secret, Option<ValueType>)> {
+        match &self.defined.get(&format!("{EXTERNAL}{name}"))?.value {
+            VarValue::Secret(secret, kind) => Some((secret, *kind)),
+            _ => None,
+        }
+    }
+
     /// À rang égal (dossiers, environnements « extends »), la dernière liste ajoutée gagne : ajouter
     /// le parent avant l'enfant.
     ///
@@ -189,7 +206,12 @@ impl Scopes {
         vars.retain(|var| !var.name.starts_with(EXTERNAL));
         // Tri stable : les secrets passent après les valeurs ordinaires, donc les remplacent.
         vars.sort_by_key(|var| var.value.is_secret());
-        self.insert(origin, vars);
+        self.insert(origin, vars, false);
+    }
+
+    /// Même chose, pour ce qu'un script a écrit.
+    pub(crate) fn add_scripted(&mut self, origin: Origin, var: Var) {
+        self.insert(origin, vec![var], true);
     }
 
     /// Secret externe, sans valeur tant que [`Scopes::fill`] ne la donne pas. Il l'emporte sur les autres variables du même
@@ -201,7 +223,7 @@ impl Scopes {
             name,
             value: value.clone(),
         });
-        self.insert(origin, vars.into());
+        self.insert(origin, vars.into(), false);
         self.external.insert(name.to_owned());
     }
 
@@ -216,7 +238,7 @@ impl Scopes {
         }
     }
 
-    fn insert(&mut self, origin: Origin, vars: Vec<Var>) {
+    fn insert(&mut self, origin: Origin, vars: Vec<Var>, by_script: bool) {
         for Var { name, value } in vars {
             let origin = origin.clone();
             match self.defined.entry(name) {
@@ -224,10 +246,11 @@ impl Scopes {
                     entry.insert(Defined {
                         origin,
                         value,
+                        by_script,
                         shadows: Vec::new(),
                     });
                 }
-                Entry::Occupied(mut entry) => entry.get_mut().add(origin, value),
+                Entry::Occupied(mut entry) => entry.get_mut().add(origin, value, by_script),
             }
         }
     }
@@ -246,6 +269,7 @@ impl Scopes {
         let listed = defined.into_iter().map(|(name, defined)| Listed {
             name: name.clone(),
             origin: defined.origin.clone(),
+            by_script: defined.by_script,
             value: self.shown(&defined.value, &mut spent),
             secret: defined.value.is_secret(),
             missing: matches!(defined.value, VarValue::MissingSecret),
@@ -302,6 +326,7 @@ impl Scopes {
                 name,
                 value,
                 origin: &Origin::Collection,
+                by_script: false,
                 path: Vec::new(),
                 key: None,
             });
@@ -335,6 +360,7 @@ impl Scopes {
             name,
             origin: &defined.origin,
             value: &defined.value,
+            by_script: defined.by_script && self.scripts_saw_secret,
             path,
             key,
         })
@@ -342,9 +368,10 @@ impl Scopes {
 }
 
 impl Defined {
-    fn add(&mut self, origin: Origin, value: VarValue) {
+    fn add(&mut self, origin: Origin, value: VarValue, by_script: bool) {
         if self.origin.rank() >= origin.rank() {
             self.value = value;
+            self.by_script = by_script;
             let weaker = mem::replace(&mut self.origin, origin);
             // Même document : une ligne en double, pas un niveau masqué.
             if weaker != self.origin {

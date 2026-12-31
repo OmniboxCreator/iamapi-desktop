@@ -2,7 +2,7 @@
 
 import { placeOf, readAt } from '../../places'
 import type { EnvironmentFile, FileVariable, ParentFile, RequestFile } from '../index'
-import type { AppEvent, Collection, CollectionId, Comparison, Content, Doc, DocId, DocKind, Draft, Failure, RelPath, Side, TreeNode, Vault } from '../types'
+import type { AllowedServer, AppEvent, Collection, CollectionId, Comparison, Content, Doc, DocId, DocKind, Draft, Failure, RelPath, ScriptAccess, Side, TreeNode, Vault } from '../types'
 import { secretKey, type FakeCollection, type Item } from './data'
 import { issuesOf, mask, typedInClear, unmask } from './issues'
 import { Disk } from './joined'
@@ -20,6 +20,10 @@ export const nameOf = (item: Item) => String((item.value as EnvironmentFile).nam
 
 export class World {
   globals: Array<FileVariable> = []
+  /** Accord donné aux scripts, serveurs acceptés et variables écrites par eux, par collection. */
+  readonly scripts = new Map<CollectionId, ScriptAccess>()
+  readonly servers = new Map<CollectionId, Array<AllowedServer>>()
+  readonly session = new Map<CollectionId, Array<FileVariable>>()
   readonly collections: Array<FakeCollection>
   readonly secrets: Map<string, string>
   readonly open = new Map<DocId, Open>()
@@ -45,7 +49,7 @@ export class World {
     const isThere = state.type !== 'unreachable'
     return {
       id,
-      scriptScope: id,
+      scripts: this.scripts.get(id) ?? 'off',
       root,
       // Injoignable, seul le nom de son dossier est connu.
       name: isThere ? nameOf(item) : root.split('/').at(-1)!,

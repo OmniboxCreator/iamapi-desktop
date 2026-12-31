@@ -5,7 +5,8 @@
 //! L'application elle-même n'a pas été essayée. Le format est lu avec tolérance : un élément mal formé est signalé, il n'arrête
 //! pas les autres.
 //!
-//! Les scripts reconnus en entier deviennent des appels Bruno. Tout autre script est signalé sans recopier son code.
+//! **Scripts et exemples.** Un script Postman appelle `pm.*`, que Bruno ne connaît pas : ses appels sont traduits, voir [`scripts`].
+//! Un exemple est repris tel quel : Bruno le montre et n'en fait rien.
 
 mod auth;
 mod environment;
@@ -21,7 +22,7 @@ use crate::model::{
     Auth, Description, Folder, Info, Request, RequestDefaults, Selectable, Variable,
 };
 use crate::model::{VariableContent, VariableValue};
-use crate::vars::{keys, next_placeholder};
+use crate::vars::{keys, next_placeholder, placeholders};
 use crate::vault::Secret;
 use crate::yaml;
 use request::Behavior;
@@ -78,14 +79,12 @@ fn collection(value: &Value) -> Result<Import> {
         } else {
             "Pre-request Script"
         };
-        if event.script.is_some() {
-            reader.entries.push(note(0, name.to_owned()));
-        } else {
-            let reasons = vec![Error::new(
-                Code::ImportScript,
-                [("name", event.name.to_owned())],
-            )];
-            reader.lost(0, name, Part::Note, reasons);
+        match event.script {
+            Some(_) => reader.entries.push(Entry {
+                reasons: event.reasons,
+                ..note(0, name.to_owned())
+            }),
+            None => reader.lost(0, name, Part::Note, event.reasons),
         }
     }
     reader.items(&value["item"], 0, &behavior)?;
@@ -152,9 +151,9 @@ impl Reader {
         let inherited = Some(Auth::Inherit);
         let (mut entry, behavior) =
             self.defaults(item, description, &mut events, inherited, behavior)?;
-        let mut notes = Notes::default();
-        scripts::report(&events, &mut notes);
-        entry.reasons.extend(notes.list);
+        entry
+            .reasons
+            .extend(events.into_iter().flat_map(|event| event.reasons));
         entry.parent = parent;
         entry.name = name(&item["name"], &Mask::new(&entry.secrets));
         if !item["request"].is_null() {
@@ -221,7 +220,7 @@ impl Reader {
             fields.shift_remove("info");
         }
         hider.document(&mut value);
-        scripts::check(events, &mut value, "request");
+        scripts::adapt(events, &mut value, "request", None, &mut hider);
         note_dynamic(&value["request"], &mut notes);
         let secrets = hider.found;
         self.hidden += secrets.len();
@@ -258,16 +257,17 @@ impl Reader {
         request.info.seq = Some(0);
         request.info.name = Some("".into());
         request.examples = examples.iter().flatten().cloned().collect();
-        let mut written = self.write(&mut request, item, &mut notes);
+        let mut written = self.write(&mut request, item, &mut events, &mut notes);
         if yaml::emit(&written.0).is_err() {
             // Une réponse enregistrée peut faire des dizaines de Mio.
             request.examples.clear();
             examples.fill(None);
-            written = self.write(&mut request, item, &mut notes);
+            written = self.write(&mut request, item, &mut events, &mut notes);
         }
-        let (mut value, secrets, mask) = written;
-        scripts::check(&mut events, &mut value, "runtime");
-        scripts::report(&events, &mut notes);
+        let (value, secrets, mask) = written;
+        notes
+            .list
+            .extend(events.into_iter().flat_map(|event| event.reasons));
         self.hidden += secrets.len();
         let own = name(&item["name"], &mask);
         if let Err(error) = yaml::emit(&value) {
@@ -310,6 +310,7 @@ impl Reader {
         &self,
         request: &mut Request,
         item: &Value,
+        events: &mut [scripts::Event],
         notes: &mut Notes,
     ) -> (Value, Vec<(String, Secret)>, Mask) {
         let mut hider = Hider::new(&self.taken);
@@ -317,6 +318,13 @@ impl Reader {
             variables(&item["variable"], &self.redeclared, &mut hider, notes);
         let mut value = request.to_value();
         hider.document(&mut value);
+        scripts::adapt(
+            events,
+            &mut value,
+            "runtime",
+            item["id"].as_str(),
+            &mut hider,
+        );
         let secrets = hider.found;
         let mask = Mask::new(&secrets);
         value["info"]["name"] = name(&item["name"], &mask).into();
@@ -527,22 +535,6 @@ fn redeclared(value: &Value) -> HashSet<String> {
     let mut seen = HashSet::new();
     let names = declared(value).into_iter();
     names.filter(|name| !seen.insert(name.clone())).collect()
-}
-
-/// Passe sur le nom de chaque `{{…}}` d'un document.
-pub(super) fn placeholders(value: &Value, visit: &mut impl FnMut(&str)) {
-    match value {
-        Value::String(text) => {
-            let mut rest = text.as_str();
-            while let Some((_, name, after)) = next_placeholder(rest) {
-                visit(name);
-                rest = after;
-            }
-        }
-        Value::Array(items) => items.iter().for_each(|item| placeholders(item, visit)),
-        Value::Object(fields) => fields.values().for_each(|field| placeholders(field, visit)),
-        _ => {}
-    }
 }
 
 fn description(content: String) -> Description {

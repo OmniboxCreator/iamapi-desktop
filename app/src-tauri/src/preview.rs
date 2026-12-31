@@ -33,6 +33,7 @@ impl Shell {
             revision: Some(revision),
             environment: Some(environment),
             answers,
+            called: None,
         };
         let outgoing = self.outgoing(&space, &doc, &cited, Part::Whole)?;
         let Outgoing {

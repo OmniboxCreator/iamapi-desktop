@@ -297,6 +297,7 @@ impl Client {
             url: address.to_owned(),
             headers: Vec::new(),
             body: None,
+            is_base64: false,
             timeout: None,
         };
         let request = request.resolve(&Defaults {

@@ -1,5 +1,7 @@
 //! Signaux et terminal, que Windows ne permet pas d'imiter ainsi.
 
+mod called;
+
 use crate::bench::{self, Bench, Shown, free_port, ok, reply, serve};
 use crate::text;
 use crate::token::{oauth2, protected, requests};

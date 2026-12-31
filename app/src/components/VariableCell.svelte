@@ -33,7 +33,7 @@
 
   /** Ce que Rust en dit. Une autre origine : un niveau plus fort la remplace, et c'est sa valeur à lui qui se lirait. */
   const listed = $derived(variables?.get(name))
-  const isOwn = $derived(Boolean(listed?.secret) && listed?.origin.path === null)
+  const isOwn = $derived(Boolean(listed?.secret) && listed?.origin.path === null && listed.origin.level !== 'session')
   const own = $derived<Variable>(
     listed && isOwn ? listed : { name, value: null, written: null, secret: true, missing: true, origin: { level: doc.kind, name: '', path: null }, shadows: [] },
   )

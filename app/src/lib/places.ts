@@ -55,6 +55,14 @@ export function writeAt<File extends object>(file: File, pointer: string, value:
   return (next === undefined ? others : { ...file, [key]: next }) as File
 }
 
+/** Même chose pour une liste. Vide, elle s'enlève, et l'objet qui ne contenait qu'elle aussi : ajouter puis retirer ne change rien. */
+export function writeList<File extends object>(file: File, pointer: string, list: Array<unknown>): File {
+  const next = writeAt(file, pointer, list.length ? list : undefined)
+  const parent = pointer.slice(0, pointer.lastIndexOf('/'))
+  const rest = parent ? readAt(next, parent) : null
+  return isObject(rest) && !Object.keys(rest).length ? writeAt(next, parent, undefined) : next
+}
+
 /** Champ d'authentification à l'écran. `name` : son chemin dans l'authentification, `credentials/clientId`. */
 export const authFieldId = (name: string) => `auth-${name.replaceAll('/', '-')}`
 

@@ -96,7 +96,7 @@ rquickjs = { version = "=0.15.0", default-features = false, features = ["std"] }
 # -- vault : trousseau du système --
 [target.'cfg(unix)'.dependencies]
 secret-service = { version = "6.0.0", features = ["crypto-rust"] }
-zbus = { version = "6.8.0", default-features = false, features = ["default-rt"] }
+zbus = { version = "6.10.0", default-features = false, features = ["default-rt"] }
 zruntime = { version = "0.2.5", default-features = false, features = ["helper"] }
 
 # -- store : `syncfs`, un import posé d'un coup sur le disque ; déjà tiré par tempfile --

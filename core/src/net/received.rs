@@ -2,6 +2,7 @@
 //! à ce qu'il rend permet de les signaler.
 
 use http::{HeaderMap, HeaderName};
+use std::collections::{HashMap, VecDeque};
 
 #[derive(Default)]
 pub(super) struct ReceivedHead {
@@ -32,6 +33,25 @@ impl ReceivedHead {
     /// Le serveur a répondu à une requête en clair par une alerte TLS.
     pub fn is_tls_alert(&self) -> bool {
         self.bytes.starts_with(&[0x15, 3])
+    }
+
+    /// Noms de `kept`, dans son ordre, tels que le serveur les a écrits.
+    pub fn names(&self, kept: &HeaderMap) -> Vec<String> {
+        let mut written: HashMap<String, VecDeque<&str>> = HashMap::new();
+        for line in self.bytes.split(|&byte| byte == b'\n').skip(1) {
+            let name = line.split(|&byte| byte == b':').next().unwrap_or_default();
+            // Une suite de ligne commence par un blanc : ce n'est pas un nom.
+            if let Ok(name) = std::str::from_utf8(name.trim_ascii_end()) {
+                let same = written.entry(name.to_ascii_lowercase()).or_default();
+                same.push_back(name);
+            }
+        }
+        let name = |name: &HeaderName| {
+            let found = written.get_mut(name.as_str());
+            let found = found.and_then(VecDeque::pop_front);
+            found.unwrap_or(name.as_str()).to_owned()
+        };
+        kept.iter().map(|(name, _)| name).map(name).collect()
     }
 
     /// Lignes absentes de `kept`, les en-têtes rendus par hyper.

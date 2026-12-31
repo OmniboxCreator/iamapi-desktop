@@ -3,12 +3,13 @@
 //! Un identifiant refusé avant d'être parti se réemploie : après la question du coffre, la webview refait la même commande. Parti,
 //! jamais : la même requête s'exécuterait deux fois.
 
-use crate::api::{DocId, Failure, SendId};
+use crate::api::{AppEvent, DocId, Failure, SendId};
 use crate::shell::{Shell, hold};
+use iamapi_core::store::RelPath as StorePath;
 use iamapi_core::vault::Secret;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::{Arc, Mutex};
-use tokio::sync::watch;
+use tokio::sync::{oneshot, watch};
 
 /// Annulés avant d'être connus : les deux commandes se sont croisées de peu, ou la première a été refusée.
 const MAX_CANCELLED: usize = 100;
@@ -28,6 +29,8 @@ struct Flight {
     stop: watch::Sender<bool>,
     /// Ouverte dans le navigateur, tant que l'accord de l'utilisateur est attendu. Elle porte de quoi répondre à sa place.
     address: Option<Secret>,
+    /// Réponse attendue de la webview. Voir [`Ticket::ask`].
+    asking: Option<oneshot::Sender<Option<Vec<String>>>>,
 }
 
 /// Un envoi en cours. L'abandonner le raye.
@@ -35,6 +38,17 @@ pub struct Ticket {
     shell: Arc<Shell>,
     pub id: SendId,
     stopped: watch::Receiver<bool>,
+    /// Celui d'une requête qu'un script de cet envoi appelle : l'envoi continue après elle.
+    pub is_called: bool,
+}
+
+/// Abandonné, il arrête la requête appelée.
+pub struct Leash(watch::Sender<bool>);
+
+impl Drop for Leash {
+    fn drop(&mut self) {
+        self.0.send_replace(true);
+    }
 }
 
 pub fn cancelled() -> Failure {
@@ -56,10 +70,16 @@ impl Shell {
             doc: doc.clone(),
             stop,
             address: None,
+            asking: None,
         };
         board.flying.insert(id.clone(), flight);
         let shell = Arc::clone(self);
-        Ok(Ticket { shell, id, stopped })
+        Ok(Ticket {
+            shell,
+            id,
+            stopped,
+            is_called: false,
+        })
     }
 
     pub fn send_cancel(&self, send: SendId) -> Result<(), Failure> {
@@ -71,6 +91,16 @@ impl Shell {
             if board.cancelled.len() > MAX_CANCELLED {
                 board.cancelled.pop_front();
             }
+        }
+        Ok(())
+    }
+
+    /// Réponse à `sendQuestion`. `None` : l'utilisateur renonce à tout l'envoi. Trop tard, elle ne sert à personne.
+    pub fn send_answer(&self, send: SendId, values: Option<Vec<String>>) -> Result<(), Failure> {
+        let mut board = hold(&self.flights.0);
+        let flight = board.flying.get_mut(&send);
+        if let Some(asking) = flight.and_then(|flight| flight.asking.take()) {
+            let _ = asking.send(values);
         }
         Ok(())
     }
@@ -108,6 +138,18 @@ impl Shell {
 }
 
 impl Ticket {
+    /// Pour une requête appelée. L'annulation de l'envoi doit abandonner la laisse.
+    pub fn called(&self) -> (Self, Leash) {
+        let (stop, stopped) = watch::channel(false);
+        let ticket = Self {
+            shell: Arc::clone(&self.shell),
+            id: self.id.clone(),
+            stopped,
+            is_called: true,
+        };
+        (ticket, Leash(stop))
+    }
+
     /// À appeler juste avant de contacter quelqu'un.
     pub fn depart(&self) -> Result<(), Failure> {
         let mut board = hold(&self.shell.flights.0);
@@ -133,6 +175,25 @@ impl Ticket {
         }
     }
 
+    /// Demande une valeur pour chacun de ces noms, que cite la requête appelée `path`. Attend l'utilisateur.
+    pub async fn ask(&self, path: &StorePath, names: &[String]) -> Result<Vec<String>, Failure> {
+        let (asking, answer) = oneshot::channel();
+        {
+            let mut board = hold(&self.shell.flights.0);
+            let flight = board.flying.get_mut(&self.id).ok_or_else(cancelled)?;
+            flight.asking = Some(asking);
+        }
+        let path = path.as_str();
+        self.shell.emit(AppEvent::SendQuestion {
+            send: self.id.clone(),
+            request: path.strip_suffix(".yml").unwrap_or(path).to_owned(),
+            names: names.to_vec(),
+        });
+        let values = self.or_stopped(answer).await?.ok().flatten();
+        let values = values.filter(|values| values.len() == names.len());
+        values.ok_or_else(cancelled)
+    }
+
     /// Adresse que le navigateur montre. `None` : l'accord n'est plus attendu.
     pub fn browsing(&self, address: Option<&str>) {
         let mut board = hold(&self.shell.flights.0);
@@ -144,6 +205,8 @@ impl Ticket {
 
 impl Drop for Ticket {
     fn drop(&mut self) {
-        hold(&self.shell.flights.0).flying.remove(&self.id);
+        if !self.is_called {
+            hold(&self.shell.flights.0).flying.remove(&self.id);
+        }
     }
 }

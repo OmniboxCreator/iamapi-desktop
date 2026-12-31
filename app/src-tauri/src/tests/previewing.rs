@@ -120,7 +120,7 @@ fn a_preview_says_what_would_leave_and_where_it_comes_from() {
     );
     assert_eq!((shown.body_size, &shown.body_failure), (9, &None));
     let headers = shown.headers.iter().map(|header| {
-        let level = header.origin.as_ref().map(|origin| origin.level.clone());
+        let level = header.origin.as_ref().map(|origin| origin.level);
         (&*header.name, &*header.value, header.masked, level)
     });
     let agreed = |name| shown.headers.iter().any(|header| header.name == name);

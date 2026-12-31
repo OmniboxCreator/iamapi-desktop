@@ -10,6 +10,7 @@ use crate::reading::{Cited, Part, server_of};
 use crate::routes::{Place, Route};
 use crate::secrets::scope;
 use crate::shell::{Shell, hold};
+use crate::trust::scripts_of;
 use iamapi_core::error::{Code, Error};
 use iamapi_core::store::{self, Hash, Saved};
 use iamapi_core::yaml;
@@ -259,15 +260,8 @@ impl Shell {
             self.keep_document(&space, doc);
             return Ok(doc.doc(space.id.clone()));
         }
-        // Seulement ce que `store` range dans l'arbre : ni fichier caché, ni voisin qui n'est pas de la collection.
-        let (kind, name) = find(&inside, &path.0).ok_or_else(|| missing(&path.0))?;
         let id = DocId(uuid::Uuid::new_v4().to_string());
-        let mut doc = Document::new(id.clone(), kind, Some(store::RelPath::new(&path.0)?), name);
-        let unchecked = inside.choices.unchecked.iter();
-        let unchecked = unchecked.filter(|(own, _)| *own == path.0);
-        doc.unchecked = unchecked.map(|(_, server)| server.clone()).collect();
-        doc.resume(1, None, &self.print_key);
-        meet(&store, &mut doc)?;
+        let doc = self.unlisted(&inside, &id, &path.0)?;
         Ok(self.add(&space, &mut inside, doc))
     }
 
@@ -303,7 +297,11 @@ impl Shell {
         content: Content,
     ) -> Result<Draft, Failure> {
         self.with_doc(&id, |space, doc| {
+            let before = scripts_of(doc);
             if doc.receive(revision, base.as_deref(), content) {
+                if let (Some((_, before)), Some((file, after))) = (before, scripts_of(doc)) {
+                    space.trust().edited(file, &before, after);
+                }
                 self.keep_document(space, doc);
                 self.tell_parents(space, doc.kind);
             }

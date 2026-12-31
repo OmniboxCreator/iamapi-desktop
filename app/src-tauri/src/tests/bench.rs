@@ -164,6 +164,21 @@ impl Home {
     }
 }
 
+/// L'enfant des scripts : `iamapi`, qui commence comme l'application. L'exécutable d'essai, lui, ne passe pas par `main`. `scripts/verifier`
+/// et `app/scripts/tests-windows` le construisent.
+pub fn child() -> PathBuf {
+    let given = std::env::var_os("IAMAPI_TEST_CHILD").map(PathBuf::from);
+    let beside = || {
+        let own = std::env::current_exe().unwrap();
+        let built = own.ancestors().nth(2).unwrap();
+        built.join(format!("iamapi{}", std::env::consts::EXE_SUFFIX))
+    };
+    let program = given.unwrap_or_else(beside);
+    let build = "construire d'abord la commande (cargo build -p iamapi-cli) ou nommer l'exécutable dans IAMAPI_TEST_CHILD";
+    assert!(program.is_file(), "{} : {build}", program.display());
+    program
+}
+
 type Heard = Arc<(Mutex<Vec<AppEvent>>, Condvar)>;
 
 pub struct Bench {

@@ -3,7 +3,7 @@
   import Issues from '../components/Issues.svelte'
   import ScriptPermission from './ScriptPermission.svelte'
   import { t } from '../lib/i18n.svelte'
-  import { issuesAt, placeOf, readAt, writeAt } from '../lib/places'
+  import { issuesAt, placeOf, readAt, writeList } from '../lib/places'
   import { useWorkspace } from '../lib/state/context'
   import type { OpenDocument } from '../lib/state/documents.svelte'
 
@@ -37,7 +37,7 @@
       selected = choice.id
       next.splice(choice.index, 1)
     } else next[choice.index] = { ...row, ...change }
-    ws.documents.editValue(doc, file => writeAt(file, field, next.length ? next : undefined))
+    ws.documents.editValue(doc, file => writeList(file, field, next))
   }
 </script>
 

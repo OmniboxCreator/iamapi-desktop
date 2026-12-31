@@ -34,6 +34,7 @@ export class Dialogs {
   /** Pour les lecteurs d'écran seulement. Un objet neuf à chaque annonce : un dialogue reconnaît celles d'avant son ouverture. */
   announcement = $state.raw({ text: '' })
   #answer: (answer: Answer | null) => void = () => {}
+  #asked: Promise<Answer | null> = Promise.resolve(null)
   #clearing: ReturnType<typeof setTimeout> | undefined
 
   /** `null` : refermée sans choix, ou une autre question est déjà posée. */
@@ -50,7 +51,21 @@ export class Dialogs {
   askMore(question: Question): Promise<Answer | null> {
     if (this.question) return Promise.resolve(null)
     this.question = question
-    return new Promise((answer) => (this.#answer = answer))
+    return (this.#asked = new Promise((answer) => (this.#answer = answer)))
+  }
+
+  /** Valeur d'une variable `{{?…}}`. Peut arriver pendant un envoi, sans geste de l'utilisateur : attend la fin de la question déjà posée. `null` : renoncé. */
+  async askValue(name: string, subject = ''): Promise<string | null> {
+    while (this.question) await this.#asked
+    const answer = await this.askMore({
+      title: t('ui.send.prompt'),
+      subject,
+      text: t('ui.send.prompt_help'),
+      input: { label: name.slice(1), value: '', check: (text) => text ? '' : t('ui.secret.empty') },
+      choices: [cancelChoice(), { id: 'continue', label: t('ui.send.continue'), style: 'strong' }],
+      initial: 'continue',
+    })
+    return answer?.choice === 'continue' ? answer.text : null
   }
 
   answer(choice: string | null, text = '', isChecked = false) {

@@ -8,8 +8,10 @@ use super::engine::{MODULE_HEAD, options, thrown, wrapped};
 use super::library::Libraries;
 use super::variables::absent;
 use crate::error::{Code, Error};
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
 use rquickjs::function::{IntoJsFunc, Opt};
-use rquickjs::{Ctx, Exception, Function, Object, Result, Value};
+use rquickjs::{ArrayBuffer, Ctx, Exception, Function, Object, Result, Value};
 use serde::de::DeserializeOwned;
 use serde_json::json;
 use std::rc::Rc;
@@ -28,6 +30,7 @@ pub(super) fn all<'js>(
     set(&native, "jwtIsEc", super::jwt::is_ec)?;
     set(&native, "jwtSign", super::jwt::sign)?;
     set(&native, "jwtVerify", super::jwt::verify)?;
+    set(&native, "bytes", bytes)?;
     set(&native, "nanoid", random_id)?;
     set(&native, "randomWord", |ctx: Ctx<'js>| {
         getrandom::u32().map_err(|_| Exception::throw_internal(&ctx, "random source unavailable"))
@@ -212,6 +215,16 @@ fn set_code<'js>(
             ctx.eval_with_options::<Function, _>(source, options(&path))
         },
     )
+}
+
+/// Octets d'un texte, ou de son base64. Copiés dans la mémoire du moteur : ils comptent dans sa limite.
+fn bytes<'js>(ctx: Ctx<'js>, text: String, is_base64: bool) -> Result<ArrayBuffer<'js>> {
+    if !is_base64 {
+        return ArrayBuffer::new_copy(ctx, text);
+    }
+    let bytes = STANDARD.decode(text);
+    let bytes = bytes.map_err(|_| Exception::throw_type(&ctx, "invalid base64"))?;
+    ArrayBuffer::new_copy(ctx, bytes)
 }
 
 /// Seuls des identifiants sont remis au script. La taille est contrôlée ici,

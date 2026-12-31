@@ -1,9 +1,11 @@
 //! Ce que l'enfant raconte d'un script, contrôlé, puis masqué.
 
+use super::Content;
 use super::place::Places;
 use super::wire::{Done, Thrown, Written};
 use super::{
-    Change, Content, Job, Level, Line, MAX_BODY, MAX_JOURNAL, MAX_LINES, Outcome, Scope, Test, json,
+    Change, Job, Level, Line, MAX_BODY, MAX_JOURNAL, MAX_LINES, MAX_SECRETS, Outcome, Scope, Test,
+    json, secret_names,
 };
 use crate::error::{Code, Error, Result};
 use crate::store::RelPath;
@@ -11,9 +13,6 @@ use crate::vault::{Redactor, Secret};
 use serde_json::Value;
 use std::collections::HashSet;
 
-/// Octets des valeurs secrètes écrites par un script. Préparer leur masquage a un coût, voir `MAX_COOKIES` de `net` : au-delà, plus rien de
-/// ce qu'il dit n'est montré.
-const MAX_SECRETS: usize = 64 << 10;
 /// Octets de toutes les erreurs de tests. Au-delà, un test en échec l'est toujours, mais sans dire pourquoi.
 const MAX_FAILURES: usize = 8 << 20;
 /// Fonctions que le prélude surveille : tout autre nom ne vient pas de lui.
@@ -29,6 +28,8 @@ pub(super) struct Report<'j> {
     job: &'j Job,
     credentials: Vec<Secret>,
     credential_bytes: usize,
+    /// Voir [`Report::learn`].
+    learned: Vec<Secret>,
     placeholders: HashSet<String>,
     journal: Vec<Line>,
     is_full: bool,
@@ -58,6 +59,7 @@ impl<'j> Report<'j> {
             job,
             credentials: Vec::new(),
             credential_bytes: 0,
+            learned: Vec::new(),
             placeholders: HashSet::new(),
             journal: Vec::new(),
             is_full: false,
@@ -170,6 +172,12 @@ impl<'j> Report<'j> {
         }
     }
 
+    /// Secrets d'une requête appelée : sa réponse peut les répéter. Ils viennent du parent, et ne comptent pas parmi ceux du script.
+    pub fn learn(&mut self, secrets: Vec<Secret>) {
+        self.learned.extend(secrets);
+        self.learned = crate::request::distinct(std::mem::take(&mut self.learned));
+    }
+
     pub fn outcome(mut self) -> Outcome {
         let done = std::mem::take(&mut self.done);
         let variables = self.changes(done.variables);
@@ -219,6 +227,7 @@ impl<'j> Report<'j> {
             protected: secrets,
             request: done.left.request,
             body: done.left.body,
+            modules: self.modules,
         }
     }
 
@@ -237,17 +246,10 @@ impl<'j> Report<'j> {
 
     /// Le nom décide s'il est secret, à quelque niveau qu'il soit déclaré, comme dans [`crate::run::Context::define`]. L'enfant n'est pas
     /// consulté.
-    fn changes(&self, written: Vec<Written>) -> Vec<Change> {
-        let known = self.job.variables.iter();
-        let known = known.filter(|one| matches!(one.value, Content::Secret(..) | Content::Missing));
-        let secrets: HashSet<_> = known.map(|one| &*one.name).collect();
+    pub fn changes(&self, written: Vec<Written>) -> Vec<Change> {
+        let secrets = secret_names(&self.job.variables);
         let changes = written.into_iter().map(|one| Change {
-            secret: secrets.contains(&*one.name)
-                || one
-                    .name
-                    .match_indices('.')
-                    .take_while(|(i, _)| *i <= 255)
-                    .any(|(i, _)| secrets.contains(&one.name[..i])),
+            secret: secrets.has(&one.name),
             scope: one.scope,
             name: one.name,
             value: one.value,
@@ -289,6 +291,7 @@ impl<'j> Report<'j> {
             return None;
         }
         written.extend_from_slice(&self.job.secrets);
+        written.append(&mut self.learned);
         for one in &self.job.variables {
             if let Content::Secret(secret, _) = &one.value {
                 let parts = json::read(secret.expose()).unwrap_or(Value::Null);
@@ -302,7 +305,7 @@ impl<'j> Report<'j> {
 }
 
 /// Seules ces portées s'écrivent, et sous ces seuls noms.
-fn is_plausible(one: &Written) -> bool {
+pub(super) fn is_plausible(one: &Written) -> bool {
     let is_writable = !matches!(one.scope, Scope::Folder | Scope::Request);
     let is_deleted = one.value.is_none();
     // Un nom venu d'un fichier peut contenir autre chose : un script peut le supprimer, pas l'écrire.

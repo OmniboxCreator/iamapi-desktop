@@ -1,7 +1,7 @@
 // Gestes dont une erreur coûte cher : écrire en production, perdre un secret, envoyer autre chose que l'écran.
 
 import { afterEach, describe, expect, test, vi } from 'vitest'
-import type { Exchange, RequestFile, Write } from '../api'
+import type { AppEvent, Exchange, RequestFile, Write } from '../api'
 import { rowKey, type TreeRow } from '../tree'
 import { cancelSend, copy, openCurl, reopen, saveActive, saveVariable, selectEnvironment, send, storeSecret, zoom } from './actions'
 import { hold, type Slot } from './held.svelte'
@@ -38,6 +38,35 @@ test('les réponses ne servent qu’à cet envoi et précèdent la confirmation 
   expect((await reply(ws, 'cancel')).input?.value).toBe('')
   await next
   expect(names().filter((name) => name === 'requestSend')).toHaveLength(1)
+})
+
+describe('une requête qu’un script appelle attend des valeurs pendant l’envoi', () => {
+  const asking = { type: 'sendQuestion', send: 'x', request: 'auth/code', names: ['?Code', '?Lieu'] } satisfies AppEvent
+
+  test('chacune se demande à son tour, en disant pour quelle requête, une fois finie la question déjà posée', async () => {
+    const { ws, emit, last } = await openWith([put])
+    const other = ws.dialogs.ask({ title: 'autre', choices: [{ id: 'oui', label: 'Oui' }], initial: 'oui' })
+    emit(asking)
+    await settled()
+    expect(ws.dialogs.question?.title).toBe('autre')
+    ws.dialogs.answer('oui')
+    expect(await other).toBe('oui')
+    for (const [label, value] of [['Code', '42'], ['Lieu', 'Lyon']]) {
+      await vi.waitFor(() => expect(ws.dialogs.question).toMatchObject({ subject: 'auth/code', input: { label, value: '' } }))
+      ws.dialogs.answer('continue', value)
+    }
+    await settled()
+    expect(last('sendAnswer')).toEqual({ send: 'x', values: ['42', 'Lyon'] })
+  })
+
+  test.each(['cancel', null])('renoncer (%s) à une seule arrête tout l’envoi', async (choice) => {
+    const { ws, emit, last } = await openWith([put])
+    emit(asking)
+    await reply(ws, choice)
+    await settled()
+    expect(ws.dialogs.question).toBeNull()
+    expect(last('sendAnswer')).toEqual({ send: 'x', values: null })
+  })
 })
 
 describe('écrire dans un environnement protégé', () => {

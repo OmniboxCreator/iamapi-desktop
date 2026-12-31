@@ -110,6 +110,8 @@ pub struct Choices {
     pub allowed_proxies: Vec<String>,
     /// `schéma://hôte` auxquels la session ouverte sur ce poste peut s'authentifier.
     pub allowed_sessions: Vec<String>,
+    /// Serveurs où les scripts de la collection peuvent parler : ils lisent ses secrets, et les envoient où ils veulent parmi ceux-là.
+    pub allowed_script_servers: Vec<String>,
     /// Profils AWS de ce poste, et `schéma://hôte:port` pour lequel chacun peut signer.
     pub allowed_profiles: Vec<(String, String)>,
     /// Requête, et serveur dont elle ne contrôle pas le certificat : un environnement, ou un `git pull`, peut la mener ailleurs.
@@ -129,9 +131,10 @@ pub struct Choices {
 }
 
 impl Choices {
-    /// La session ouverte, les profils et les certificats sont à la personne : un dossier reconnu à son seul identifiant les redemande.
+    /// La session ouverte, les profils, les certificats et ce que lisent les scripts sont à la personne : un dossier reconnu à son seul identifiant les redemande.
     pub fn forget_personal(&mut self) {
         self.allowed_sessions.clear();
+        self.allowed_script_servers.clear();
         self.allowed_profiles.clear();
         self.allowed_certificates.clear();
     }

@@ -4,7 +4,7 @@ import { allRows, dropOn, inAddress, neighborMove, rowKey, visibleRows } from '.
 
 const collection = (id: string, name: string): Collection => ({
   id,
-  scriptScope: id,
+  scripts: 'off',
   name,
   root: `/tmp/${id}`,
   allowedFiles: [],

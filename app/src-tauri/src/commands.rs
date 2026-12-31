@@ -124,8 +124,10 @@ commands! {
     settings_inherited(doc: DocId) -> InheritedSettings;
     files_pick(doc: DocId, many: bool) -> Vec<String>;
     files_allow(doc: DocId, revision: u32) -> bool;
-    secret_servers(collection: CollectionId) -> Vec<(String, String, String)>;
-    server_revoke(collection: CollectionId, scope: String, name: String, server: String) -> ();
+    scripts_allow(collection: CollectionId, modules: bool) -> bool;
+    scripts_forget(collection: CollectionId, modules: bool) -> ();
+    secret_servers(collection: CollectionId) -> Vec<AllowedServer>;
+    server_revoke(collection: CollectionId, rank: u32, shown: AllowedServer) -> ();
     files_forget(collection: CollectionId, file: u32, certificate: bool) -> ();
     proxy_allow(doc: DocId, revision: u32) -> bool;
 
@@ -140,8 +142,9 @@ commands! {
     token_forget(doc: DocId) -> ();
     authorization_copy(send: SendId) -> ();
 
-    #[waits] request_send(doc: DocId, revision: u32, environment: Option<RelPath>, send: SendId, confirmed: Vec<Write>, insecure: bool, allow_missing: bool, scripts: Option<String>, answers: Vec<(String, String)>) -> Exchange;
+    #[waits] request_send(doc: DocId, revision: u32, environment: Option<RelPath>, send: SendId, confirmed: Vec<Write>, insecure: bool, allow_missing: bool, scripts: bool, answers: Vec<(String, String)>) -> Exchange;
     send_cancel(send: SendId) -> ();
+    send_answer(send: SendId, values: Option<Vec<String>>) -> ();
 
     response_view(response: ResponseId, format: ResponseFormat, reveal: bool, columns: usize) -> ResponseView;
     response_rows(view: ViewId, from: usize, count: usize) -> Vec<Row>;

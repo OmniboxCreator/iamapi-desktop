@@ -117,6 +117,7 @@ fn a_refused_header_is_named_as_written() {
             url: "http://h/".to_owned(),
             headers: vec![(name.to_owned(), value.to_owned())],
             body: None,
+            is_base64: false,
             timeout: None,
         };
         request.resolve(&defaults("")).err().unwrap().to_string()
@@ -141,6 +142,7 @@ async fn an_answer_too_large_is_refused_whatever_the_host_does() {
                 reason: String::new(),
                 headers: Vec::new(),
                 body: "x".repeat(MAX_BODY + excess),
+                ..Incoming::default()
             })
         }
     }
@@ -151,6 +153,44 @@ async fn an_answer_too_large_is_refused_whatever_the_host_does() {
         journal(&outcome),
         format!("{MAX_BODY}\nPlus de 16 Mio : trop grand pour un script.")
     );
+}
+
+/// Le temps que l'utilisateur met à accepter un serveur n'est pas celui du script.
+#[tokio::test]
+async fn waiting_for_the_user_does_not_use_up_the_time_of_a_script() {
+    struct Asking {
+        is_told: bool,
+        asked: std::sync::OnceLock<std::time::Instant>,
+    }
+    impl Host for Asking {
+        async fn send(&self, request: Outgoing) -> Result<Incoming> {
+            self.asked.get_or_init(std::time::Instant::now);
+            tokio::time::sleep(Duration::from_millis(900)).await;
+            Ok(Incoming {
+                status: 200,
+                reason: String::new(),
+                headers: Vec::new(),
+                body: request.url,
+                ..Incoming::default()
+            })
+        }
+
+        fn waited(&self) -> Duration {
+            let waited = self.asked.get().filter(|_| self.is_told);
+            waited.map_or(Duration::ZERO, |from| from.elapsed())
+        }
+    }
+    for is_told in [true, false] {
+        let mut job = job("console.log((await bru.sendRequest('http://h/')).data)");
+        job.timeout = Duration::from_millis(600);
+        let asked = std::sync::OnceLock::new();
+        let outcome = Inside::new()
+            .await
+            .run(&job, &Asking { is_told, asked })
+            .await;
+        let stopped = outcome.failure.map(|failure| failure.error.code);
+        assert_eq!(stopped, (!is_told).then_some(Code::ScriptTimeout));
+    }
 }
 
 /// N'est tenue que si tous les envois sont en vol au même moment.
@@ -168,6 +208,7 @@ impl Host for Together {
             reason: "OK".to_owned(),
             headers: Vec::new(),
             body: request.url,
+            ..Incoming::default()
         })
     }
 }
@@ -322,6 +363,7 @@ async fn a_child_that_dies_stops_its_requests() {
         url: "http://h/".to_owned(),
         headers: Vec::new(),
         body: None,
+        is_base64: false,
         timeout: None,
     };
     let message = wire::FromChild::Send { id: 1, request };
@@ -375,6 +417,7 @@ async fn script_download_stops_before_eof_and_discards_the_partial_file() {
             url: format!("http://a.test:{port}/"),
             headers: vec![],
             body: None,
+            is_base64: false,
             timeout: Some(10000),
         };
         let error = host.send(request).await.err().unwrap();
@@ -399,6 +442,7 @@ async fn only_script_downloads_are_capped_and_cleaned_up() {
             url: format!("http://a.test:{port}/"),
             headers: vec![],
             body: None,
+            is_base64: false,
             timeout: None,
         }
         .resolve(&defaults(""))
@@ -415,4 +459,35 @@ async fn only_script_downloads_are_capped_and_cleaned_up() {
             assert_eq!(bench.stored(), 1);
         }
     }
+}
+
+/// L'attente d'une question posée par un script précédent du même envoi n'allonge pas le délai du suivant.
+#[tokio::test]
+async fn an_earlier_wait_is_not_credited_to_the_next_script() {
+    struct Earlier;
+    impl Host for Earlier {
+        async fn send(&self, request: Outgoing) -> Result<Incoming> {
+            tokio::time::sleep(Duration::from_millis(1500)).await;
+            Ok(Incoming {
+                status: 200,
+                body: request.url,
+                ..Incoming::default()
+            })
+        }
+
+        fn waited(&self) -> Duration {
+            Duration::from_secs(3)
+        }
+    }
+    let mut job = job("console.log((await bru.sendRequest('http://h/')).data)");
+    job.timeout = Duration::from_millis(400);
+    let started = std::time::Instant::now();
+    let outcome = Inside::new().await.run(&job, &Earlier).await;
+    let stopped = outcome.failure.map(|failure| failure.error.code);
+    assert_eq!(
+        stopped,
+        Some(Code::ScriptTimeout),
+        "délai de 400 ms, script fini sans erreur après {:?}",
+        started.elapsed()
+    );
 }

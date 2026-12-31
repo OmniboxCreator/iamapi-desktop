@@ -619,18 +619,3 @@ fn globals_are_public_literal_defaults() {
     }
     assert!(parse_globals(&" ".repeat((1 << 20) + 1)).is_none());
 }
-
-#[test]
-fn runtime_values_stay_literal_and_never_replace_vault_declarations() {
-    let source = Memory::default()
-        .file("opencollection.yml", declaring(&[hidden("s")]))
-        .with_secret("collection", "s", "protected");
-    let mut context = source.load("r.yml", "", &get("http://h/{{item.id}}/{{s}}"));
-    context.restore_runtime(&HashMap::from([
-        ("item".into(), json!({"id":"{{s}}"})),
-        ("s".into(), json!("other")),
-    ]));
-    let prepared = prepared(&context);
-    assert_eq!(prepared.resolved.url, "http://h/%7B%7Bs%7D%7D/protected");
-    assert_eq!(prepared.redactor().redact("protected"), "•••");
-}

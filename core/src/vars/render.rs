@@ -124,6 +124,7 @@ impl<'s> Renderer<'s> {
         };
         let name = found.name.to_owned();
         let secret = found.value.is_secret();
+        let by_script = found.by_script;
         if self.cited.insert(found.name) {
             let origin = found.origin.clone();
             match value {
@@ -137,6 +138,7 @@ impl<'s> Renderer<'s> {
                     name,
                     origin,
                     secret,
+                    by_script,
                 }),
             }
         }
@@ -213,6 +215,22 @@ impl<'s> Renderer<'s> {
             ("depth", MAX_DEPTH.to_string()),
         ];
         Error::new(Code::VarsTooLarge, params)
+    }
+}
+
+/// Passe sur le nom de chaque `{{…}}` d'un document.
+pub(crate) fn placeholders(value: &Value, visit: &mut impl FnMut(&str)) {
+    match value {
+        Value::String(text) => {
+            let mut rest = text.as_str();
+            while let Some((_, name, after)) = next_placeholder(rest) {
+                visit(name);
+                rest = after;
+            }
+        }
+        Value::Array(items) => items.iter().for_each(|item| placeholders(item, visit)),
+        Value::Object(fields) => fields.values().for_each(|field| placeholders(field, visit)),
+        _ => {}
     }
 }
 

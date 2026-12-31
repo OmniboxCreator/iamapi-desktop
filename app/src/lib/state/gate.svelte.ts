@@ -19,7 +19,7 @@ export type Asked = { about: 'vault'; isGesture: boolean } | { about: 'collectio
 type About = Asked['about']
 /** Ce qu'une commande cite : un document, une collection, un plan d'import. */
 export type Cited = { doc?: DocId; collection?: CollectionId | null; plan?: ImportId }
-type Window = { scriptsOf: (doc: DocId) => string | null; vault: Vault; collectionOf: (cited: Cited) => CollectionId | null; isClosing: boolean }
+type Window = { vault: Vault; collectionOf: (cited: Cited) => CollectionId | null; isClosing: boolean }
 
 export class Gate {
   /** Une question de chaque sorte au plus. Le coffre se demande par-dessus l'autre : y répondre peut en avoir besoin. */
@@ -37,11 +37,8 @@ export class Gate {
       get: (target, name: string) => {
         const command = (target as unknown as Record<string, (args: unknown) => Promise<unknown>>)[name]!
         if (!GESTURES.has(name)) return command
-        return async (args: Cited & { scripts?: string | null }) => {
+        return async (args: Cited) => {
           for (;;) {
-            if (name === 'requestSend' && args.scripts && this.#window().scriptsOf(args.doc!) !== args.scripts) {
-              throw { code: 'ui.doc_stale', params: {}, field: null }
-            }
             try {
               return await command(args)
             } catch (reason) {

@@ -90,6 +90,7 @@ fn sent(id: u32, headers: usize, body: usize) -> Vec<u8> {
         url: "http://h/".to_owned(),
         headers: vec![Default::default(); headers],
         body: Some("x".repeat(body)),
+        is_base64: false,
         timeout: None,
     };
     frame(1, &FromChild::Send { id, request })
@@ -380,6 +381,7 @@ async fn pending_requests_are_bounded_together() {
                 reason: String::new(),
                 headers: Vec::new(),
                 body: String::new(),
+                ..Incoming::default()
             })
         }
     }

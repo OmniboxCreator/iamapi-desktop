@@ -126,10 +126,11 @@ impl Bench {
         thread::scope(|scope| {
             let sent = scope.spawn(|| self.shoot(doc, shot));
             self.wait_phase(&send, Phase::Wait);
+            // Avant d'annuler : Windows jette ce qu'une connexion coupée n'a pas encore fait lire.
+            server.next();
             assert_eq!(self.shell.import_undo(plan.id.clone()).unwrap(), []);
             assert_eq!(sent.join().unwrap().unwrap_err().code, "ui.cancelled");
         });
-        server.next();
         server.wait_closed();
         self.until(|| self.is_settled() && stored(self).is_empty());
         assert_eq!(

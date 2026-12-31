@@ -3,6 +3,7 @@
 use crate::MISUSED;
 use crate::args::Options;
 use crate::browser::{self, Agreement};
+use crate::consent::Allowed;
 use crate::console::{Console, status_line};
 use crate::external;
 use crate::files::Files;
@@ -16,10 +17,14 @@ use iamapi_core::net::{
     CertificateProblem, Client, ClientOptions, Event, Exchange, Phase, TlsInfo, covers,
 };
 use iamapi_core::request::{Defaults, ManualProxy, Missing, Proxy, Signing};
-use iamapi_core::run::{Context, Delivery, Hooks, Ignored, Prepared, Target};
+use iamapi_core::run::{
+    Context, Delivery, Hooks, Ignored, Outside, Prepared, Runs, SCRIPTS, Target,
+};
+use iamapi_core::script::Runner;
 use iamapi_core::vault::Secret;
 use std::io::{self, IsTerminal};
 use std::path::PathBuf;
+use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 use tempfile::TempDir;
@@ -43,40 +48,49 @@ pub fn run(options: &Options, console: &Console) -> u8 {
     };
     exchange(options, files, console).unwrap_or_else(|error| {
         console.tell(&error);
+        advise(&error, console);
         match error.code {
             // Le fichier de `--output`, refusé avant l'envoi ; un coffre que rien ne désigne.
-            Code::StoreWrite | Code::CliExternalUnknown => return MISUSED,
-            Code::ScriptSkipped => return RECEIVED,
-            Code::SecretsCopy => console.tell(&Error::new(Code::CliCopy, [])),
-            Code::OauthTokenNeeded => console.tell(&Error::new(Code::CliNoToken, [])),
-            Code::SignaturesAwsUnconfirmed => {
-                let param = |name| (name, error.params.get(name).cloned().unwrap_or_default());
-                let params = [param("name"), param("host")];
-                console.tell(&Error::new(Code::CliAwsProfile, params));
-            }
-            Code::CliServer | Code::NetRedirectSecret => {
-                let server = error.params.get("server").cloned().unwrap_or_default();
-                console.tell(&Error::new(Code::CliHost, [("server", server)]));
-            }
-            Code::LoginSessionUnconfirmed => {
-                let param = |name| (name, error.params.get(name).cloned().unwrap_or_default());
-                let params = [param("scheme"), param("host")];
-                console.tell(&Error::new(Code::CliSession, params));
-            }
-            _ => {}
+            Code::StoreWrite | Code::CliExternalUnknown => MISUSED,
+            Code::ScriptSkipped => RECEIVED,
+            _ => FAILED,
         }
-        FAILED
     })
 }
 
-fn ask(context: &mut Context, prepared: &Prepared, console: &Console) -> Result<()> {
+/// Quoi écrire pour accepter ce que cette erreur refuse, ou en sortir.
+pub fn advise(error: &Error, console: &Console) {
+    let param = |name| (name, error.params.get(name).cloned().unwrap_or_default());
+    let advice = match error.code {
+        Code::SecretsCopy => Error::new(Code::CliCopy, []),
+        Code::OauthTokenNeeded => Error::new(Code::CliNoToken, []),
+        Code::SignaturesAwsUnconfirmed => {
+            Error::new(Code::CliAwsProfile, [param("name"), param("host")])
+        }
+        Code::CliServer | Code::CliScriptServer | Code::NetRedirectSecret => {
+            Error::new(Code::CliHost, [param("server")])
+        }
+        Code::LoginSessionUnconfirmed => {
+            Error::new(Code::CliSession, [param("scheme"), param("host")])
+        }
+        _ => return,
+    };
+    console.tell(&advice);
+}
+
+async fn ask(context: &mut Context, prepared: &Prepared, console: &Console) -> Result<()> {
     for name in prepared.prompts() {
         console.tell(&Error::new(
             Code::CliPrompt,
             [("name", name[1..].to_owned())],
         ));
-        let mut answer = String::new();
-        if io::stdin().read_line(&mut answer).is_err() || answer.trim().is_empty() {
+        let read = tokio::task::spawn_blocking(|| {
+            let mut answer = String::new();
+            io::stdin().read_line(&mut answer).map(|_| answer)
+        });
+        let answer = stoppable(async { Ok(read.await) }).await?;
+        let answer = answer.ok().and_then(|read| read.ok()).unwrap_or_default();
+        if answer.trim().is_empty() {
             return Err(Error::new(Code::CliCancelled, []));
         }
         context.define(name, answer.trim_end_matches(['\r', '\n']));
@@ -84,21 +98,58 @@ fn ask(context: &mut Context, prepared: &Prepared, console: &Console) -> Result<
     Ok(())
 }
 
-fn before(
-    hooks: &mut Hooks,
+/// Joue les scripts d'avant, et garde les autres pour la réponse. Faux : l'un d'eux a échoué, ou un de ses tests, et rien ne part.
+async fn before(
     context: &mut Context,
     options: &Options,
-    files: &Files,
-    console: &Console,
-) -> Result<bool> {
+    files: &mut Files,
+    outside: &Outside<'_, Allowed<'_>>,
+) -> Result<(bool, Option<Hooks>)> {
+    let console = outside.consent.console;
+    let wanted = context.wanted_by_scripts();
+    if !wanted.is_empty() {
+        read_external(options, files, context, &wanted, outside).await?;
+    }
+    let Some(mut hooks) = context.hooks(console.lang())? else {
+        return Ok((true, None));
+    };
     if options.script_modules && files.path.is_some() {
         hooks.allow_modules(&files.root);
     }
-    Engine::start()?.run(
-        hooks.before(context, iamapi_core::script::Runner::new()?, |outcome| {
-            crate::script::trace(outcome, console)
-        }),
-    )
+    let trace = |outcome: &_| crate::script::trace(outcome, console);
+    let done = stoppable(hooks.before(context, Runner::new()?, outside, trace)).await;
+    // Refusé, un script a pu continuer sans son jeton : la requête ne partirait pas comme l'auteur l'entend.
+    let is_whole = outside.consent.tell(matches!(done, Ok(false)));
+    Ok((done? && is_whole, Some(hooks)))
+}
+
+/// Un script lit les secrets par leur nom, écrit ou calculé : le coffre s'ouvre donc avant, si la collection en déclare, ou s'il appelle
+/// d'autres requêtes, qui en ont peut-être. Sans scripts, rien à ouvrir.
+pub fn open_for_scripts(
+    context: &mut Context,
+    files: &mut Files,
+    options: &Options,
+    console: &Console,
+) -> Result<()> {
+    if !options.scripts {
+        return Ok(());
+    }
+    match context.withheld_from_scripts() {
+        None => {
+            let is_station = !options.allowed_vaults.is_empty();
+            let modules = options.script_modules.then_some(&*files.root);
+            let is_foreseen = !files.is_called && context.calls_requests(modules);
+            if is_foreseen && files.is_locked(is_station) {
+                files.unlock(passphrase(files, console)?);
+            }
+            Ok(())
+        }
+        Some(error) if error.code == Code::SecretsPassphraseRequired => {
+            files.unlock(passphrase(files, console)?);
+            context.retry_vault(files)
+        }
+        Some(error) => Err(error.clone()),
+    }
 }
 
 fn exchange(options: &Options, mut files: Files, console: &Console) -> Result<u8> {
@@ -108,45 +159,43 @@ fn exchange(options: &Options, mut files: Files, console: &Console) -> Result<u8
         console.tell(&Error::new(Code::CliCollection, [path]));
     }
     let mut context = load(options, &files)?;
-    let mut hooks = if options.scripts {
-        context.hooks(console.lang())?
-    } else {
-        None
+    open_for_scripts(&mut context, &mut files, options, console)?;
+    let engine = Engine::start()?;
+    let (jar, defaults) = (Jar::default(), defaults(files.root.clone(), options));
+    let consent = Allowed {
+        options,
+        manifest: &manifest,
+        console,
+        client: &engine.client,
+        jar: &jar,
+        defaults: &defaults,
+        reopening: files.reopening(),
+        refused: Mutex::default(),
+        is_refused: AtomicBool::default(),
+        hushed: Mutex::default(),
+        has_failed: AtomicBool::default(),
     };
-    if let Some(hooks) = &mut hooks
-        && !before(hooks, &mut context, options, &files, console)?
-    {
+    let (session, runs) = (Mutex::default(), Runs::default());
+    let outside = consent.outside(&session, &runs);
+    let leaving = leave(&mut context, options, &mut files, &outside);
+    let left = unless_lost(engine.run(leaving), &consent)?;
+    let Some((mut prepared, mut hooks)) = left else {
         return Ok(FAILED);
-    }
-    let mut prepared = prepare(&mut context, options, &mut files, console)?;
-    if io::stdin().is_terminal() && prepared.prompts().next().is_some() {
-        ask(&mut context, &prepared, console)?;
-        prepared = prepare(&mut context, options, &mut files, console)?;
-    }
-    console.hide(&prepared.resolved.secrets);
-    let (context, engine) = match context.wanted(&prepared) {
-        wanted if wanted.is_empty() => (context, None),
-        wanted => {
-            let read = read_external(options, &mut files, context, &wanted, console)?;
-            prepared = resolve(&read.0, options, &files)?;
-            console.hide(&prepared.resolved.secrets);
-            read
-        }
     };
-    check(&context, &prepared, options, &files, manifest, console)?;
-    check_servers(&context, &mut prepared, options, &files, console)?;
-    let engine = engine.map_or_else(Engine::start, Ok)?;
     // En dernier : dès qu'il est ouvert, plus rien ne s'arrête sans passer par `abandon`.
     let output = options.output.as_deref().map(Output::open).transpose()?;
-    let sending = send(
-        &mut prepared,
-        &engine.client,
-        options,
-        output.as_ref(),
-        hooks.as_mut(),
-        console,
-    );
-    let done = engine.run(sending);
+    let sending = async {
+        let (exchange, passed) = send(&mut prepared, options, hooks.as_mut(), &outside).await?;
+        deliver(&exchange.response.body.path, output.as_ref()).await?;
+        let is_refused = options.fails_on_status && exchange.response.head.status >= 400;
+        Ok(if is_refused || !passed {
+            FAILED
+        } else {
+            RECEIVED
+        })
+    };
+    let done = engine.run(stoppable(sending));
+    let done = done.map(|code| if consent.is_lost() { FAILED } else { code });
     drop(engine);
     if let (Err(_), Some(output)) = (&done, output) {
         output.abandon();
@@ -154,28 +203,84 @@ fn exchange(options: &Options, mut files: Files, console: &Console) -> Result<u8
     done
 }
 
-/// Lit les secrets externes que la requête emploie, et dit lesquels n'ont pas pu l'être. Rien ne démarre sans eux.
-fn read_external(
+/// Sautée après un échec d'une requête appelée : dit aussi, sans devenir une réussite.
+fn unless_lost<T>(left: Result<Option<T>>, consent: &Allowed<'_>) -> Result<Option<T>> {
+    match left {
+        Err(error) if error.code == Code::ScriptSkipped && consent.is_lost() => {
+            consent.console.tell(&error);
+            Ok(None)
+        }
+        left => left,
+    }
+}
+
+/// Tout ce qui précède le départ : scripts d'avant, questions, refus possibles. `None` : un script a échoué, et l'a dit.
+pub async fn leave(
+    context: &mut Context,
     options: &Options,
     files: &mut Files,
-    mut context: Context,
+    outside: &Outside<'_, Allowed<'_>>,
+) -> Result<Option<(Prepared, Option<Hooks>)>> {
+    let (may_leave, hooks) = match options.scripts {
+        true => before(context, options, files, outside).await?,
+        false => (true, None),
+    };
+    if !may_leave {
+        return Ok(None);
+    }
+    let prepared = ready(context, options, files, outside).await?;
+    Ok(Some((prepared, hooks)))
+}
+
+/// La requête, avec tout ce qu'elle attend de l'utilisateur et des coffres externes, et tous les refus possibles avant de partir.
+async fn ready(
+    context: &mut Context,
+    options: &Options,
+    files: &mut Files,
+    outside: &Outside<'_, Allowed<'_>>,
+) -> Result<Prepared> {
+    let Allowed {
+        manifest, console, ..
+    } = *outside.consent;
+    let mut prepared = prepare(context, options, files, console)?;
+    if io::stdin().is_terminal() && prepared.prompts().next().is_some() {
+        ask(context, &prepared, console).await?;
+        prepared = prepare(context, options, files, console)?;
+    }
+    console.hide(&prepared.resolved.secrets);
+    let wanted = context.wanted(&prepared);
+    if !wanted.is_empty() {
+        read_external(options, files, context, &wanted, outside).await?;
+        prepared = resolve(context, options, files)?;
+        console.hide(&prepared.resolved.secrets);
+    }
+    check(context, &prepared, options, files, manifest, console)?;
+    check_servers(context, &mut prepared, options, files, console)?;
+    Ok(prepared)
+}
+
+/// Lit les secrets externes que la requête emploie, et dit lesquels n'ont pas pu l'être. Rien ne démarre sans eux.
+async fn read_external(
+    options: &Options,
+    files: &mut Files,
+    context: &mut Context,
     wanted: &[Wanted],
-    console: &Console,
-) -> Result<(Context, Option<Engine>)> {
+    outside: &Outside<'_, Allowed<'_>>,
+) -> Result<()> {
+    let console = outside.consent.console;
     let accounts = external::vaults(options, files, console)?;
-    let engine = Engine::start()?;
     let access = Access {
-        client: &engine.client,
-        defaults: &defaults(files.root.clone(), options),
+        client: outside.client,
+        defaults: outside.defaults,
         accounts: &accounts,
         allowed: &external::allowed(options),
     };
     let reader = Reader::default();
-    let failures = engine.run(async { Ok(context.fetch(wanted, &reader, &access).await) })?;
+    let failures = stoppable(async { Ok(context.fetch(wanted, &reader, &access).await) }).await?;
     for failure in &failures {
         external::tell(failure, &accounts, console);
     }
-    Ok((context, Some(engine)))
+    Ok(())
 }
 
 /// Ce que l'utilisateur doit savoir ou accepter avant tout contact avec le serveur de la requête.
@@ -184,7 +289,7 @@ fn check(
     prepared: &Prepared,
     options: &Options,
     files: &Files,
-    manifest: String,
+    manifest: &str,
     console: &Console,
 ) -> Result<()> {
     let missing = &prepared.resolved.missing;
@@ -232,16 +337,18 @@ impl Engine {
 
     fn run<T>(&self, work: impl Future<Output = Result<T>>) -> Result<T> {
         let cancelled = || Error::new(Code::CliCancelled, []);
-        let runtime = self.runtime.as_ref().ok_or_else(cancelled)?;
-        runtime.block_on(async {
-            tokio::select! {
-                // L'arrêt s'écoute avant tout contact : jusque-là, Ctrl+C tuerait la commande.
-                biased;
-                // Abandonner l'envoi ferme les connexions et l'écoute du navigateur, et retire la réponse incomplète.
-                Ok(()) = stopped() => Err(cancelled()),
-                done = work => done,
-            }
-        })
+        self.runtime.as_ref().ok_or_else(cancelled)?.block_on(work)
+    }
+}
+
+/// Ce qui contacte quelqu'un, ou attend l'utilisateur sans rien cacher. L'arrêt s'écoute à partir de là : jusque-là, Ctrl+C tue la
+/// commande, et le terminal retrouve ce qu'une phrase de passe lui avait fait cacher.
+async fn stoppable<T>(work: impl Future<Output = Result<T>>) -> Result<T> {
+    tokio::select! {
+        biased;
+        // Abandonner l'envoi ferme les connexions et l'écoute du navigateur, et retire la réponse incomplète.
+        Ok(()) = stopped() => Err(Error::new(Code::CliCancelled, [])),
+        done = work => done,
     }
 }
 
@@ -256,10 +363,10 @@ impl Drop for Engine {
 
 /// Un proxy écrit dans la collection reçoit les en-têtes en clair d'une requête `http` : il suffirait d'un `git pull`
 /// pour y envoyer les secrets. L'accord vaut pour cet hôte et ce port.
-fn check_proxy(
+pub fn check_proxy(
     proxy: &Proxy,
     options: &Options,
-    manifest: String,
+    manifest: &str,
     console: &Console,
 ) -> Result<()> {
     let Proxy::Manual(ManualProxy { host, port, .. }) = proxy else {
@@ -275,7 +382,7 @@ fn check_proxy(
         true => Code::CliProxy,
         false => Code::CliProxySecret,
     };
-    let params = [("proxy", shown), ("path", manifest)];
+    let params = [("proxy", shown), ("path", manifest.to_owned())];
     Err(Error::new(code, params))
 }
 
@@ -306,8 +413,11 @@ fn check_servers(
         !accepted.iter().any(|known| covers(known, &one.server))
     };
     if let Some(new) = deliveries.iter().find(is_new) {
-        let server = console.masked(&new.server);
-        let params = [("name", new.name.clone()), ("server", server)];
+        let server = ("server", console.masked(&new.server));
+        if new.scope == SCRIPTS {
+            return Err(Error::new(Code::CliScriptServer, [server]));
+        }
+        let params = [("name", new.name.clone()), server];
         return Err(Error::new(Code::CliServer, params));
     }
     context.let_secrets_follow(prepared, accepted);
@@ -323,14 +433,14 @@ pub fn unlocked<T>(
 ) -> Result<T> {
     match work(files) {
         Err(error) if error.code == Code::SecretsPassphraseRequired => {
-            files.unlock(passphrase(console)?);
+            files.unlock(passphrase(files, console)?);
             work(files)
         }
         done => done,
     }
 }
 
-fn load(options: &Options, files: &Files) -> Result<Context> {
+pub fn load(options: &Options, files: &Files) -> Result<Context> {
     // Hors collection, garder le nom du fichier dans les piles des scripts.
     let standalone = options
         .file
@@ -369,7 +479,7 @@ fn prepare(
 ) -> Result<Prepared> {
     match resolve(context, options, files) {
         Err(error) if error.code == Code::SecretsPassphraseRequired => {
-            files.unlock(passphrase(console)?);
+            files.unlock(passphrase(files, console)?);
             context.retry_vault(files)?;
             resolve(context, options, files)
         }
@@ -399,16 +509,19 @@ fn defaults(root: PathBuf, options: &Options) -> Defaults {
     }
 }
 
-fn passphrase(console: &Console) -> Result<Secret> {
+fn passphrase(files: &Files, console: &Console) -> Result<Secret> {
     if let Ok(given) = std::env::var(PASSPHRASE) {
         return Ok(Secret::new(given));
     }
+    let variable = || ("variable", PASSPHRASE.to_owned());
+    if files.is_called {
+        return Err(Error::new(Code::CliNoTerminal, [variable()]));
+    }
     let question = console.text(&Error::new(Code::CliPassphrase, []));
     let typed = rpassword::prompt_password(question);
-    typed.map(Secret::new).map_err(|error| {
-        let variable = ("variable", PASSPHRASE.to_owned());
-        Error::new(Code::CliNoTerminal, [variable]).caused_by(error)
-    })
+    typed
+        .map(Secret::new)
+        .map_err(|error| Error::new(Code::CliNoTerminal, [variable()]).caused_by(error))
 }
 
 fn warning(ignored: Ignored) -> Code {
@@ -451,14 +564,14 @@ async fn authorize(
     done
 }
 
-async fn send(
+/// Envoie, puis joue les scripts d'après. Second : ils ont tous réussi.
+pub async fn send(
     prepared: &mut Prepared,
-    client: &Client,
     options: &Options,
-    output: Option<&Output>,
     hooks: Option<&mut Hooks>,
-    console: &Console,
-) -> Result<u8> {
+    outside: &Outside<'_, Allowed<'_>>,
+) -> Result<(Exchange, bool)> {
+    let (client, console) = (outside.client, outside.consent.console);
     authorize(prepared, client, options, console).await?;
     // Avant le premier événement : le jeton peut être dans l'adresse.
     console.hide(&prepared.resolved.secrets);
@@ -472,32 +585,23 @@ async fn send(
         step.follow(&event);
         show(event, &step.address, &step.address, options, console);
     };
-    let jar = Jar::default();
     let started = Instant::now();
-    let exchange = prepared.send(client, Some(&jar), &show).await?;
+    let exchange = prepared.send(client, outside.jar, &show).await?;
     let elapsed = started.elapsed();
     report(&exchange, elapsed, console);
-    let passed = match hooks {
-        Some(hooks) => {
-            hooks
-                .after(
-                    &prepared.resolved,
-                    &exchange,
-                    elapsed,
-                    iamapi_core::script::Runner::new()?,
-                    |outcome| crate::script::trace(outcome, console),
-                )
-                .await?
-        }
-        None => true,
+    let Some(hooks) = hooks else {
+        return Ok((exchange, true));
     };
-    deliver(&exchange.response.body.path, output).await?;
-    let is_refused = options.fails_on_status && exchange.response.head.status >= 400;
-    Ok(if is_refused || !passed {
-        FAILED
-    } else {
-        RECEIVED
-    })
+    let received = (&prepared.resolved, &exchange, elapsed);
+    let trace = |outcome: &_| crate::script::trace(outcome, console);
+    let done = hooks.after(received, Runner::new()?, outside, trace).await;
+    // La réponse est là : rien de ce qui arrive aux scripts ne doit la faire perdre.
+    let passed = done.unwrap_or_else(|error| {
+        console.tell(&error);
+        false
+    });
+    outside.consent.tell(!passed);
+    Ok((exchange, passed))
 }
 
 /// `address` : celle de cette étape ; `shown`, ce qui peut s'en lire.

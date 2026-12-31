@@ -28,7 +28,7 @@ pub(super) struct Values<'a> {
 /// Champ substitué, à ne jamais substituer de nouveau (D-SAFE-03).
 pub(super) struct Field {
     pub text: String,
-    /// Une de ses variables est un secret, même absent de ce poste.
+    /// Une de ses variables est un secret, même absent de ce poste, ou vient d'un script qui en a reçu un.
     pub is_secret: bool,
     /// Toutes ses variables ont une valeur. Sinon, contrôler la forme du texte n'a pas de sens : la
     /// requête est résolue quand même, et la variable figure dans `missing`.
@@ -51,6 +51,12 @@ impl<'a> Values<'a> {
         }
     }
 
+    /// Pour résoudre cette partie de la requête.
+    pub fn at(&mut self, place: Place) -> &mut Self {
+        self.place = Some(place);
+        self
+    }
+
     pub fn render(&mut self, template: &str) -> Result<Field> {
         let Rendered {
             text,
@@ -61,14 +67,15 @@ impl<'a> Values<'a> {
         } = self.scopes.render_within(template, &mut self.spent)?;
         let field = Field {
             text,
-            is_secret: uses.iter().any(|one| one.secret) || missing.iter().any(|one| one.secret),
+            is_secret: uses.iter().any(|one| one.secret || one.by_script)
+                || missing.iter().any(|one| one.secret),
             is_complete: missing.is_empty(),
             has_blank,
         };
         for one in uses {
-            if one.secret {
+            if one.secret || one.by_script {
                 let key = (one.name.clone(), self.place);
-                self.sent.insert(key, one.origin.clone());
+                self.sent.insert(key, (one.origin.clone(), one.by_script));
             }
             if let Entry::Vacant(entry) = self.cited.entry(one.name.clone()) {
                 entry.insert(None);

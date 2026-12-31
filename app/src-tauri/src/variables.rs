@@ -20,12 +20,17 @@ impl Shell {
         let (subject, context, _) = self.case(&space, &doc, &Cited::default(), Part::Parents)?;
         // Une lecture par document, pas une par variable : un environnement peut en avoir mille.
         let mut written: HashMap<String, HashMap<String, String>> = HashMap::new();
-        let variables = context.variables().into_iter().map(|listed| {
+        let variables = context.variables().into_iter().map(|mut listed| {
+            // Elle se modifierait dans un fichier dont la valeur ne sert pas.
+            if listed.by_script {
+                listed.origin = vars::Origin::Runtime;
+            }
             let place = format!("{:?}", listed.origin);
             let texts = written
                 .entry(place)
                 .or_insert_with(|| self.written_in(&space, &doc, &subject, &listed.origin));
-            let written = texts.get(&listed.name).filter(|_| !listed.secret).cloned();
+            let is_from_file = !listed.secret && !listed.by_script;
+            let written = texts.get(&listed.name).filter(|_| is_from_file).cloned();
             Variable {
                 written: written.or_else(|| listed.value.clone()),
                 origin: origin(&listed.origin, &subject),

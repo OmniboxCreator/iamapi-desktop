@@ -6,6 +6,7 @@
 use super::{MAX_BODY, cited};
 use crate::error::{Code, Error, Result};
 use crate::store::{Collection, RelPath};
+use std::collections::HashSet;
 use std::fs;
 use std::path::Path;
 
@@ -90,6 +91,44 @@ pub(super) fn load(root: &Path, from: &str, name: &str) -> Result<Module> {
         return Ok(Module { path, text });
     }
     Err(refused(absent))
+}
+
+/// Un de ces scripts, ou un module de la collection qu'il charge, contient ce mot. Un nom de module calculé ne se suit pas. Bloquant.
+pub(crate) fn mention<'c>(
+    codes: impl Iterator<Item = &'c str>,
+    root: Option<&Path>,
+    word: &str,
+) -> bool {
+    let mut waiting: Vec<_> = codes
+        .map(|code| (RelPath::default(), code.to_owned()))
+        .collect();
+    let mut seen = HashSet::new();
+    while let Some((folder, code)) = waiting.pop() {
+        if code.contains(word) {
+            return true;
+        }
+        let names = root.into_iter().flat_map(|root| {
+            let names = required(&code);
+            names.filter_map(|name| load(root, folder.as_str(), name).ok())
+        });
+        let new = names.filter(|one| seen.insert(one.path.clone()));
+        waiting.extend(new.map(|one| (one.path.parent(), one.text)));
+    }
+    false
+}
+
+/// Fichiers que ce code nomme à `require`. Les paquets, eux, ne connaissent pas `bru`.
+fn required(code: &str) -> impl Iterator<Item = &str> {
+    let calls = code.match_indices("require(");
+    let names = calls.filter_map(|(at, call)| {
+        let given = code[at + call.len()..].trim_start();
+        let quote = given
+            .chars()
+            .next()
+            .filter(|one| ['\'', '"', '`'].contains(one))?;
+        given[1..].split(quote).next()
+    });
+    names.filter(|name| name.starts_with('.'))
 }
 
 /// Chemin écrit, relatif à la collection. `None` : il est absolu, ou remonte au-dessus d'elle.

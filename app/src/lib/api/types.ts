@@ -147,8 +147,17 @@ export type ResponsePosition = 'right' | 'bottom'
 
 // ---- Collections et arbre
 
+/** Ce que l'utilisateur a permis aux scripts d'une collection, jusqu'à la fermeture de l'application. `modules` : lire aussi ses fichiers. */
+export type ScriptAccess = 'off' | 'on' | 'modules'
+
+/**
+ * Serveur accepté. `scope` : portée du secret `name`, telle que `environment/Recette`, ou `scripts`, sans nom, pour tous les
+ * scripts de la collection. `server` : masqué s'il est tiré d'un secret.
+ */
+export type AllowedServer = { scope: string; name: string; server: string }
+
 export type Collection = {
-  scriptScope: string
+  scripts: ScriptAccess
   id: CollectionId
   name: string
   /** Dossier choisi par l'utilisateur. À afficher : aucune commande ne l'accepte. */
@@ -305,11 +314,12 @@ export type Origin = {
   level: Level
   /** Nom du dossier ou de l'environnement ; vide sinon. */
   name: string
-  /** Document qui la déclare. `null` : le document affiché lui-même ou les réglages globaux. */
+  /** Document qui la déclare. `null` : le document affiché lui-même, les réglages globaux ou un script. */
   path: RelPath | null
 }
 
-export type Level = 'request' | 'folder' | 'environment' | 'collection' | 'global'
+/** `session` : écrite par un script, en mémoire seulement. */
+export type Level = 'session' | 'request' | 'folder' | 'environment' | 'collection' | 'global'
 
 /**
  * Où écrire une variable, vu du document affiché : `null` pour lui-même, sinon le chemin d'un de ses dossiers, de
@@ -436,9 +446,14 @@ export type Phase = 'authorize' | 'dns' | 'connect' | 'proxy' | 'tls' | 'send' |
 
 export type Check = { name: string; failure: string | null }
 
+/** Fonction de `console`, ou tableau de `bru.visualize`. */
+export type ConsoleLevel = 'log' | 'info' | 'debug' | 'warn' | 'error' | 'table'
+
+export type ConsoleLine = { level: ConsoleLevel; text: string }
+
 export type Exchange = {
   checks: Array<Check>
-  tables: Array<string>
+  journal: Array<ConsoleLine>
   response: ResponseId
   /** Celui de l'envoi, même si l'environnement actif a changé depuis. */
   environment: Environment | null
@@ -652,6 +667,8 @@ export type AppEvent =
   | { type: 'vaultChanged'; vault: Vault }
   /** `at` : temps écoulé depuis le début de l'envoi. */
   | { type: 'sendProgress'; send: SendId; phase: Phase; at: number }
+  /** Valeurs `{{?…}}` d'une requête qu'un script appelle pendant cet envoi (`request`, son chemin sans `.yml`). Répondre par `sendAnswer`. */
+  | { type: 'sendQuestion'; send: SendId; request: string; names: Array<string> }
   /** Fichiers d'un import qui dure, plusieurs fois par seconde. */
   | { type: 'importProgress'; plan: ImportId; written: number; total: number }
   /** Échec d'une tâche de fond, à montrer sans fermer l'application. */

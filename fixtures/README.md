@@ -27,7 +27,8 @@ avec ce que Bruno a tiré. Le relevé public exclut la clé de test et trois cas
 
 `postman/` : collections et environnements Postman écrits à la main pour les essais de `core::convert`, un fichier par sujet :
 formes courantes (`boutique`), format 2.0 (`ancienne`), noms délicats (`noms`), authentifications, secrets (chaque valeur commence
-par `SENT-`), fichier mal formé (`abimee`), et deux exports refusés (`format-1`, `archive`). `releve.mjs`, qui dit comment le lancer,
+par `SENT-`), fichier mal formé (`abimee`), et deux exports refusés (`format-1`, `archive`). `openam` est le cas courant à jouer en
+entier : un script demande un jeton, la requête part avec ; la commande, la coquille et la vraie fenêtre le jouent. `releve.mjs`, qui dit comment le lancer,
 écrit `bruno.json` (l'import de Bruno 4.4.0) et `octets.json` (ce que `bru run` envoie de nos conversions) ; `ecarts.json` range par
 raison chaque différence.
 
@@ -35,7 +36,8 @@ raison chaque différence.
 envoie pour chacune (`releve.json`). L'essai `convert::curl::tests::proof` compare les nôtres, et dit comment refaire le relevé.
 
 `scripts/` : scripts écrits d'après les exemples de la documentation de Bruno, et `releve.json`, ce que le moteur de `bru run` 4.4.0 en
-fait. `releve.mjs`, qui dit comment le lancer, l'écrit ; `cli/tests/script/examples.rs` compare.
+fait. `releve.mjs`, qui dit comment le lancer, l'écrit ; `cli/tests/script/examples.rs` compare. De même `assertions.json`, `releve-assertions.mjs`
+et `releve-assertions.json` pour les vérifications sans code, que compare `cli/tests/hooks/assertions.rs`.
 
 `coffres/` : réponses de HashiCorp Vault 2.2.3 et d'OpenBao 2.7.4, relevées par `scripts/coffres-reels relever`, jetons retirés. Un titre,
 le statut et l'adresse d'une redirection, puis le corps. Les faux serveurs des essais (`core::external`, `cli/tests/external`) les rejouent.

@@ -50,6 +50,7 @@ impl Shell {
             revision: Some(revision),
             environment: Some(environment),
             answers: Vec::new(),
+            called: None,
         };
         let shell = Arc::clone(&self);
         let ready = in_background(move || shell.check_fetch(doc, &cited, &confirmed));

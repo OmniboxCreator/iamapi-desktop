@@ -415,6 +415,7 @@ fn each_variable_used_is_listed_once_with_its_origin() {
         name: name.into(),
         origin,
         secret,
+        by_script: false,
     };
     assert_eq!(rendered.text, "Bearer abc 12 abc Bearer abc");
     assert_eq!(
