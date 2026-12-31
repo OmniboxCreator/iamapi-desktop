@@ -5,13 +5,23 @@ use super::several::Place;
 use super::{Owner, Vault};
 use crate::error::Result;
 
+/// Où peut partir un secret.
+pub struct Rule {
+    pub place: Place,
+    pub servers: Vec<String>,
+    /// Un accord a déjà été retiré.
+    pub was_revoked: bool,
+    /// Un script a écrit sa valeur, prise peut-être dans un autre secret.
+    pub is_scripted: bool,
+}
+
 impl Vault {
     /// Place de chaque secret, et ses serveurs.
     pub fn servers(&self, owner: &Owner) -> Result<Vec<(Place, Vec<String>)>> {
         Ok(self
             .server_rules(owner)?
             .into_iter()
-            .map(|(place, servers, _)| (place, servers))
+            .map(|one| (one.place, one.servers))
             .collect())
     }
 
@@ -36,13 +46,14 @@ impl Vault {
         })
     }
 
-    /// Le dernier champ indique si un accord a déjà été retiré.
-    pub fn server_rules(&self, owner: &Owner) -> Result<Vec<(Place, Vec<String>, bool)>> {
+    pub fn server_rules(&self, owner: &Owner) -> Result<Vec<Rule>> {
         let content = self.read()?.unwrap_or_default();
         let entries = content.entries(owner)?.iter();
-        let read = |one: &super::Entry| {
-            let place = (one.scope.clone(), one.name.clone());
-            (place, one.servers.clone(), one.revoked)
+        let read = |one: &super::Entry| Rule {
+            place: (one.scope.clone(), one.name.clone()),
+            servers: one.servers.clone(),
+            was_revoked: one.revoked,
+            is_scripted: one.scripted,
         };
         Ok(entries.map(read).collect())
     }

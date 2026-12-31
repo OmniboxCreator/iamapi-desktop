@@ -13,6 +13,8 @@ pub(super) struct Variables {
     /// Dans l'ordre des fichiers, un nom une fois par portée.
     known: Vec<Known>,
     changed: BTreeSet<(Scope, String)>,
+    /// Celles que le parent a données secrètes, avec ou sans valeur.
+    secrets: BTreeSet<(Scope, String)>,
     /// Refait après chaque changement, au premier texte à substituer.
     scopes: Option<Scopes>,
 }
@@ -22,11 +24,16 @@ impl Variables {
         let mut variables = Self {
             known: Vec::with_capacity(given.len()),
             changed: BTreeSet::new(),
+            secrets: BTreeSet::new(),
             scopes: None,
         };
         for one in given {
             variables.put(one);
         }
+        let is_secret =
+            |one: &&Known| matches!(one.content, Content::Secret { .. } | Content::Missing);
+        let secrets = variables.known.iter().filter(is_secret);
+        variables.secrets = secrets.map(|one| (one.scope, one.name.clone())).collect();
         variables
     }
 
@@ -44,13 +51,14 @@ impl Variables {
         known.position(|one| one.scope == scope && one.name == name)
     }
 
+    /// Celui de la portée la plus proche qui en a une valeur, même changée depuis par un script.
     pub fn secret(&self, name: &str) -> Option<Value> {
-        self.known
-            .iter()
-            .filter(|one| one.name == name && matches!(one.content, Content::Secret { .. }))
-            .min_by_key(|one| one.scope)?
-            .content
-            .value()
+        let named = self.known.iter().filter(|one| one.name == name);
+        let mut secrets: Vec<_> = named
+            .filter(|one| self.secrets.contains(&(one.scope, one.name.clone())))
+            .collect();
+        secrets.sort_by_key(|one| one.scope);
+        secrets.iter().find_map(|one| one.content.value())
     }
 
     pub fn has(&self, scope: Scope, name: &str) -> bool {
@@ -135,9 +143,11 @@ impl Variables {
         self.scopes = None;
     }
 
-    /// Ce qu'une requête appelée a changé. Le parent le sait déjà : ce ne sont pas des changements de ce script.
+    /// Ce qu'une requête appelée a changé, ou ce qui vient d'aller au coffre. Le parent le sait déjà : ce ne sont pas des changements de
+    /// ce script.
     pub fn receive(&mut self, written: Vec<Written>) {
         for Written { scope, name, value } in written {
+            self.changed.remove(&(scope, name.clone()));
             match value {
                 Some(value) => self.put(Known {
                     scope,

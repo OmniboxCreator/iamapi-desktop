@@ -47,6 +47,7 @@ pub fn exchange(response: ResponseId, sent: Sent, redactor: &Redactor) -> Option
     Some(Exchange {
         checks: Vec::new(),
         journal: Vec::new(),
+        page: false,
         response,
         environment: subject.environment.clone(),
         sent_at: millis(sent.at),

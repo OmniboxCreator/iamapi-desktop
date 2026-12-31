@@ -263,7 +263,8 @@ impl Shell {
                 .into_owned();
             // Tiré d'un secret, il ne se montre ni ne se retient.
             let is_seen = shown == one.server;
-            if !is_seen || !self.agree_script_server(space, true, &one.server)? {
+            let question = "ui.scripts.request_question";
+            if !is_seen || !self.agree_script_server(space, question, &one.server)? {
                 let refused = Failure::ui("ui.scripts.server_refused");
                 return Err(refused.with("server", shown));
             }
@@ -293,14 +294,20 @@ impl Shell {
         let for_scripts = self.ready(space)?.choices.allowed_script_servers.clone();
         // Sans identité, elle n'a aucun secret au coffre : il reste ce que ses scripts ont préparé.
         let owner = self.reader(space)?;
-        let (mut known, revoked) = self.server_rules(owner.as_ref())?;
+        let mut rules = self.server_rules(owner.as_ref())?;
         let reading = Reading::new(self, space, doc);
         let place = |one: &Delivery, known: &HashMap<Place, _>| {
             reading.place(&one.scope, &one.name, |place| known.contains_key(place))
         };
         let placed = deliveries.iter();
-        let placed = placed.filter_map(|one| Some((place(one, &known)?, one.server.clone())));
-        let (new, asked) = unaccepted(placed.collect(), &known, &revoked);
+        let placed = placed.filter_map(|one| Some((place(one, &rules.known)?, one.server.clone())));
+        let placed: Vec<_> = placed.collect();
+        let mut agreed = self.agree_rewritten(space, outgoing, &placed, &mut rules)?;
+        let Rules {
+            mut known, revoked, ..
+        } = rules;
+        let (new, asked) = unaccepted(placed, &known, &revoked);
+        agreed.extend(new.iter().cloned());
         for (server, names) in asked {
             let shown = outgoing.prepared.redactor().redact(&server).into_owned();
             let about = [("server", &*shown), ("secrets", &*names)];
@@ -308,8 +315,8 @@ impl Shell {
                 return Err(Failure::ui("ui.server_refused").with("server", shown));
             }
         }
-        if let Some(owner) = owner.filter(|_| !new.is_empty()) {
-            self.vault(|vault| vault.accept(&owner, &new))?;
+        if let Some(owner) = owner.filter(|_| !agreed.is_empty()) {
+            self.vault(|vault| vault.accept(&owner, &agreed))?;
         }
         for (place, server) in new {
             known.entry(place).or_default().push(server);
@@ -328,21 +335,50 @@ impl Shell {
         Ok(())
     }
 
-    /// Serveurs acceptés pour chaque secret du coffre, et ceux dont un accord a été retiré.
+    /// Secrets dont un script a écrit la valeur, prise peut-être dans un autre : leur serveur s'accepte pour tous les scripts, et sa
+    /// question le dit. Tiré d'un secret, il ne se montre pas : la question ordinaire reste, à chaque nouvelle valeur.
+    fn agree_rewritten(
+        &self,
+        space: &Space,
+        outgoing: &Outgoing,
+        placed: &[Agreed],
+        rules: &mut Rules,
+    ) -> Result<Vec<Agreed>, Failure> {
+        let redactor = outgoing.prepared.redactor();
+        let mut agreed = Vec::new();
+        for (place, server) in placed {
+            let servers = rules.known.entry(place.clone()).or_default();
+            let is_asked = rules.scripted.contains(place) && !accepted(servers, server);
+            if !is_asked || redactor.redact(server) != **server {
+                continue;
+            }
+            let question = "ui.scripts.request_question";
+            if !self.agree_script_server(space, question, server)? {
+                let refused = Failure::ui("ui.scripts.server_refused");
+                return Err(refused.with("server", server));
+            }
+            servers.push(server.clone());
+            agreed.push((place.clone(), server.clone()));
+        }
+        Ok(agreed)
+    }
+
     fn server_rules(&self, owner: Option<&Owner>) -> Result<Rules, Failure> {
         let rules = match owner {
             Some(owner) => self.vault(|vault| vault.server_rules(owner))?,
             None => Default::default(),
         };
-        let mut known = HashMap::new();
-        let mut revoked = HashSet::new();
-        for (place, servers, was_revoked) in rules {
-            if was_revoked {
-                revoked.insert(place.clone());
+        let mut found = Rules::default();
+        for one in rules {
+            if one.was_revoked {
+                found.revoked.insert(one.place.clone());
             }
-            known.insert(place, servers);
+            if one.is_scripted {
+                found.scripted.insert(one.place.clone());
+            }
+            found.known.insert(one.place, one.servers);
         }
-        Ok((known, revoked))
+        Ok(found)
     }
 
     /// La session ouverte sur ce poste ne va qu'aux adresses acceptées : la collection choisit l'adresse. Demandé à l'envoi,
@@ -519,7 +555,16 @@ pub(crate) fn accepted(servers: &[String], server: &str) -> bool {
     servers.iter().any(|one| covers(one, server))
 }
 
-type Rules = (HashMap<Place, Vec<String>>, HashSet<Place>);
+/// Ce que le coffre dit des secrets d'une collection.
+#[derive(Default)]
+struct Rules {
+    /// Serveurs acceptés pour chacun.
+    known: HashMap<Place, Vec<String>>,
+    /// Ceux dont un accord a été retiré.
+    revoked: HashSet<Place>,
+    /// Ceux qu'un script a écrits.
+    scripted: HashSet<Place>,
+}
 
 /// Un secret, et un serveur où il peut partir.
 type Agreed = (Place, String);

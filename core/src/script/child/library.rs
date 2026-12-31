@@ -57,6 +57,7 @@ pub(super) const PRELUDE: (&str, &str) = (
         include_str!("../js/expect.js"),
         include_str!("../js/network.js"),
         include_str!("../js/messages.js"),
+        include_str!("../js/cookies.js"),
     ),
 );
 pub(super) const PAC: (&str, &str) = ("pac", include_str!("../js/pac.js"));

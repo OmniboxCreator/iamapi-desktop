@@ -3,10 +3,13 @@
 use super::report::{Report, is_plausible, protocol};
 use super::wire::{self, Answer, Frames, FromChild, Input, Known, Numbered, Reply, Task};
 use super::wire::{ToChild, Written};
-use super::{Content, Host, Job, MAX_BODY, MAX_PENDING, Outcome, Ran, cited, modules, relay};
+use super::{
+    Answered, Content, Host, Job, MAX_BODY, MAX_PENDING, Outcome, Ran, cited, modules, relay,
+};
 use crate::error::{Code, Error, Result};
 use crate::i18n::{Lang, message};
 use crate::model::ValueType;
+use crate::vault::Secret;
 use std::io;
 use std::path::PathBuf;
 use std::pin::Pin;
@@ -216,7 +219,13 @@ async fn conduct<W: AsyncWrite + Unpin, R: AsyncRead + Unpin>(
             return Err(protocol());
         }
         match message {
-            FromChild::Cookie(value) => report.cookie(&value),
+            FromChild::Cookies { id, call } => {
+                sends.push(id, call.size(), Box::pin(host.cookies(call)))?;
+            }
+            FromChild::Keep { id, name, value } => {
+                let size = name.len() + value.as_ref().map_or(0, String::len);
+                sends.push(id, size, Box::pin(host.keep(name, value.map(Secret::new))))?;
+            }
             FromChild::Log { level, text } => report.log(level, text),
             FromChild::Test { name } => report.begin_test(name)?,
             FromChild::Verdict { rank, failure } => report.end_test(rank, failure)?,
@@ -232,11 +241,8 @@ async fn conduct<W: AsyncWrite + Unpin, R: AsyncRead + Unpin>(
                 let headers = request.headers.iter();
                 report.credentials(headers.map(|(n, v)| (n.as_str(), v.as_str())));
                 let size = request.size();
-                sends.push(
-                    id,
-                    size,
-                    Box::pin(async { host.send(request).await.into() }),
-                )?;
+                let sent = async { host.send(request).await.into() };
+                sends.push(id, size, Box::pin(sent))?;
             }
             FromChild::Module { id, from, name } => {
                 let reply = module(job, from, name, report).await;
@@ -342,7 +348,7 @@ pub(super) async fn tell(
     Ok(())
 }
 
-/// Ce qu'un envoi, ou une requête appelée, rend au script.
+/// Ce qu'un envoi, une requête appelée ou le bocal rend au script.
 fn ran_answer(id: u32, ran: Ran, lang: Lang, report: &mut Report<'_>) -> ToChild {
     report.learn(ran.secrets);
     let written = ran.changes.into_iter().map(|one| Written {
@@ -365,13 +371,17 @@ pub(super) fn answer(id: u32, reply: Reply) -> ToChild {
     })
 }
 
-fn reply(answer: Result<Option<super::Incoming>>, lang: Lang) -> Reply {
+fn reply(answer: Result<Answered>, lang: Lang) -> Reply {
     match answer {
-        Ok(None) => Reply::Skipped,
-        Ok(Some(response)) if is_too_long(&response.body, response.bytes.as_deref()) => {
+        Ok(Answered::Skipped) => Reply::Skipped,
+        Ok(Answered::Cookies(cookies)) => Reply::Cookies(cookies),
+        Ok(Answered::Kept) => Reply::Kept,
+        Ok(Answered::Response(response))
+            if is_too_long(&response.body, response.bytes.as_deref()) =>
+        {
             refused(&relay::too_large(), lang)
         }
-        Ok(Some(response)) => Reply::Response(response),
+        Ok(Answered::Response(response)) => Reply::Response(response),
         Err(error) => refused(&error, lang),
     }
 }

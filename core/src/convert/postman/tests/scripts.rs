@@ -7,8 +7,8 @@ use super::*;
 use crate::script::{self, Host, Incoming, Job, Outcome, Outgoing, Runner};
 use crate::vault::Secret;
 
-const PRE: &str = "prerequest";
-const POST: &str = "test";
+pub(super) const PRE: &str = "prerequest";
+pub(super) const POST: &str = "test";
 
 fn imported(listen: &str, code: &str) -> Plan {
     let event = json!([{ "listen": listen, "script": { "type": "text/javascript", "exec": code.split('\n').collect::<Vec<_>>() } }]);
@@ -18,7 +18,7 @@ fn imported(listen: &str, code: &str) -> Plan {
 }
 
 /// Code repris, et ce que le rapport en dit.
-fn translated(listen: &str, code: &str) -> (String, Vec<String>) {
+pub(super) fn translated(listen: &str, code: &str) -> (String, Vec<String>) {
     let plan = imported(listen, code);
     let row = &file(&plan, "a.yml")["runtime"]["scripts"][0];
     let kind = if listen == PRE {
@@ -272,20 +272,19 @@ fn an_inner_request_is_awaited_at_the_top_only() {
 const UNKNOWN: &[(&str, &str, &str)] = &[
     (
         POST,
-        "pm.visualizer.set('<b>', {}); pm.test('a', () => {})",
-        "pm.visualizer.set",
+        "pm.cookies.populate([]); pm.cookies.populate([])",
+        "pm.cookies.populate",
     ),
-    (PRE, "const k = await pm.vault.get('x')", "pm.vault.get"),
-    (
-        POST,
-        "pm.cookies.get('a'); pm.cookies.get('b')",
-        "pm.cookies.get",
-    ),
+    (PRE, "f(pm.cookies)", "pm.cookies"),
+    (POST, "responseCookies.each(f)", "responseCookies.each"),
+    (PRE, "f(responseCookies)", "responseCookies"),
     (
         PRE,
-        "pm.request.url.query.add('a=b')",
+        "pm.request.url.query.eachParent(f)",
         "pm.request.url.query",
     ),
+    (PRE, "pm.request.url.query = []", "pm.request.url.query"),
+    (PRE, "pm.request.url.path.push('a')", "pm.request.url.path"),
     // La valeur sert aussi ailleurs.
     (PRE, "const u = pm.request.url = 'x'", "pm.request.url"),
     (PRE, "a ? b : pm.request.url = 'x'", "pm.request.url"),
@@ -344,7 +343,7 @@ fn a_call_with_no_equivalent_is_named_and_nothing_runs() {
         assert!(kept.lines().all(|line| line.starts_with("// ")), "{kept}");
     }
     // Un saut de ligne rare ne sort pas du commentaire.
-    let (kept, _) = translated(PRE, "pm.vault.get('x')\u{2028}evil()\u{2029}evil()");
+    let (kept, _) = translated(PRE, "pm.datasets('a')\u{2028}evil()\u{2029}evil()");
     assert!(
         !kept.contains("\u{2028}evil") && !kept.contains("\u{2029}evil"),
         "{kept}"
@@ -565,7 +564,7 @@ fn scripts_stay_at_their_own_level() {
         r#"test("répond", () => expect(res.getStatus()).to.equal(200));"#
     );
 
-    let event = json!([{ "listen": "test", "script": { "exec": "pm.vault.get('a')" } }]);
+    let event = json!([{ "listen": "test", "script": { "exec": "pm.datasets('a')" } }]);
     let mut source = with_items(json!([{ "name": "A", "item": [], "event": event }]));
     source["event"] = event;
     let plan = planned(&source);
@@ -580,7 +579,7 @@ fn scripts_stay_at_their_own_level() {
             line(&plan, place),
             (
                 Degraded,
-                vec!["import.script_calls calls=pm.vault.get name=Tests".into()]
+                vec!["import.script_calls calls=pm.datasets name=Tests".into()]
             )
         );
     }
@@ -607,7 +606,7 @@ fn a_hostile_script_costs_no_more_than_its_length() {
 }
 
 /// Serveur de l'essai : un écho pour `sendRequest`, sans réseau.
-struct Echo;
+pub(super) struct Echo;
 
 impl Host for Echo {
     async fn send(&self, request: Outgoing) -> crate::error::Result<Incoming> {
@@ -640,7 +639,7 @@ impl Host for Echo {
             ..Incoming::default()
         });
         script::Ran {
-            answer: Ok(answer),
+            answer: Ok(answer.map_or(script::Answered::Skipped, script::Answered::Response)),
             changes: Vec::new(),
             secrets: Vec::new(),
         }
@@ -677,7 +676,7 @@ bru.setVar('nul', await pm.execution.runRequest('34-cd'));";
     assert_eq!(written(&outcome, "neuve"), None);
 }
 
-fn job(code: &str, is_after: bool) -> Job {
+pub(super) fn job(code: &str, is_after: bool) -> Job {
     let request = script::Request {
         name: "a".into(),
         method: "GET".into(),
@@ -742,7 +741,7 @@ async fn played(runner: &mut Runner, listen: &str, code: &str) -> Outcome {
     outcome
 }
 
-fn written(outcome: &Outcome, name: &str) -> Option<Value> {
+pub(super) fn written(outcome: &Outcome, name: &str) -> Option<Value> {
     outcome
         .variables
         .iter()
@@ -924,4 +923,27 @@ async fn the_request_is_changed_before_it_leaves() {
         ]
     );
     assert!(outcome.request.skip_request);
+}
+
+/// Le modèle et ses données partent tels quels : c'est la page qui les rend, comme dans Postman.
+#[tokio::test]
+async fn a_visualizer_becomes_a_page() {
+    let code = "const rows = pm.response.json();
+pm.visualizer.set(`<li>{{#each rows}}{{this}}{{/each}}</li>`, { rows });
+const { visualizer } = { visualizer: pm.visualizer };
+visualizer.clear();
+pm.visualizer.set('<b>{{n}}</b>', { n: rows.length ?? 0 }, { noEscape: true });";
+    let (code, reasons) = translated(POST, code);
+    assert!(reasons.is_empty(), "{reasons:?}\n{code}");
+    let mut runner = Runner::with_program(Default::default());
+    let outcome = runner.run(&job(&code, true), &Echo).await.unwrap();
+    if let Some(failure) = &outcome.failure {
+        panic!("{}\n{code}", failure.message);
+    }
+    let page = outcome.page.unwrap();
+    assert_eq!(page.template, "<b>{{n}}</b>");
+    assert_eq!(
+        (page.data, page.options),
+        (json!({"n": 0}), json!({"noEscape": true}))
+    );
 }

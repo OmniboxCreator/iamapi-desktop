@@ -452,6 +452,13 @@ codes! {
     ScriptJournal = "script.journal" ("mib", "max"),
     /// À signaler : trop de texte secret écrit par le script pour être masqué, donc rien n'est montré.
     ScriptSecrets = "script.secrets" ("kib"),
+    /// Cookies lus et écrits par le script : trop de texte pour le masquer.
+    ScriptCookies = "script.cookies" ("kib"),
+    ScriptCookieDomain = "script.cookie_domain" ("domain"),
+    /// `bru.setSecretVar` : la collection ne déclare pas ce secret, ou le lit dans un coffre externe.
+    ScriptSecretUnknown = "script.secret_unknown" ("name"),
+    /// L'utilisateur n'a pas accepté que des scripts changent ce secret.
+    ScriptSecretRefused = "script.secret_refused" ("name"),
     /// À signaler. `name` : fonction appelée avec une langue ou un fuseau, sans effet dans QuickJS.
     ScriptLocale = "script.locale" ("name"),
     /// Fonction ou variable dynamique de Bruno, pas encore écrite ici.
@@ -513,6 +520,12 @@ codes! {
     /// Le script marche : il lit au coffre la valeur qui y était écrite.
     ImportScriptVault = "import.script_vault" ("name"),
     ImportScriptSyntax = "import.script_syntax" ("name"),
+    /// `names` : variables qui tiennent lieu de secrets du coffre de Postman.
+    ImportVaultNames = "import.vault_names" ("names"),
+    /// Un environnement les cite sans les déclarer : c'est à la collection.
+    ImportVaultCited = "import.vault_cited" ("names"),
+    /// Le script marche si l'utilisateur déclare les secrets dont il calcule le nom.
+    ImportVaultComputed = "import.vault_computed" ("name"),
     /// Exemple de réponse illisible.
     ImportExample = "import.example" (),
     ImportDynamic = "import.dynamic" ("name"),
@@ -629,6 +642,12 @@ codes! {
     CliScriptServer = "cli.script_server" ("server"),
     /// Suite de `cli.server` et de `net.redirect_secret` : l'option à ajouter.
     CliHost = "cli.host" ("server"),
+    /// Suite de `script.secret_refused` : l'option à ajouter.
+    CliSecretWrite = "cli.secret_write" ("name"),
+    /// Des scripts ont préparé une page (`bru.visualize('html')`) : la commande ne la montre pas.
+    CliPage = "cli.page" (),
+    /// Un script range un secret dans une collection que l'application n'a encore jamais identifiée.
+    CliUnidentified = "cli.unidentified" (),
     /// Suite de `login.session_unconfirmed` : l'option à ajouter.
     CliSession = "cli.session" ("scheme", "host"),
     /// Authentification par défi, en mode détaillé. `protocol` : `Digest`, `NTLM` ou `Kerberos`.

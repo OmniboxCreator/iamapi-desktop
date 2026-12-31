@@ -231,6 +231,8 @@ pub(super) fn modify(
         set_bytes(http, &mut context.scopes, request, &bytes, authored)?;
         context.touched.bytes = Some(bytes);
     }
+    // Un serveur peut lire l'un et l'autre : le temps qu'on l'attend, et combien de ses redirections sont suivies.
+    context.touched.is_chosen |= changes.timeout.is_some() || changes.max_redirects.is_some();
     if let Some(n) = changes.timeout {
         request.timeout = Some(n);
         settings.timeout = Some(Setting::Value(n.try_into().map_err(|_| restricted())?));

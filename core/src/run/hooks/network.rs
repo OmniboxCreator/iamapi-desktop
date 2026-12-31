@@ -4,7 +4,7 @@
 use super::*;
 use crate::net::{covers, servers_of};
 use crate::request::{Body, HeaderOrigin};
-use crate::script::{Change, Host, Incoming, Outgoing, Ran};
+use crate::script::{Change, CookieCall, Host, Incoming, Outgoing, Ran};
 use std::sync::Mutex;
 
 /// Sans lui, un corps qui suit une redirection acceptée arriverait illisible. Il ne le quitte pas : voir [`Resolved::body_servers`].
@@ -59,6 +59,9 @@ pub trait Consent: Sync {
     /// l'utilisateur doit aussi arrêter l'envoi du script qui l'a appelée.
     fn play(&self, errand: Errand) -> impl Future<Output = Played> + Send;
 
+    /// Range cette valeur au coffre de ce poste, ou l'efface, si l'utilisateur l'accepte. Un refus arrête aussi l'envoi.
+    fn rewrite(&self, secret: Rewrite) -> impl Future<Output = Result<()>> + Send;
+
     /// Temps passé à attendre l'utilisateur, question en cours comprise : il ne compte pas dans le délai du script.
     fn waited(&self) -> Duration {
         Duration::ZERO
@@ -83,10 +86,10 @@ impl<C: Consent> Host for Network<'_, C> {
         let defaults = self.outside.defaults;
         let mut resolved = request.resolve_in(defaults, collection, scopes.clone())?;
         let servers = servers_of(&resolved.url, &resolved.headers);
-        let mut agreed = self.agree(&resolved, servers).await?;
+        let mut agreed = self.agree_sent(&resolved, servers).await?;
         resolved.settings.insecure = agreed.insecure;
         // Aucun secret en vue : une redirection se suit comme dans un navigateur.
-        if !self.hooks.saw_secret && !hold(self.outside.session).saw_secret {
+        if !self.has_seen_secret() {
             return self.sent(&resolved).await;
         }
         // Aucun en-tête que le script a écrit ne quitte son serveur par une redirection : rien ne dit lequel porte un secret.
@@ -102,7 +105,7 @@ impl<C: Consent> Host for Network<'_, C> {
                 return answer;
             };
             // Le corps n'est pas parti plus loin : accepté là aussi, l'envoi reprend du début.
-            agreed = self.agree(&resolved, vec![next.clone()]).await?;
+            agreed = self.agree_sent(&resolved, vec![next.clone()]).await?;
             if !agreed.servers.iter().any(|one| covers(one, &next)) {
                 return answer;
             }
@@ -111,6 +114,14 @@ impl<C: Consent> Host for Network<'_, C> {
 
     async fn run_request(&self, path: String, written: Vec<Change>) -> Ran {
         self.call(&path, written).await
+    }
+
+    async fn cookies(&self, call: CookieCall) -> Ran {
+        self.jar(call).await
+    }
+
+    async fn keep(&self, name: String, value: Option<Secret>) -> Ran {
+        self.rewrite(name, value).await
     }
 
     fn waited(&self) -> Duration {
@@ -127,13 +138,33 @@ fn redirected(answer: &Result<Incoming>) -> Option<String> {
 
 impl<C: Consent> Network<'_, C> {
     async fn sent(&self, resolved: &Resolved) -> Result<Incoming> {
-        Incoming::send(self.outside.client, resolved, self.outside.jar, &|_| {}).await
+        let Outside { client, jar, .. } = self.outside;
+        let (answer, has_cookies) = Incoming::exchange(client, resolved, *jar, &|_| {}).await?;
+        // La réponse d'une session ouverte, ou ce qui en ouvre une : le script tient maintenant un secret.
+        hold(self.outside.session).saw_secret |= has_cookies;
+        Ok(answer)
     }
 
-    async fn agree(&self, resolved: &Resolved, servers: Vec<String>) -> Result<Agreed> {
+    /// Un script de cet envoi, ou d'un envoi d'avant dont les variables servent encore.
+    pub(super) fn has_seen_secret(&self) -> bool {
+        self.hooks.saw_secret || hold(self.outside.session).saw_secret
+    }
+
+    async fn agree_sent(&self, resolved: &Resolved, servers: Vec<String>) -> Result<Agreed> {
+        let sent = (&*resolved.method, &*resolved.url, &resolved.proxy);
+        self.agree(sent, &resolved.secrets, servers).await
+    }
+
+    /// `secrets` : ceux de cet envoi, à masquer dans la question.
+    pub(super) async fn agree(
+        &self,
+        (method, address, proxy): (&str, &str, &Proxy),
+        secrets: &[Secret],
+        servers: Vec<String>,
+    ) -> Result<Agreed> {
         let job = &self.hooks.job;
         let given = secrets_in(&job.variables);
-        let known = job.secrets.iter().chain(&resolved.secrets);
+        let known = job.secrets.iter().chain(secrets);
         let redactor = {
             let learned = hold(&self.calls.learned);
             Redactor::new(given.chain(known).chain(&learned.secrets))
@@ -143,10 +174,10 @@ impl<C: Consent> Network<'_, C> {
             server,
         });
         let call = Call {
-            method: &resolved.method,
-            address: redactor.redact(&resolved.url).into_owned(),
+            method,
+            address: redactor.redact(address).into_owned(),
             servers: servers.collect(),
-            proxy: &resolved.proxy,
+            proxy,
         };
         self.outside.consent.agree(call).await
     }

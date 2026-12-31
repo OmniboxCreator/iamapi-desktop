@@ -86,6 +86,9 @@ struct Entry {
     /// Retirer le dernier accord ne rend pas le privilège du premier envoi.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     revoked: bool,
+    /// Un script a écrit sa valeur : voir [`Vault::rewrite`].
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    scripted: bool,
     #[serde(flatten)]
     other: Map<String, Value>,
 }
@@ -229,7 +232,7 @@ impl Vault {
         Ok(attachment)
     }
 
-    /// Comme [`Vault::attach`], sans rien enregistrer : la commande ne modifie jamais le coffre. Une collection
+    /// Comme [`Vault::attach`], sans rien enregistrer : la commande laisse cela à l'application. Une collection
     /// déplacée y garde son ancien emplacement, par lequel ses secrets se lisent encore.
     pub fn peek(
         &self,

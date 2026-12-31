@@ -6,6 +6,35 @@ const LISTS: [&str; 12] = [
     "all", "count", "each", "filter", "find", "has", "idx", "indexOf", "map", "one", "reduce",
     "toObject",
 ];
+/// Fonctions de `pm.request.url.query`, voir `query.js`.
+const QUERY: [&str; 26] = [
+    "add",
+    "all",
+    "append",
+    "assimilate",
+    "clear",
+    "count",
+    "each",
+    "filter",
+    "find",
+    "get",
+    "has",
+    "idx",
+    "indexOf",
+    "insert",
+    "insertAfter",
+    "map",
+    "one",
+    "populate",
+    "prepend",
+    "reduce",
+    "remove",
+    "repopulate",
+    "toJSON",
+    "toObject",
+    "toString",
+    "upsert",
+];
 /// Le corps reçu, tel quel : `res.getBody()` rend un objet quand c'est du JSON. Voir `text.js`.
 pub(super) const TEXT: &str = "pmText()";
 
@@ -117,11 +146,11 @@ pub(super) fn rule(names: &[&str], is_after: bool) -> Option<(usize, Rule)> {
         ["info", "iterationCount", ..] => (2, name("(bru.runner.totalIterations ?? 1)")),
         ["execution", "setNextRequest"] => (2, call("bru.runner.setNextRequest")),
         ["execution", "skipRequest"] if !is_after => (2, whole("bru.runner.skipRequest()")),
-        ["request", "method", ..] => (2, name("req.getMethod()")),
-        ["request", "url"] => (2, name("req.getUrl()")),
-        ["request", "url", method, ..] => (3, whole(address(method)?)),
-        ["request", "body", "raw", ..] => (3, name("req.getBody({ raw: true })")),
-        ["request", "headers", method] => (3, sent_headers(method, is_after)?),
+        ["request", ..] => return request(names, is_after),
+        ["vault"] | ["vault", "get" | "set" | "unset", ..] => (1, name("pmVault()")),
+        ["visualizer"] | ["visualizer", "set" | "clear"] => (1, name("pmVisualizer")),
+        ["cookies", "jar", ..] => (2, whole("pmCookieJar()")),
+        ["cookies", method, ..] => (2, cookies(method)?),
         ["response", ..] if !is_after => return None,
         ["response", "code", ..] => (2, name("res.getStatus()")),
         ["response", "status", ..] => (2, name("res.getStatusText()")),
@@ -131,6 +160,27 @@ pub(super) fn rule(names: &[&str], is_after: bool) -> Option<(usize, Rule)> {
         ["response", "size", ..] => (2, whole("res.getSize()")),
         ["response", "text", ..] => (2, whole(TEXT)),
         ["response", "headers", method, ..] => (3, received_headers(method)?),
+        _ => return None,
+    })
+}
+
+/// Règles de `pm.request`.
+fn request(names: &[&str], is_after: bool) -> Option<(usize, Rule)> {
+    let name = |text: &str| Rule::Name(text.into());
+    let call = |text: &str| Rule::Call(text.into());
+    let whole = |text: &str| Rule::Whole(text.into());
+    Some(match names {
+        ["request", "method", ..] => (2, name("req.getMethod()")),
+        ["request", "url"] => (2, name("req.getUrl()")),
+        ["request", "url", "query"] => (3, name("pmQuery()")),
+        ["request", "url", "query", method, ..] if QUERY.contains(method) => (3, name("pmQuery()")),
+        ["request", "url", "addQueryParams"] => (3, call("pmQuery().populate")),
+        ["request", "url", "removeQueryParams"] => (3, call("pmQuery().drop")),
+        ["request", "addQueryParams"] => (2, call("pmQuery().populate")),
+        ["request", "removeQueryParams"] => (2, call("pmQuery().drop")),
+        ["request", "url", method, ..] => (3, whole(address(method)?)),
+        ["request", "body", "raw", ..] => (3, name("req.getBody({ raw: true })")),
+        ["request", "headers", method] => (3, sent_headers(method, is_after)?),
         _ => return None,
     })
 }
@@ -155,6 +205,20 @@ fn received_headers(method: &str) -> Option<Rule> {
         "idx" => Rule::Call("pmHeaders().at".into()),
         "each" => Rule::Call("pmHeaders().forEach".into()),
         "filter" | "find" | "map" | "reduce" => Rule::Call(format!("pmHeaders().{method}")),
+        _ => return None,
+    })
+}
+
+/// Un cookie de Postman a son nom sous `name`, celui de Bruno sous `key` : voir `cookies.js`.
+fn cookies(method: &str) -> Option<Rule> {
+    Some(match method {
+        "get" | "has" | "toObject" => Rule::Call(format!("bru.cookies.{method}")),
+        "all" => Rule::Whole("pmCookies()".into()),
+        "count" => Rule::Whole("pmCookies().length".into()),
+        "one" => Rule::Call("pmCookies".into()),
+        "idx" => Rule::Call("pmCookies().at".into()),
+        "each" => Rule::Call("pmCookies().forEach".into()),
+        "filter" | "find" | "map" | "reduce" => Rule::Call(format!("pmCookies().{method}")),
         _ => return None,
     })
 }

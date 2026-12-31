@@ -1,10 +1,11 @@
-//! La requête désignée par l'utilisateur, sa collection et le coffre, tous en lecture seule.
+//! La requête désignée par l'utilisateur, sa collection et le coffre. Rien ne s'y écrit, sauf un secret que des scripts changent avec
+//! l'accord de la ligne de commande ([`Reopening::rewrite`]).
 
 use iamapi_core::error::{Code, Error, Result};
 use iamapi_core::external::Account;
 use iamapi_core::files::{VAULT, data_dir};
 use iamapi_core::model::Request;
-use iamapi_core::run::Source;
+use iamapi_core::run::{Rewrite, Source};
 use iamapi_core::store::{Collection, RelPath, holds};
 use iamapi_core::vault::{Attachment, Owner, STATION, Secret, SystemKeyring, Vault};
 use iamapi_core::yaml;
@@ -57,6 +58,47 @@ impl Reopening {
         files.passphrase.clone_from(&self.passphrase);
         files.is_called = true;
         Ok(files)
+    }
+
+    /// Une collection sans identité, ou qui en a changé, passe d'abord par l'application : y ranger un secret ici lui ferait oublier de
+    /// proposer les anciens.
+    pub fn rewrite(&self, secret: Rewrite, trusted: &[String]) -> Result<()> {
+        let unidentified = || Error::new(Code::CliUnidentified, []);
+        let (Some(root), Some(folder)) = (&self.root, data_dir()) else {
+            return Err(unidentified());
+        };
+        let id = Collection::open(root)?.id()?.ok_or_else(unidentified)?;
+        let shown = ("path", root.display().to_string());
+        let root = fs::canonicalize(root).map_err(|error| unreadable(error, shown))?;
+        let mut vault = open_vault(&folder, self.passphrase.as_ref())?;
+        let (owner, is_renewed) = owner_of(vault.peek(id, &root, |known| holds(known, id))?)?;
+        if is_renewed {
+            return Err(Error::new(Code::CliRenewed, []));
+        }
+        let Rewrite { scope, name, value } = secret;
+        match value {
+            Some(value) => vault.rewrite(&owner, (scope, name), value, trusted),
+            None => vault.delete(&owner, &scope, &name),
+        }
+    }
+}
+
+fn open_vault(folder: &Path, passphrase: Option<&Secret>) -> Result<Vault> {
+    let file = folder.join(VAULT);
+    match passphrase {
+        Some(passphrase) => Vault::open_with_passphrase(&file, passphrase.clone()),
+        None => Vault::open(&file, Box::new(SystemKeyring::default())),
+    }
+}
+
+/// Et si ce dossier a des secrets sous une autre identité.
+fn owner_of(attachment: Attachment) -> Result<(Owner, bool)> {
+    match attachment {
+        Attachment::Known(owner) | Attachment::New(owner) | Attachment::Moved { owner, .. } => {
+            Ok((owner, false))
+        }
+        Attachment::Renewed { owner, .. } => Ok((owner, true)),
+        Attachment::Copy(_) => Err(Error::new(Code::SecretsCopy, [])),
     }
 }
 
@@ -198,8 +240,7 @@ impl Files {
         opened.is_some_and(|opened| opened.is_renewed)
     }
 
-    /// Serveurs où l'application a déjà envoyé chaque secret, avec l'accord de l'utilisateur. La commande n'en ajoute aucun : elle
-    /// ne modifie jamais le coffre.
+    /// Serveurs où l'application a déjà envoyé chaque secret, avec l'accord de l'utilisateur. La commande n'en ajoute aucun.
     pub fn servers(&self) -> Result<HashMap<(String, String), Vec<String>>> {
         match (self.access.get(), self.vault.get()) {
             (Some(Some(Opened { owner, .. })), Some(vault)) => {
@@ -219,14 +260,7 @@ impl Files {
         let attachment = self
             .vault(&folder)?
             .peek(id, &self.root, |known| holds(known, id))?;
-        let is_renewed = matches!(attachment, Attachment::Renewed { .. });
-        let owner = match attachment {
-            Attachment::Known(owner)
-            | Attachment::New(owner)
-            | Attachment::Renewed { owner, .. }
-            | Attachment::Moved { owner, .. } => owner,
-            Attachment::Copy(_) => return Err(Error::new(Code::SecretsCopy, [])),
-        };
+        let (owner, is_renewed) = owner_of(attachment)?;
         Ok(Some(Opened { owner, is_renewed }))
     }
 
@@ -234,11 +268,7 @@ impl Files {
         if let Some(vault) = self.vault.get() {
             return Ok(vault);
         }
-        let file = folder.join(VAULT);
-        let vault = match &self.passphrase {
-            Some(passphrase) => Vault::open_with_passphrase(&file, passphrase.clone())?,
-            None => Vault::open(&file, Box::new(SystemKeyring::default()))?,
-        };
+        let vault = open_vault(folder, self.passphrase.as_ref())?;
         Ok(self.vault.get_or_init(|| vault))
     }
 

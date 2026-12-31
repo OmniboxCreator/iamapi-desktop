@@ -14,6 +14,7 @@ mod request;
 mod scripts;
 #[cfg(test)]
 mod tests;
+mod vault;
 
 use super::import::hide::{Hider, MAX_SECRETS, Mask, is_telling};
 use super::import::{Entry, Import, ImportKind, MAX_ITEMS, Notes, Part, short};
@@ -31,20 +32,25 @@ pub(super) use request::{
     without_names,
 };
 use serde_json::{Map, Value, json};
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
 /// Nom que Postman donne lui-même.
 const UNTITLED: &str = "Untitled";
 
-pub(super) fn read(value: Value) -> Result<Import> {
+/// Secrets du coffre de Postman nommés au plus dans une ligne du rapport.
+const MAX_NAMED: usize = 20;
+
+pub(super) fn read(mut value: Value) -> Result<Import> {
+    let mut vault = BTreeSet::new();
+    vault::rename(&mut value, &mut vault);
     let refused = |code| Err(Error::new(code, []));
     let schema = value["info"]["schema"].as_str().unwrap_or_default();
     let is_known = schema.is_empty() || ["/v2.0", "/v2.1"].iter().any(|one| schema.contains(one));
     match &value {
         _ if value["item"].is_array() && value["info"].is_object() && is_known => {
-            collection(&value)
+            collection(&value, vault)
         }
-        _ if value["values"].is_array() => environment::read(&value),
+        _ if value["values"].is_array() => environment::read(&value, vault),
         _ if value["collections"].is_array() || value["environments"].is_array() => {
             refused(Code::ImportArchive)
         }
@@ -53,7 +59,7 @@ pub(super) fn read(value: Value) -> Result<Import> {
     }
 }
 
-fn collection(value: &Value) -> Result<Import> {
+fn collection(value: &Value, vault: BTreeSet<String>) -> Result<Import> {
     let (requests, folders) = count(&value["item"]);
     if requests + folders > MAX_ITEMS {
         let max = MAX_ITEMS.to_string();
@@ -64,6 +70,7 @@ fn collection(value: &Value) -> Result<Import> {
         taken: HashSet::new(),
         redeclared: redeclared(value),
         hidden: 0,
+        vault,
     };
     cite(value, &mut reader.taken);
     let info = &value["info"];
@@ -88,6 +95,11 @@ fn collection(value: &Value) -> Result<Import> {
         }
     }
     reader.items(&value["item"], 0, &behavior)?;
+    let top = &mut reader.entries[0];
+    declare(&mut top.value, "request", reader.vault.iter());
+    top.reasons
+        .extend(vault_names(Code::ImportVaultNames, &reader.vault));
+    yaml::emit(&top.value)?;
     let kind = ImportKind::PostmanCollection;
     Ok(Import::new(kind, requests, reader.entries))
 }
@@ -122,6 +134,8 @@ struct Reader {
     redeclared: HashSet<String>,
     /// Valeurs sensibles trouvées jusqu'ici.
     hidden: usize,
+    /// Variables qui tiennent lieu de secrets du coffre de Postman, à déclarer pour toute la collection.
+    vault: BTreeSet<String>,
 }
 
 impl Reader {
@@ -222,10 +236,11 @@ impl Reader {
         hider.document(&mut value);
         scripts::adapt(events, &mut value, "request", None, &mut hider);
         note_dynamic(&value["request"], &mut notes);
+        self.vault.append(&mut hider.vault);
         let secrets = hider.found;
         self.hidden += secrets.len();
         check_secrets(self.hidden)?;
-        declare(&mut value, "request", &secrets);
+        declare(&mut value, "request", names_of(&secrets));
         yaml::emit(&value)?;
         // Un nom donné ici vaut dans tout ce que ce dossier contient.
         self.taken
@@ -307,7 +322,7 @@ impl Reader {
 
     /// Contenu du fichier, ses secrets, et de quoi les cacher d'un nom.
     fn write(
-        &self,
+        &mut self,
         request: &mut Request,
         item: &Value,
         events: &mut [scripts::Event],
@@ -325,6 +340,7 @@ impl Reader {
             item["id"].as_str(),
             &mut hider,
         );
+        self.vault.append(&mut hider.vault);
         let secrets = hider.found;
         let mask = Mask::new(&secrets);
         value["info"]["name"] = name(&item["name"], &mask).into();
@@ -332,7 +348,7 @@ impl Reader {
         for example in examples.into_iter().flatten() {
             example["name"] = name(&example["name"], &mask).into();
         }
-        declare(&mut value, "runtime", &secrets);
+        declare(&mut value, "runtime", names_of(&secrets));
         (value, secrets, mask)
     }
 
@@ -369,9 +385,27 @@ fn note(parent: usize, name: String) -> Entry {
     }
 }
 
+/// Leur valeur est à saisir : le rapport les nomme.
+fn vault_names(code: Code, names: &BTreeSet<String>) -> Option<Error> {
+    let mut shown: Vec<_> = names
+        .iter()
+        .take(MAX_NAMED)
+        .map(|name| short(name))
+        .collect();
+    if names.len() > MAX_NAMED {
+        shown.push("…".to_owned());
+    }
+    let shown = ("names", shown.join(", "));
+    (!names.is_empty()).then(|| Error::new(code, [shown]))
+}
+
+fn names_of(secrets: &[(String, Secret)]) -> impl ExactSizeIterator<Item = &String> {
+    secrets.iter().map(|(name, _)| name)
+}
+
 /// Déclare ces secrets parmi les variables du bloc `block`, à sa place dans le fichier.
-fn declare(value: &mut Value, block: &str, secrets: &[(String, Secret)]) {
-    let Some(file) = value.as_object_mut().filter(|_| !secrets.is_empty()) else {
+fn declare<'n>(value: &mut Value, block: &str, secrets: impl ExactSizeIterator<Item = &'n String>) {
+    let Some(file) = value.as_object_mut().filter(|_| secrets.len() > 0) else {
         return;
     };
     if !file.contains_key(block) {
@@ -385,8 +419,8 @@ fn declare(value: &mut Value, block: &str, secrets: &[(String, Secret)]) {
     };
     let names = variables.iter().filter_map(|one| one["name"].as_str());
     let known: HashSet<_> = names.map(str::to_owned).collect();
-    let new = secrets.iter().filter(|(name, _)| !known.contains(name));
-    variables.extend(new.map(|(name, _)| json!({ "secret": true, "name": name })));
+    let new = secrets.filter(|name| !known.contains(*name));
+    variables.extend(new.map(|name| json!({ "secret": true, "name": name })));
     file[block]["variables"] = variables.into();
 }
 

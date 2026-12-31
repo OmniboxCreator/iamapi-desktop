@@ -7,6 +7,7 @@
 use super::names::{declared, depths};
 use super::rules::{Rule, TEXT, body_check, rule, status, status_check};
 use super::tokens::{Kind, Source, Token};
+use super::vault;
 use serde_json::Value;
 use std::collections::{BTreeSet, HashSet};
 use std::ops::Range;
@@ -38,7 +39,7 @@ const GIVEN: [(&str, &str); 4] = [
     ("tv4", "tv4"),
 ];
 /// Fonctions ajoutées en tête du script, quand aucun appel de `bru` ne fait la même chose. Chacune ne cite que celles d'avant elle.
-const HELPERS: [(&str, &str); 9] = [
+const HELPERS: [(&str, &str); 14] = [
     ("pmHeaders", include_str!("headers.js")),
     (
         "pmHeader",
@@ -54,6 +55,11 @@ const HELPERS: [(&str, &str); 9] = [
     ("pmSendRequest", include_str!("send.js")),
     ("pmRunRequest", include_str!("run.js")),
     ("pmDone", include_str!("done.js")),
+    ("pmQuery", include_str!("query.js")),
+    ("pmCookies", include_str!("cookies.js")),
+    ("pmCookieJar", include_str!("jar.js")),
+    ("pmVault", include_str!("vault.js")),
+    ("pmVisualizer", include_str!("visualizer.js")),
 ];
 
 /// Mots de chai qui ne changent rien au sens.
@@ -63,6 +69,8 @@ pub(super) struct Translation {
     pub code: String,
     /// Tels qu'écrits, sans aucune valeur. Vide : tout est traduit.
     pub unknown: Vec<String>,
+    /// Secrets nommés à `pm.vault`, sous leur nouveau nom. `None` parmi eux : un nom calculé.
+    pub vault: BTreeSet<Option<String>>,
 }
 
 /// `racine.a["b"].c`
@@ -84,6 +92,7 @@ pub(super) struct Translator<'s> {
     has_tests: bool,
     libraries: BTreeSet<(&'static str, &'static str)>,
     unknown: Vec<String>,
+    vault: BTreeSet<Option<String>>,
 }
 
 /// Longueur du texte entre guillemets ou apostrophes, du commentaire ou du signe `/` qui commence ici.
@@ -120,6 +129,7 @@ impl<'s> Translator<'s> {
             has_tests: false,
             libraries: BTreeSet::new(),
             unknown: Vec::new(),
+            vault: BTreeSet::new(),
         }
     }
 
@@ -131,6 +141,7 @@ impl<'s> Translator<'s> {
         Translation {
             code: self.write(),
             unknown: self.unknown,
+            vault: self.vault,
         }
     }
 
@@ -362,6 +373,9 @@ impl<'s> Translator<'s> {
             }
             names if self.assign(at, chain, names) => true,
             names => {
+                if names.first() == Some(&"vault") {
+                    self.vault.insert(self.vaulted(chain));
+                }
                 let found = self
                     .contextual(names)
                     .or_else(|| rule(names, self.is_after));
@@ -373,6 +387,14 @@ impl<'s> Translator<'s> {
         } else {
             self.refuse("pm", chain, 3)
         }
+    }
+
+    /// Variable du secret que nomme `pm.vault.get('x')`, si son nom est écrit là.
+    fn vaulted(&self, chain: &Chain) -> Option<String> {
+        let open = chain.ends[2.min(chain.names.len())] + 1;
+        let is_whole = self.is(open, "(") && (self.is(open + 2, ")") || self.is(open + 2, ","));
+        let name = self.tokens.get(open + 1).filter(|_| is_whole)?.plain()?;
+        Some(vault::variable(name))
     }
 
     /// Règles qui dépendent du script ou de la requête.
@@ -696,6 +718,7 @@ impl<'s> Translator<'s> {
                 };
             }
             "setNextRequest" => "bru.runner.setNextRequest",
+            "getResponseCookie" if self.is_after => "pmCookies",
             _ => return self.refuse("postman", chain, 1),
         };
         match self.apply(chain, 1, Rule::Call(name.into())) {
@@ -731,6 +754,12 @@ impl<'s> Translator<'s> {
                 let is_cookie = name.eq_ignore_ascii_case("set-cookie");
                 let read = ["res.getHeader", "pmHeader"][usize::from(is_cookie)];
                 (1, getter(read, name))
+            }
+            // Une liste ordinaire, ici comme chez Postman ; ses fonctions à lui (`one`, `each`…) sont refusées plus bas.
+            ("responseCookies", [] | ["length" | "forEach" | "map" | "filter" | "find", ..])
+                if self.is_after =>
+            {
+                (0, Rule::Name("pmCookies()".into()))
             }
             ("environment", [name, ..]) => (1, getter("bru.getEnvVar", name)),
             ("globals", [name, ..]) => (1, getter("bru.getGlobalEnvVar", name)),

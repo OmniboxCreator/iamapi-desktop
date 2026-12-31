@@ -454,6 +454,8 @@ export type ConsoleLine = { level: ConsoleLevel; text: string }
 export type Exchange = {
   checks: Array<Check>
   journal: Array<ConsoleLine>
+  /** Ses scripts ont préparé une page : `responseOpenPage`. */
+  page: boolean
   response: ResponseId
   /** Celui de l'envoi, même si l'environnement actif a changé depuis. */
   environment: Environment | null

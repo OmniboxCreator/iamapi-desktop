@@ -18,7 +18,7 @@ pub type Place = (String, String);
 enum Servers {
     /// Saisie de nouveau, un jeton renouvelé par exemple : elle va où allait l'ancienne.
     Kept,
-    /// Venue d'une autre place, avec les siens : ceux d'ici ont été acceptés pour une autre valeur.
+    /// Venue d'une autre place, ou d'un script, avec les siens : ceux d'ici ont été acceptés pour une autre valeur.
     Followed,
 }
 
@@ -42,6 +42,7 @@ impl Vault {
             value: Zeroizing::new(value.expose().to_owned()),
             servers: Vec::new(),
             revoked: false,
+            scripted: false,
             other: Map::new(),
         };
         self.update(|content| {
@@ -49,6 +50,39 @@ impl Vault {
             let owned = content.owners.entry(owner.id);
             let owned = owned.or_insert_with(|| Owned::at(owner));
             Ok(owned.put(secrets.into_iter().map(entry), Servers::Kept))
+        })
+    }
+
+    /// Range la valeur qu'un script donne à ce secret. Il a pu la prendre dans un autre : seuls restent acceptés, à chaque écriture, les
+    /// serveurs qui le sont aussi pour les scripts, `trusted`. [`Rule::is_scripted`] dit ensuite quelle question poser.
+    pub fn rewrite(
+        &mut self,
+        owner: &Owner,
+        (scope, name): Place,
+        value: Secret,
+        trusted: &[String],
+    ) -> Result<()> {
+        self.update(|content| {
+            let known = content.entries(owner)?.iter();
+            let known = known.clone().find(|entry| entry.is(&scope, &name));
+            let servers = known.map(|entry| entry.servers.clone()).unwrap_or_default();
+            let is_trusted = |server: &String| {
+                let mut trusted = trusted.iter();
+                trusted.any(|one| crate::net::covers(one, server))
+            };
+            let entry = Entry {
+                value: Zeroizing::new(value.expose().to_owned()),
+                servers: servers.into_iter().filter(is_trusted).collect(),
+                // Sans ce privilège du premier envoi, sa première destination se demande.
+                revoked: true,
+                scripted: true,
+                other: known.map(|entry| entry.other.clone()).unwrap_or_default(),
+                scope,
+                name,
+            };
+            let owned = content.owners.entry(owner.id);
+            let owned = owned.or_insert_with(|| Owned::at(owner));
+            Ok(owned.put([entry], Servers::Followed))
         })
     }
 
@@ -98,6 +132,7 @@ impl Vault {
                 value: entry.value.clone(),
                 servers: entry.servers.clone(),
                 revoked: entry.revoked,
+                scripted: entry.scripted,
                 other: entry.other.clone(),
             };
             let known = content.entries(owner)?;
@@ -134,6 +169,7 @@ impl Owned {
                 Some(&at) => {
                     let known = &mut self.secrets[at];
                     known.value = entry.value;
+                    known.scripted = entry.scripted;
                     if servers == Servers::Followed {
                         known.servers = entry.servers;
                         known.revoked = entry.revoked;

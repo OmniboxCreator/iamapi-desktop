@@ -18,6 +18,10 @@ impl Consent for Everywhere {
     async fn play(&self, errand: Errand) -> Played {
         panic!("{} : aucun de ces essais n'appelle de requête", errand.file)
     }
+
+    async fn rewrite(&self, secret: Rewrite) -> Result<()> {
+        panic!("{} : aucun de ces essais ne change de secret", secret.name)
+    }
 }
 
 pub(super) fn scripted(url: &str, scripts: &[(&str, &str)]) -> Value {

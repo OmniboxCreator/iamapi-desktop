@@ -477,7 +477,7 @@ async fn the_runner_keeps_data_local_and_only_skips_before_sending() {
 
 #[tokio::test]
 async fn what_bruno_has_and_we_do_not_says_so() {
-    let code = "const calls = [() => bru.cookies.jar(), () => req.onFail(),
+    let code = "const calls = [() => req.onFail(),
           () => require('missing-library'),
           () => bru.interpolate('{{$randomCity}}'), () => bru.interpolate('{{process.env.X}}')];
         for (const call of calls) { try { call(); console.log('RIEN'); } catch (e) { console.log(e.message); } }
@@ -492,7 +492,7 @@ async fn what_bruno_has_and_we_do_not_says_so() {
     let outcome = Inside::new().await.run(&job, &Record::default()).await;
     let names: Vec<_> = outcome.journal.iter().map(|line| &*line.text).collect();
     let absent = |name: &str| format!("{name} existe dans Bruno, mais pas encore dans IamApi.");
-    let mut expected: Vec<_> = ["bru.cookies.jar", "req.onFail"].map(absent).into();
+    let mut expected = vec![absent("req.onFail")];
     expected.push("Bibliothèque « missing-library » inconnue ici. Pour l'instant : chai, ajv, ajv-formats, axios, buffer, cheerio, crypto-js, jsonwebtoken, lodash, moment, node-fetch, tv4, url, xml2js, uuid (v4), nanoid, atob, btoa, et les fichiers de la collection (./…).".to_owned());
     expected.extend(
         [
@@ -683,6 +683,64 @@ async fn visualizations_are_bounded_masked_text() {
     );
 }
 
+/// Le script ne rend rien lui-même : il donne un modèle et des données, masquées une à une. La dernière page l'emporte.
+#[tokio::test]
+async fn a_page_leaves_with_its_data_masked() {
+    let code = r#"
+        const says = (...given) => { try { bru.visualize('html', ...given); } catch (error) { console.log(error.name, error.message); } };
+        says({ template: 1 }); says({ template: 'a', data: 'b' }); says({ template: 'a', options: 2 });
+        says({ template: 'x'.repeat(5 * 1024 ** 2) });
+        bru.visualize('html', { template: 'perdue' });
+        bru.visualize('html', {
+            template: '<p>{{nom}} hidden-value</p>\ud800',
+            data: { nom: 'ada', liste: ['</script>', 'un hidden-value', 12345678, 7], 'hidden-value': null, quand: new Date(0) },
+            options: { noEscape: true },
+        });"#;
+    let later = r#"const data = { rows: [] }; bru.visualize('html', { template: 'a', data });
+        await null; data.rows.push('venue ensuite');"#;
+    let run = async |code: &str| {
+        let mut task = job(code);
+        let secrets = ["hidden-value", "12345678"].map(Secret::new);
+        task.secrets.extend(secrets);
+        Inside::new().await.run(&task, &Nobody).await
+    };
+    let outcome = run(code).await;
+    assert_eq!(
+        journal(&outcome),
+        "TypeError Invalid template. Template must be of type string, found number\n\
+         TypeError Invalid data. Data must be an object, found string\n\
+         TypeError Invalid options. Options must be an object, found number\n\
+         RangeError Too large a page"
+    );
+    let page = outcome.page.unwrap();
+    assert_eq!(page.template, "<p>{{nom}} •••</p>\u{fffd}");
+    assert_eq!(
+        page.data,
+        json!({"nom": "ada", "liste": ["</script>", "un •••", "•••", 7], "•••": null, "quand": "1970-01-01T00:00:00.000Z"})
+    );
+    // Rien de ce que porte la page ne ferme le bloc qui la transporte, et tout s'y relit.
+    let document = page.document("response://localhost/from/1/");
+    let start = document.find("id=\"iamapi\">").unwrap() + 12;
+    let given = &document[start..start + document[start..].find("</script>").unwrap()];
+    let given: Value = serde_json::from_str(given).unwrap();
+    assert_eq!(given["data"], page.data);
+    assert_eq!(given["options"], json!({"noEscape": true}));
+    assert_eq!(given["from"], "response://localhost/from/1/");
+    assert_eq!(document.matches("</script>").count(), 3);
+
+    let page = run(later).await.page.unwrap();
+    assert_eq!(page.data, json!({"rows": ["venue ensuite"]}));
+
+    let outcome = run("bru.visualize('html', { content: '<b>{{x}} hidden-value</b>' });").await;
+    let page = outcome.page.unwrap();
+    assert_eq!(page.template, "{{{content}}}");
+    assert_eq!(page.data, json!({"content": "<b>{{x}} •••</b>"}));
+
+    let outcome = run("bru.visualize('html', { template: 'a' }); bru.clearVisualizations();").await;
+    assert_eq!(outcome.page.unwrap().template, "");
+    assert!(run("").await.page.is_none());
+}
+
 /// Aucune durée comparée : l'horloge de Windows avance par pas de 15 ms. Seul l'ordre des deux minuteries éloignées est sûr.
 #[tokio::test]
 async fn timers_run_in_order_and_the_script_waits_for_what_it_started() {
@@ -784,25 +842,11 @@ async fn header_lists_and_test_results_follow_the_current_script() {
 }
 
 #[tokio::test]
-async fn cookies_and_secrets_stay_with_the_request() {
+async fn a_script_reads_its_secrets_and_the_root_of_its_collection() {
     let mut job = job(r#"
         expect(bru.cwd()).to.equal('.');
         expect(bru.getSecretVar('jeton')).to.equal('s3cr3t{{nom}}');
         expect(bru.getSecretVar('base')).to.equal(undefined);
-        const cookies = bru.cookies;
-        expect(cookies.get('SID')).to.equal(undefined);
-        expect(cookies.get('sid')).to.equal('abc==');
-        console.log(cookies.get('sid'));
-        cookies.remove('other');
-        await cookies.add({key:'lang', value:'transient'});
-        console.log(cookies.get('lang'));
-        expect(cookies.toString()).to.equal('sid=abc==; lang=transient');
-        expect(() => cookies.add({key:'a',value:';b=c'})).to.throw();
-        expect(() => cookies.add({key:'a',value:'x',secure:true})).to.throw();
-        cookies.clear();
-        expect(cookies.count()).to.equal(0);
-        cookies.upsert({key:'sid', value:'newsecret'});
-        console.log(cookies.get('sid'));
     "#);
     job.variables = variables();
     job.variables.push(variable(
@@ -810,14 +854,5 @@ async fn cookies_and_secrets_stay_with_the_request() {
         "jeton",
         Content::Secret(Secret::new("other"), None),
     ));
-    job.request
-        .headers
-        .push(("Cookie".into(), "sid=abc==; other=ok".into()));
-    let outcome = Inside::new().await.run(&job, &Nobody).await;
-    let logs = journal(&outcome);
-    assert!(!logs.contains("abc==") && !logs.contains("newsecret") && !logs.contains("transient"));
-    assert_eq!(
-        outcome.request.headers,
-        [("Cookie".into(), Some("sid=newsecret".into()))]
-    );
+    journal(&Inside::new().await.run(&job, &Nobody).await);
 }

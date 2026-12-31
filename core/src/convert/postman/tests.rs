@@ -3,8 +3,11 @@
 mod address;
 mod bruno;
 mod chance;
+mod cookies;
+mod query;
 mod scripts;
 mod secrecy;
+mod vault;
 
 use super::*;
 use crate::convert::import::ImportStatus::{self, Converted, Degraded, Ignored};

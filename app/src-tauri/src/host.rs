@@ -18,7 +18,10 @@ pub trait Host: Send + Sync {
     /// s'est ouvert.
     fn browse(&self, address: &str);
     /// Montre la page de cette réponse dans la fenêtre isolée, et remplace la précédente. Faux : refusé par le système.
-    fn preview(&self, response: &ResponseId, title: &str) -> bool;
+    /// `is_made` : celle que ses scripts ont préparée, dans une fenêtre à elle.
+    fn preview(&self, response: &ResponseId, title: &str, is_made: bool) -> bool;
+    /// Remet devant la page que des scripts ont préparée, si elle est encore ouverte.
+    fn raise_page(&self);
     /// Question dont la réponse prudente est `no`. Attend la réponse.
     fn confirm(&self, question: &str, yes: &str, no: &str) -> bool;
     /// Met ce fichier ou ce dossier à la corbeille du système.

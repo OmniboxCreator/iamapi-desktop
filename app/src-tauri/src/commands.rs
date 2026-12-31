@@ -7,7 +7,8 @@
 use crate::api::*;
 use crate::shell::Shell;
 use std::sync::Arc;
-use tauri::ipc::{Channel, Invoke};
+use std::sync::atomic::{AtomicU64, Ordering};
+use tauri::ipc::Invoke;
 use tauri::{State, async_runtime};
 
 macro_rules! commands {
@@ -153,6 +154,7 @@ commands! {
     response_copy(view: ViewId, range: Option<Passage>) -> ();
     response_save(response: ResponseId) -> bool;
     response_open_html(response: ResponseId) -> ();
+    response_open_page(response: ResponseId) -> ();
     response_reveal_headers(response: ResponseId) -> Vec<Header>;
     response_reopen(response: ResponseId, doc: DocId) -> ();
     response_clear(response: ResponseId) -> ();
@@ -172,13 +174,25 @@ commands! {
 /// À part : elle reçoit le canal des événements.
 #[tauri::command]
 async fn start(
+    webview: tauri::Webview,
     shell: State<'_, Arc<Shell>>,
-    events: Channel<AppEvent>,
+    events: String,
 ) -> Result<Startup, Failure> {
+    let callback = events.strip_prefix("__CHANNEL__:");
+    let callback = callback.and_then(|id| id.parse::<u32>().ok());
+    let callback = callback.ok_or_else(|| Failure::internal("canal illisible"))?;
     on_worker(&shell, move |shell| {
+        let sent = AtomicU64::new(0);
         shell.start(Box::new(move |event| {
-            // Échoue quand la fenêtre se ferme : plus personne n'écoute.
-            let _ = events.send(event);
+            let Ok(message) = serde_json::to_string(&event) else {
+                return;
+            };
+            let index = sent.fetch_add(1, Ordering::Relaxed);
+            // Ce que fait `Channel::send` d'un petit message. Un gros, il le range dans une file que toute webview peut lire, même sans
+            // aucun droit : la page d'un script y prendrait ce qui est destiné à l'interface. Échoue quand la fenêtre se ferme.
+            let _ = webview.eval(format!(
+                "window.__TAURI_INTERNALS__.runCallback({callback}, {{ message: {message}, index: {index} }})"
+            ));
         }))
     })
     .await

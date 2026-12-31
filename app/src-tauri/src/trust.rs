@@ -8,12 +8,12 @@
 
 use crate::agreements::accepted;
 use crate::api::*;
-use crate::collections::{MANIFEST, Space};
+use crate::collections::{MANIFEST, Space, still};
 use crate::data;
 use crate::document::Document;
-use crate::reading::Outgoing;
+use crate::reading::{Outgoing, Place, Reading};
 use crate::shell::{Shell, hold};
-use iamapi_core::run::{Context, Session};
+use iamapi_core::run::{Context, Rewrite, Session};
 use iamapi_core::store::{Hash, RelPath as StorePath};
 use serde_json::Value;
 use std::collections::{HashMap, HashSet};
@@ -41,6 +41,8 @@ struct Grant {
     seen: HashMap<String, String>,
     /// Modules de la collection déjà joués.
     loaded: HashMap<StorePath, Hash>,
+    /// Secrets que ses scripts peuvent changer au coffre, par portée et nom.
+    secrets: HashSet<Place>,
 }
 
 /// L'accord en cours, tel qu'un envoi le retient : un autre donné entre-temps n'est plus le sien.
@@ -163,6 +165,7 @@ impl Shell {
                 uuid,
                 seen: HashMap::new(),
                 loaded: HashMap::new(),
+                secrets: HashSet::new(),
             });
             grant.modules |= modules;
         }
@@ -277,18 +280,14 @@ impl Shell {
         Ok(now.collect())
     }
 
-    /// Serveur où des scripts parlent, ou envoient une requête qu'ils ont préparée (`is_prepared`) : demandé une fois, puis retenu avec
-    /// la collection, hors du dépôt.
+    /// Serveur où des scripts parlent, envoient une requête qu'ils ont préparée, ou d'où leur page veut un fichier : `question` le dit.
+    /// Demandé une fois, puis retenu avec la collection, hors du dépôt.
     pub(crate) fn agree_script_server(
         &self,
         space: &Space,
-        is_prepared: bool,
+        question: &str,
         server: &str,
     ) -> Result<bool, Failure> {
-        let question = match is_prepared {
-            true => "ui.scripts.request_question",
-            false => "ui.scripts.server_question",
-        };
         // Deux envois à la fois posent la question une seule fois.
         let _turn = hold(&space.asking);
         if accepted(&self.ready(space)?.choices.allowed_script_servers, server) {
@@ -304,5 +303,56 @@ impl Shell {
         }
         self.keep_collection(space, &inside);
         Ok(true)
+    }
+
+    /// Un script change un secret. Faux : l'utilisateur ne le veut pas. Une question par secret, tant que dure l'accord `granted` ; la
+    /// valeur d'avant est perdue.
+    pub(crate) fn rewrite_secret(
+        &self,
+        space: &Space,
+        (doc, granted): (&DocId, Uuid),
+        Rewrite { scope, name, value }: Rewrite,
+    ) -> Result<bool, Failure> {
+        // Une requête jamais enregistrée a sa propre place : l'accord ne vaut pas pour une autre.
+        let place = (Reading::new(self, space, doc).scope(&scope), name);
+        if !self.agree_secret(space, granted, &place)? {
+            return Ok(false);
+        }
+        {
+            let _unmoved = still(&space.moving);
+            let owner = self.owner(space)?;
+            let trusted = self.ready(space)?.choices.allowed_script_servers.clone();
+            let known = self.vault(|vault| vault.names(&owner))?;
+            let place = Reading::new(self, space, doc).aim(place, |place| known.contains(place));
+            self.vault(|vault| match value {
+                Some(value) => vault.rewrite(&owner, place, value, &trusted),
+                None => vault.delete(&owner, &place.0, &place.1),
+            })?;
+        }
+        self.tell_agreement(space, false);
+        Ok(true)
+    }
+
+    fn agree_secret(&self, space: &Space, granted: Uuid, place: &Place) -> Result<bool, Failure> {
+        // Deux envois à la fois posent la question une seule fois.
+        let _turn = hold(&space.asking);
+        let is_known = {
+            let trust = space.trust();
+            match trust.grant.as_ref().filter(|own| own.id == granted) {
+                Some(own) => own.secrets.contains(place),
+                None => return Ok(false),
+            }
+        };
+        let about = [("secret", &*place.1)];
+        if !is_known && !self.agree_in(space, "ui.scripts.secret_question", &about)? {
+            return Ok(false);
+        }
+        // Retiré pendant la question, l'accord des scripts emporte celui-ci.
+        let mut trust = space.trust();
+        let grant = trust.grant.as_mut().filter(|own| own.id == granted);
+        Ok(grant.is_some_and(|own| {
+            own.secrets.insert(place.clone());
+            true
+        }))
     }
 }

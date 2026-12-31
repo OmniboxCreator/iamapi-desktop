@@ -145,7 +145,7 @@ impl<'j> Report<'j> {
             if self.credential_bytes > MAX_SECRETS {
                 return;
             }
-            // bru.cookies.get renvoie la valeur seule, sans le nom du cookie.
+            // `bru.cookies.get` rend la valeur seule, sans le nom du cookie.
             if name.trim().eq_ignore_ascii_case("cookie") {
                 let pairs = value.split(';').filter_map(|pair| pair.split_once('='));
                 self.credentials
@@ -165,14 +165,8 @@ impl<'j> Report<'j> {
         }
     }
 
-    pub fn cookie(&mut self, value: &str) {
-        if self.credential_bytes <= MAX_SECRETS && !value.is_empty() {
-            self.credential_bytes += value.len();
-            self.credentials.push(Secret::new(value));
-        }
-    }
-
-    /// Secrets d'une requête appelée : sa réponse peut les répéter. Ils viennent du parent, et ne comptent pas parmi ceux du script.
+    /// Secrets d'une requête appelée, que sa réponse peut répéter, ou des cookies lus ou écrits. Ils viennent du parent, qui en borne le
+    /// nombre, et ne comptent pas parmi ceux du script.
     pub fn learn(&mut self, secrets: Vec<Secret>) {
         self.learned.extend(secrets);
         self.learned = crate::request::distinct(std::mem::take(&mut self.learned));
@@ -181,13 +175,8 @@ impl<'j> Report<'j> {
     pub fn outcome(mut self) -> Outcome {
         let done = std::mem::take(&mut self.done);
         let variables = self.changes(done.variables);
-        let job = self.job;
-        self.credentials(
-            job.request
-                .headers
-                .iter()
-                .map(|(n, v)| (n.as_str(), v.as_str())),
-        );
+        let headers = self.job.request.headers.iter();
+        self.credentials(headers.map(|(n, v)| (n.as_str(), v.as_str())));
         self.credentials(
             done.left
                 .request
@@ -227,6 +216,10 @@ impl<'j> Report<'j> {
             protected: secrets,
             request: done.left.request,
             body: done.left.body,
+            page: done
+                .left
+                .page
+                .map(|page| page.shown(&|text| places.show(text))),
             modules: self.modules,
         }
     }

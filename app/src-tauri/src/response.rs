@@ -3,6 +3,7 @@
 
 use crate::api::*;
 use crate::kept::{Form, Kept};
+use crate::sandbox;
 use crate::shell::{Shell, hold};
 use iamapi_core::convert;
 use iamapi_core::files;
@@ -225,7 +226,10 @@ impl Shell {
         if page.len() as u64 > MAX_PAGE || tags > MAX_TAGS {
             return Err(too_large());
         }
-        match self.host.preview(&response, &self.say("ui.preview.title")) {
+        match self
+            .host
+            .preview(&response, &self.say("ui.preview.title"), false)
+        {
             true => Ok(()),
             false => Err(Failure::ui("ui.preview_refused")),
         }
@@ -236,6 +240,9 @@ impl Shell {
         // `convertFileSrc` encode aussi la barre.
         let path = percent_decode_str(path).decode_utf8().ok()?;
         let (what, id) = path.strip_prefix('/')?.split_once('/')?;
+        if webview == sandbox::MADE {
+            return self.served_to_page(what, id);
+        }
         let response = ResponseId(id.to_owned());
         match (webview, what) {
             ("main", "image") => {
@@ -248,6 +255,21 @@ impl Shell {
                 let shown = self.shown(&response, PAGE).ok()?;
                 let page = shown.read(|view| Ok(view.path().to_owned())).ok()?;
                 Some(("text/html; charset=utf-8", fs::read(page).ok()?))
+            }
+            _ => None,
+        }
+    }
+
+    fn served_to_page(&self, what: &str, rest: &str) -> Option<(&'static str, Vec<u8>)> {
+        match what {
+            "page" => {
+                let response = ResponseId(rest.to_owned());
+                let page = self.page(&response, &format!("{}/", sandbox::address("from", rest)))?;
+                Some(("text/html; charset=utf-8", page))
+            }
+            "from" => {
+                let (id, address) = rest.split_once('/')?;
+                self.page_file(&ResponseId(id.to_owned()), address)
             }
             _ => None,
         }

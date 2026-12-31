@@ -227,7 +227,8 @@ fn requests_nested_to_the_limit_all_play() {
         bench.request(&format!("r{rank}.yml"), "GET", &url, &call);
     }
     bench.request("r10.yml", "GET", &format!("{API}/10"), "");
-    let shown = run(&bench, port, &["r0.yml", "--scripts"]);
+    let args = ["r0.yml", "--scripts", "--allow-host", API];
+    let shown = run(&bench, port, &args);
     assert_eq!(shown.code, 0, "{}", shown.errors);
     let sent = requests(&received);
     let ranks: Vec<_> = sent
@@ -236,4 +237,30 @@ fn requests_nested_to_the_limit_all_play() {
         .collect();
     let expected: Vec<_> = (0..=10).rev().map(|rank| rank.to_string()).collect();
     assert_eq!(ranks, expected, "{sent:?}");
+}
+
+/// Un script qui tient un secret choisit la requête à appeler : laquelle part en dit déjà quelque chose à son serveur.
+#[test]
+fn a_request_chosen_after_a_secret_needs_its_server() {
+    let (port, received) = serve(ok);
+    let bench = Bench::with_secret(CLIENT);
+    let code = "try { await bru.runRequest('un') } catch {}";
+    let call = script("before-request", code);
+    let other = "http://ailleurs.test";
+    bench.request("me.yml", "GET", &format!("{API}/"), &call);
+    bench.request("un.yml", "GET", &format!("{other}/1"), "");
+    let args = ["me.yml", "--scripts"];
+    let shown = run(&bench, port, &args);
+    assert_eq!(shown.code, 1, "{}", shown.errors);
+    let refusal = told(Code::CliScriptServer, other);
+    assert!(shown.errors.contains(&refusal), "{}", shown.errors);
+    assert!(requests(&received).is_empty());
+
+    let shown = run(
+        &bench,
+        port,
+        &[&args[..], &["--allow-host", other]].concat(),
+    );
+    assert_eq!(shown.code, 0, "{}", shown.errors);
+    assert_eq!(requests(&received).len(), 2);
 }

@@ -123,7 +123,7 @@ impl SetCookie {
 
 /// Domaine à retenir, précédé d'un point s'il vaut aussi pour les sous-domaines. `None` : ce serveur n'a
 /// pas à poser de cookie pour celui-là.
-fn domain(wanted: &str, host: &Host<&str>) -> Option<String> {
+pub(super) fn domain(wanted: &str, host: &Host<&str>) -> Option<String> {
     let own = host.to_string();
     let is_name = matches!(host, Host::Domain(_));
     let is_public = site::is_public_suffix(wanted);

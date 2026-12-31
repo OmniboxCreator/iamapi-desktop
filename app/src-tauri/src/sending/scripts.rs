@@ -2,6 +2,7 @@
 use super::called::Told;
 use super::consent::Loan;
 use super::*;
+use crate::page::Page;
 use crate::trust::Granted;
 use iamapi_core::i18n::{self, Lang};
 use iamapi_core::run::Hooks;
@@ -22,6 +23,8 @@ struct Results {
     checks: Vec<Check>,
     journal: Vec<ConsoleLine>,
     bytes: usize,
+    /// La dernière qu'un script a préparée, ou retirée.
+    page: Option<script::Page>,
 }
 
 /// Le harnais de rustc ne passe pas par `main` : dans les essais, la commande sert d'enfant.
@@ -53,12 +56,7 @@ impl Scripts {
             loan,
             granted,
             environment: environment.map(|one| one.path.clone()),
-            results: Results {
-                lang,
-                checks: Vec::new(),
-                journal: Vec::new(),
-                bytes: 0,
-            },
+            results: Results::new(lang),
         };
         let Self {
             hooks,
@@ -120,6 +118,19 @@ impl Scripts {
         self.loan.asking.tell();
     }
 
+    /// À garder avec la réponse.
+    pub fn page(&self, redactor: &Redactor) -> Option<Page> {
+        let Loan {
+            asking, defaults, ..
+        } = &self.loan;
+        Page::new(
+            self.results.page.as_ref()?,
+            redactor,
+            &asking.space,
+            defaults,
+        )
+    }
+
     pub fn into_hooks(self) -> Hooks {
         self.hooks
     }
@@ -164,7 +175,28 @@ impl Scripts {
     }
 }
 
+fn level(level: script::Level) -> ConsoleLevel {
+    match level {
+        script::Level::Log => ConsoleLevel::Log,
+        script::Level::Info => ConsoleLevel::Info,
+        script::Level::Debug => ConsoleLevel::Debug,
+        script::Level::Warn => ConsoleLevel::Warn,
+        script::Level::Error => ConsoleLevel::Error,
+        script::Level::Table => ConsoleLevel::Table,
+    }
+}
+
 impl Results {
+    fn new(lang: Lang) -> Self {
+        Self {
+            lang,
+            checks: Vec::new(),
+            journal: Vec::new(),
+            bytes: 0,
+            page: None,
+        }
+    }
+
     /// Sautée après un échec d'une requête appelée : c'est lui qu'il faut lire. Une appelée, elle, laisse l'envoi le montrer.
     fn is_hidden_by(&self, passed: &CoreResult<bool>) -> bool {
         let is_skipped = matches!(passed, Err(error) if error.code == Code::ScriptSkipped);
@@ -210,6 +242,9 @@ impl Results {
     }
 
     fn record(&mut self, outcome: &Outcome) {
+        if let Some(page) = &outcome.page {
+            self.page = Some(page.clone());
+        }
         let lang = self.lang;
         let detail = |failure: &script::Failure| {
             let mut text = if failure.message.is_empty() {
@@ -247,14 +282,7 @@ impl Results {
                 break;
             }
             self.journal.push(ConsoleLine {
-                level: match line.level {
-                    script::Level::Log => ConsoleLevel::Log,
-                    script::Level::Info => ConsoleLevel::Info,
-                    script::Level::Debug => ConsoleLevel::Debug,
-                    script::Level::Warn => ConsoleLevel::Warn,
-                    script::Level::Error => ConsoleLevel::Error,
-                    script::Level::Table => ConsoleLevel::Table,
-                },
+                level: level(line.level),
                 text: line.text.clone(),
             });
         }
@@ -288,12 +316,7 @@ impl Results {
 
 #[test]
 fn results_are_bounded_across_scripts() {
-    let mut results = Results {
-        lang: Lang::Fr,
-        checks: Vec::new(),
-        journal: Vec::new(),
-        bytes: 0,
-    };
+    let mut results = Results::new(Lang::Fr);
     for _ in 0..4 {
         results.add(Check {
             name: "x".repeat(1 << 19),
@@ -319,6 +342,7 @@ fn results_are_masked_with_what_the_exchange_revealed() {
         }],
         journal: vec![line("voici jeton-secret")],
         bytes: 0,
+        page: None,
     };
     let secrets = [iamapi_core::vault::Secret::new("jeton-secret")];
     let (checks, journal) = results.copied(&Redactor::new(&secrets));

@@ -17,6 +17,7 @@ mod child;
 mod chooser;
 mod modules;
 mod named;
+mod page;
 mod parent;
 mod place;
 mod relay;
@@ -28,6 +29,7 @@ mod wire;
 pub use child::serve_if_child;
 pub(crate) use chooser::{Chooser, Visit};
 pub(crate) use modules::mention;
+pub use page::Page;
 pub use parent::Runner;
 pub(crate) use relay::too_large;
 
@@ -66,7 +68,7 @@ pub(crate) fn valid_name(name: &str) -> bool {
             .all(|c| c.is_ascii_alphanumeric() || "-_.".contains(c))
 }
 
-fn cited(name: &str) -> String {
+pub(crate) fn cited(name: &str) -> String {
     let is_short = name.chars().nth(MAX_NAME).is_none();
     if is_short { name } else { "…" }.to_owned()
 }
@@ -231,6 +233,35 @@ pub struct Incoming {
     pub moved_to: Option<String>,
 }
 
+/// Ce qu'un script demande au bocal de la collection. Une adresse désigne les cookies qu'un envoi vers elle porterait.
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub enum CookieCall {
+    List { url: String },
+    Save { url: String, cookies: Vec<Cookie> },
+    Remove { url: String, name: String },
+    Empty { url: String },
+    Clear {},
+}
+
+/// Cookie lu ou écrit par un script, sous les noms de Bruno.
+#[derive(Clone, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase", default)]
+pub struct Cookie {
+    pub key: String,
+    pub value: String,
+    /// Sans point devant. `None` en écriture : l'hôte de l'adresse, et lui seul.
+    pub domain: Option<String>,
+    pub path: Option<String>,
+    pub secure: bool,
+    pub http_only: bool,
+    pub host_only: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub same_site: Option<String>,
+    /// En millisecondes depuis 1970. `None` : jusqu'à la fermeture de l'application.
+    pub expires: Option<i64>,
+}
+
 /// Ce qu'un script obtient de l'extérieur. Abandonner le futur doit arrêter l'envoi, comme pour [`crate::net::Client::send`].
 ///
 /// `request` vient d'un script, donc parfois d'un inconnu : c'est ici que se décide à quels hôtes il peut parler (D-SEC-07).
@@ -248,26 +279,48 @@ pub trait Host: Sync {
         std::future::ready(Ran::from(refused))
     }
 
+    /// Le script attend la réponse sans rendre la main. Peut poser une question.
+    fn cookies(&self, _call: CookieCall) -> impl Future<Output = Ran> + Send {
+        let refused = Err(Error::new(crate::error::Code::ScriptRestricted, []));
+        std::future::ready(Ran::from(refused))
+    }
+
+    /// Range cette valeur au coffre, à la place du secret que voit [`Job::variables`] sous ce nom, ou l'efface. Le script attend.
+    fn keep(&self, _name: String, _value: Option<Secret>) -> impl Future<Output = Ran> + Send {
+        let refused = Err(Error::new(crate::error::Code::ScriptRestricted, []));
+        std::future::ready(Ran::from(refused))
+    }
+
     /// Temps passé à attendre l'utilisateur, question en cours comprise. Il ne compte pas dans [`Job::timeout`].
     fn waited(&self) -> Duration {
         Duration::ZERO
     }
 }
 
-/// Ce que rapporte une requête jouée par `bru.runRequest`. Pas de `Debug`.
+/// Réponse à ce qu'un script demande.
+pub enum Answered {
+    Response(Incoming),
+    /// Un script de la requête appelée a demandé qu'elle ne parte pas.
+    Skipped,
+    /// Ceux qu'il lit, ou vient d'écrire.
+    Cookies(Vec<Cookie>),
+    /// Le secret est au coffre, ou n'y est plus.
+    Kept,
+}
+
+/// Ce que rapporte un envoi, une requête jouée par `bru.runRequest`, ou le bocal. Pas de `Debug`.
 pub struct Ran {
-    /// `None` : un de ses scripts a demandé qu'elle ne parte pas.
-    pub answer: Result<Option<Incoming>>,
+    pub answer: Result<Answered>,
     /// Ce que ses scripts ont changé parmi les variables que voit le script appelant.
     pub changes: Vec<Change>,
-    /// Ce que sa réponse et ses variables peuvent répéter.
+    /// Ce que la réponse et ces variables peuvent répéter.
     pub secrets: Vec<Secret>,
 }
 
 impl From<Result<Incoming>> for Ran {
     fn from(answer: Result<Incoming>) -> Self {
         Self {
-            answer: answer.map(Some),
+            answer: answer.map(Answered::Response),
             changes: Vec::new(),
             secrets: Vec::new(),
         }
@@ -292,6 +345,8 @@ pub struct Outcome {
     pub request: Changes,
     /// Corps que `res.setBody` met à la place de celui reçu.
     pub body: Option<Value>,
+    /// Page à montrer, au lieu de celle d'un script d'avant.
+    pub page: Option<Page>,
     /// Modules de la collection qu'il a chargés : leur place, et leur texte.
     pub(crate) modules: Vec<(RelPath, String)>,
 }

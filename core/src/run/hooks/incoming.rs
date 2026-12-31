@@ -57,10 +57,15 @@ impl Hooks {
     /// La requête telle qu'elle est partie, avec les secrets qu'elle porte : une clé du `.env` par exemple, lue après les scripts d'avant.
     fn sent(&mut self, resolved: &Resolved, exchange: &Exchange) {
         let auth = resolved.auth.as_ref();
-        self.saw_secret |= resolved.has_secret || auth.is_some_and(|one| one.kind == "oauth2");
-        self.known.extend_from_slice(&resolved.secrets);
-        self.job.secrets.extend_from_slice(&resolved.secrets);
-        self.job.secrets.extend(exchange.cookies());
+        // Partis ou reçus, les scripts lisent ces cookies dans les en-têtes.
+        let cookies = exchange.cookies();
+        self.saw_secret |= resolved.has_secret
+            || auth.is_some_and(|one| one.kind == "oauth2")
+            || !cookies.is_empty();
+        for found in [&resolved.secrets, &cookies] {
+            self.known.extend_from_slice(found);
+            self.job.secrets.extend_from_slice(found);
+        }
         let request = &mut self.job.request;
         request.url.clone_from(&resolved.url);
         request.method.clone_from(&resolved.method);

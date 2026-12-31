@@ -3,6 +3,7 @@
 
 mod edited;
 mod received;
+mod scripted;
 mod sent;
 
 use super::*;

@@ -6,7 +6,7 @@ use crate::request::Recipient;
 use crate::store::RelPath;
 use crate::vars::Origin;
 
-/// Place d'un envoi que des scripts ont préparé après avoir reçu un secret. Aucun nom : ils ont pu mettre n'importe lequel n'importe où.
+/// Place d'un envoi que des scripts ont préparé, ou choisi, après avoir reçu un secret. Aucun nom : ils ont pu mettre n'importe lequel n'importe où.
 pub const SCRIPTS: &str = "scripts";
 
 /// Un secret du coffre, à la place que [`super::Source::secret`] lui connaît, et un serveur qui le recevrait.

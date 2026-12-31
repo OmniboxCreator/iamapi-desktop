@@ -1,12 +1,24 @@
 <script lang="ts">
+  import Banner from '../components/Banner.svelte'
+  import Button from '../components/Button.svelte'
   import Icon from '../components/Icon.svelte'
-  import type { Check, ConsoleLine } from '../lib/api'
+  import type { Exchange } from '../lib/api'
   import { t } from '../lib/i18n.svelte'
+  import { useWorkspace } from '../lib/state/context'
 
-  let { checks, journal }: { checks: Array<Check>; journal: Array<ConsoleLine> } = $props()
+  let { exchange }: { exchange: Exchange } = $props()
+  const ws = useWorkspace()
+  const { checks, journal } = $derived(exchange)
+  const open = () => ws.attempt(ws.api.responseOpenPage({ response: exchange.response }))
 </script>
 
 <div class="scroll" id="response-panel" role="tabpanel" aria-labelledby="response-checks" tabindex="0">
+  {#if exchange.page}
+    <Banner icon="none">
+      {t('ui.scripts.page')}
+      {#snippet actions()}<Button variant="quiet" onclick={open}>{t('ui.scripts.open_page')}</Button>{/snippet}
+    </Banner>
+  {/if}
   {#if checks.length}
     <ul aria-label={t('ui.scripts.results')}>
       {#each checks as { name, failure }, i (i)}

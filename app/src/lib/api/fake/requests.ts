@@ -291,6 +291,7 @@ export const sendCommands = (core: Core) =>
       return {
         ...exchange(id, masked, given, active, sentAt, isInsecure && core.scenario === 'certificate'),
         ...route(core, masked),
+        page: scripts && core.options.has('checks'),
         journal: scripts && core.options.has('checks') ? [
           { level: 'log', text: 'jeton demandé' },
           { level: 'warn', text: 'il expire bientôt' },
@@ -335,6 +336,7 @@ export const responseCommands = (core: Core) =>
       return true
     },
     responseOpenHtml: unavailable,
+    responseOpenPage: unavailable,
     async responseRevealHeaders({ response: id }) {
       return received(core.response(id)).map((header) => ({ ...header, masked: false, value: header.masked ? 'session=8c1f; Path=/; HttpOnly; Secure' : header.value }))
     },
@@ -366,7 +368,7 @@ function route({ options }: Core, { proxy, proxyByScript }: ReturnType<typeof pr
   return { proxy: 'proxy.interne.example:3128', proxySource: 'script', scriptSkipped: null }
 }
 
-function exchange(id: string, sent: ReturnType<typeof preview>, given: Answer, environment: Exchange['environment'], sentAt: number, isInsecure: boolean): Omit<Exchange, 'proxy' | 'proxySource' | 'scriptSkipped' | 'proxySetAside' | 'checks' | 'journal'> {
+function exchange(id: string, sent: ReturnType<typeof preview>, given: Answer, environment: Exchange['environment'], sentAt: number, isInsecure: boolean): Omit<Exchange, 'proxy' | 'proxySource' | 'scriptSkipped' | 'proxySetAside' | 'checks' | 'journal' | 'page'> {
   const isPlain = sent.address.startsWith('http:')
   const [dns, connect, tls, send, wait, download] = given.phases
   const size = given.size ?? new TextEncoder().encode(given.body).length

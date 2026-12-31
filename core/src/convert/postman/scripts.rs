@@ -10,7 +10,7 @@ mod rules;
 mod secrets;
 mod tokens;
 
-use super::{Hider, TESTS, text};
+use super::{Hider, TESTS, text, vault};
 use crate::error::{Code, Error};
 use crate::model::{Script, ScriptType};
 use serde_json::Value;
@@ -89,9 +89,8 @@ pub(super) fn adapt(
         let is_after = event.name == TESTS;
         let (code, reasons) =
             translate(event.name, text(&row["code"]), is_after, request_id, hider);
-        let runs = reasons
-            .iter()
-            .all(|one| one.code == Code::ImportScriptVault);
+        let is_told = [Code::ImportScriptVault, Code::ImportVaultComputed];
+        let runs = reasons.iter().all(|one| is_told.contains(&one.code));
         row["code"] = match runs && !event.is_disabled {
             true => code,
             false => commented(&code),
@@ -132,6 +131,10 @@ fn translate(
         return unreadable(code, name);
     };
     let translation = calls::Translator::new(&code, &source, is_after, request_id).run();
+    if translation.vault.contains(&None) {
+        reasons.push(Error::new(Code::ImportVaultComputed, [name.clone()]));
+    }
+    hider.vault.extend(translation.vault.into_iter().flatten());
     if translation.unknown.is_empty() {
         return (translation.code, reasons);
     }

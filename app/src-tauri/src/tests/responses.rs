@@ -19,8 +19,8 @@ use std::fs;
 use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::sync::Arc;
 use std::sync::atomic::Ordering::Relaxed;
+use std::sync::{Arc, OnceLock};
 use std::thread;
 use std::time::Duration;
 use tauri::async_runtime::block_on;
@@ -93,6 +93,7 @@ pub(super) fn received(shell: &Shell, path: &str, headers: &str, body: &[u8]) ->
         exchange,
         redactor,
         kind,
+        page: OnceLock::new(),
     }
 }
 
@@ -668,7 +669,8 @@ fn an_image_is_served_by_what_it_is_and_a_page_once_masked() {
 /// La page n'a droit qu'à elle-même, et rien de ce schéma ne s'interprète autrement qu'annoncé.
 #[test]
 fn what_the_scheme_serves_is_locked() {
-    let answer = sandbox::answer(Some(("text/html; charset=utf-8", b"<p>".to_vec())));
+    let page = || Some(("text/html; charset=utf-8", b"<p>".to_vec()));
+    let answer = sandbox::answer(page(), false);
     let header = |name: &str| answer.headers()[name].to_str().unwrap();
     assert_eq!(
         header("content-security-policy"),
@@ -678,7 +680,8 @@ fn what_the_scheme_serves_is_locked() {
     assert_eq!(header("x-content-type-options"), "nosniff");
     assert_eq!(header("cache-control"), "no-store");
     assert_eq!(answer.body(), b"<p>");
-    let nothing = sandbox::answer(None);
+    assert!(!answer.headers().contains_key("access-control-allow-origin"));
+    let nothing = sandbox::answer(None, false);
     assert!(nothing.status() == 404 && nothing.body().is_empty());
 }
 

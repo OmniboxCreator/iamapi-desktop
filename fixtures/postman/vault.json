@@ -1,0 +1,74 @@
+{
+  "info": {
+    "name": "Coffre",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "let token = await pm.vault.get('token');",
+          "if (!token) {",
+          "  const secret = await pm.vault.get('client secret');",
+          "  const answer = await pm.sendRequest({",
+          "    url: 'http://openam.test/openam/oauth2/access_token', method: 'POST',",
+          "    body: { mode: 'raw', raw: `grant_type=client_credentials&client_secret=${secret}` },",
+          "  });",
+          "  await pm.vault.set('token', answer.json().access_token);",
+          "  console.log('nouveau jeton');",
+          "}"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "Comptes",
+      "request": {
+        "method": "GET",
+        "url": "http://api.test/comptes",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{vault:token}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('compte lu', () => pm.expect(pm.response.json().compte).to.eql('ada'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Oublier",
+      "request": {
+        "method": "GET",
+        "url": "http://api.test/oublier"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "await pm.vault.unset('token');"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

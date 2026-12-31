@@ -1,16 +1,17 @@
 //! Environnement, ou variables globales : les deux exports ont la même forme.
 
 use super::{
-    Hider, Import, ImportKind, Mask, Notes, check_secrets, cite, declare, name, note, note_dynamic,
-    redeclared, variables,
+    Hider, Import, ImportKind, Mask, Notes, check_secrets, cite, declare, name, names_of, note,
+    note_dynamic, redeclared, variables, vault_names,
 };
-use crate::error::Result;
+use crate::error::{Code, Result};
 use crate::model::Environment;
 use crate::yaml;
 use serde_json::{Value, json};
-use std::collections::HashSet;
+use std::collections::{BTreeSet, HashSet};
 
-pub(super) fn read(source: &Value) -> Result<Import> {
+/// `vault` : ces secrets se déclarent dans la collection, qui les lit aussi ; ici, ils cacheraient leur valeur.
+pub(super) fn read(source: &Value, vault: BTreeSet<String>) -> Result<Import> {
     let mut taken = HashSet::new();
     cite(source, &mut taken);
     let mut hider = Hider::new(&taken);
@@ -45,7 +46,7 @@ pub(super) fn read(source: &Value) -> Result<Import> {
     }
     let secrets = hider.found;
     let mut file = json!({ "request": { "variables": value["variables"].take() } });
-    declare(&mut file, "request", &secrets);
+    declare(&mut file, "request", names_of(&secrets));
     value["variables"] = file["request"]["variables"].take();
     if value["variables"].is_null() {
         value["variables"] = Value::Array(Vec::new());
@@ -54,6 +55,8 @@ pub(super) fn read(source: &Value) -> Result<Import> {
     top.value = value;
     top.secrets = secrets;
     top.reasons = notes.list;
+    top.reasons
+        .extend(vault_names(Code::ImportVaultCited, &vault));
     entries.insert(0, top);
     Ok(Import::new(ImportKind::PostmanEnvironment, 0, entries))
 }

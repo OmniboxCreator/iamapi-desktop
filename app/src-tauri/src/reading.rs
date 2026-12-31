@@ -241,7 +241,7 @@ impl<'a> Reading<'a> {
     }
 
     /// Portée au coffre, `run` ne connaissant pas le document ouvert.
-    fn scope(&self, scope: &str) -> String {
+    pub fn scope(&self, scope: &str) -> String {
         match scope {
             run::DRAFT => format!("draft/{}", self.doc.0),
             scope => scope.to_owned(),
@@ -258,6 +258,12 @@ impl<'a> Reading<'a> {
     ) -> Option<Place> {
         let scope = self.scope(scope);
         self.unsaved(&scope).place(&scope, name, is_kept)
+    }
+
+    /// Même chose pour y écrire : sans valeur encore, elle aura la sienne sous son nom.
+    pub fn aim(&self, (scope, name): Place, is_kept: impl Fn(&Place) -> bool) -> Place {
+        let known = self.place(&scope, &name, is_kept);
+        known.unwrap_or_else(|| (self.scope(&scope), name))
     }
 
     /// Aucun document ouvert n'a cette portée : rien.

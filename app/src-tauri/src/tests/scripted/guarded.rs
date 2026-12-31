@@ -206,16 +206,18 @@ fn two_sends_at_once_ask_about_a_server_once() {
     let (shell, other) = (Arc::clone(&bench.shell), Arc::clone(&space));
     let second = move || {
         std::thread::spawn(move || {
-            let agreed = shell.agree_script_server(&other, false, "http://a.test");
+            let agreed =
+                shell.agree_script_server(&other, "ui.scripts.server_question", "http://a.test");
             told.send(agreed.unwrap()).unwrap();
         });
         // Le temps que l'autre arrive jusqu'à la question.
         std::thread::sleep(std::time::Duration::from_millis(200));
     };
     *bench.desk.meanwhile.lock().unwrap() = Some(Box::new(second));
-    let first = bench
-        .shell
-        .agree_script_server(&space, false, "http://a.test");
+    let first =
+        bench
+            .shell
+            .agree_script_server(&space, "ui.scripts.server_question", "http://a.test");
     assert!(first.unwrap() && answer.recv().unwrap());
     assert_eq!(questions(&bench).len(), 1);
 }

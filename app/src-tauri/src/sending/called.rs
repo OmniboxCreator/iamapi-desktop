@@ -159,6 +159,7 @@ impl Shell {
             exchange,
             redactor: redactor(secrets),
             kind: view::BodyKind::Text,
+            page: OnceLock::new(),
         };
         let mut hooks: Option<Hooks> = None;
         if let Some(mut scripts) = scripts {

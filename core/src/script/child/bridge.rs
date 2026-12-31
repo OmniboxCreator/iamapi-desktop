@@ -2,7 +2,7 @@
 
 use super::super::report::{protocol, too_large, too_many_tests};
 use super::super::wire::{Answer, FROM_CHILD, FromChild, Reply, Task, Thrown, Written};
-use super::super::{Level, MAX_JOURNAL, MAX_LINES, MAX_PENDING, Outgoing};
+use super::super::{Cookie, CookieCall, Level, MAX_JOURNAL, MAX_LINES, MAX_PENDING, Outgoing};
 use super::engine::thrown;
 use super::variables::Variables;
 use super::{Event, Link};
@@ -157,16 +157,18 @@ impl Bridge {
         message: impl FnOnce(u32) -> FromChild,
     ) -> Result<u32> {
         let id = self.open(ctx)?;
-        if self.waits.borrow().sends.values().sum::<usize>() + size > FROM_CHILD {
-            return Err(self.refuse(ctx, &too_large()));
-        }
+        self.check_room(ctx, size)?;
         self.tell(ctx, &message(id))?;
         self.waits.borrow_mut().sends.insert(id, size);
         Ok(id)
     }
 
-    pub fn cookie(&self, ctx: &Ctx<'_>, value: String) -> Result<()> {
-        self.tell(ctx, &FromChild::Cookie(value))
+    fn check_room(&self, ctx: &Ctx<'_>, size: usize) -> Result<()> {
+        let pending: usize = self.waits.borrow().sends.values().sum();
+        match pending + size <= FROM_CHILD {
+            true => Ok(()),
+            false => Err(self.refuse(ctx, &too_large())),
+        }
     }
 
     fn tell(&self, ctx: &Ctx<'_>, message: &FromChild) -> Result<()> {
@@ -179,11 +181,42 @@ impl Bridge {
     /// Module de la collection, attendu sans rendre la main au script : `require` est synchrone.
     pub fn module(&self, ctx: &Ctx<'_>, from: String, name: String) -> Result<(String, String)> {
         let id = self.open(ctx)?;
-        self.tell(ctx, &FromChild::Module { id, from, name })?;
-        match self.link.answer(self.run, id) {
-            Some(Reply::Module { path, text }) => Ok((path, text)),
-            Some(Reply::Refused { text, .. }) => Err(Exception::throw_message(ctx, &text)),
+        match self.ask(ctx, id, &FromChild::Module { id, from, name })? {
+            Reply::Module { path, text } => Ok((path, text)),
             _ => Err(self.refuse(ctx, &protocol())),
+        }
+    }
+
+    /// Le bocal, attendu de même : une lecture est synchrone chez Bruno, et ce qui vient d'être écrit s'y voit aussitôt.
+    pub fn cookies(&self, ctx: &Ctx<'_>, call: CookieCall) -> Result<Vec<Cookie>> {
+        let id = self.open(ctx)?;
+        self.check_room(ctx, call.size())?;
+        match self.ask(ctx, id, &FromChild::Cookies { id, call })? {
+            Reply::Cookies(cookies) => Ok(cookies),
+            _ => Err(self.refuse(ctx, &protocol())),
+        }
+    }
+
+    /// Le secret est rangé quand cette fonction rend la main, et se lit aussitôt.
+    pub fn keep(&self, ctx: &Ctx<'_>, name: String, value: Option<String>) -> Result<()> {
+        let id = self.open(ctx)?;
+        self.check_room(ctx, name.len() + value.as_ref().map_or(0, String::len))?;
+        match self.ask(ctx, id, &FromChild::Keep { id, name, value })? {
+            Reply::Kept => Ok(()),
+            _ => Err(self.refuse(ctx, &protocol())),
+        }
+    }
+
+    /// Réponse à cette demande, attendue sur place. Un refus devient une exception.
+    fn ask(&self, ctx: &Ctx<'_>, id: u32, question: &FromChild) -> Result<Reply> {
+        self.tell(ctx, question)?;
+        let Some(answer) = self.link.answer(self.run, id) else {
+            return Err(self.refuse(ctx, &protocol()));
+        };
+        self.variables().receive(answer.variables);
+        match answer.reply {
+            Reply::Refused { text, .. } => Err(Exception::throw_message(ctx, &text)),
+            reply => Ok(reply),
         }
     }
 

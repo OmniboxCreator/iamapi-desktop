@@ -362,7 +362,7 @@ impl Loader<'_> {
         }
         let vars = vars::from_model(variables, |name| self.secret(scope, name));
         let first = self.inputs.variables.len();
-        self.inputs.declare(&origin, variables, &vars);
+        self.inputs.declare(&origin, scope, variables, &vars);
         if self.vault.borrow().is_some() {
             for (rank, variable) in model::active(variables).enumerate() {
                 if let VariableContent::Secret(kind) = variable.content {

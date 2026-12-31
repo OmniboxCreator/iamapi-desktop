@@ -1,7 +1,7 @@
 //! Où les scripts d'un envoi peuvent parler. La question est posée par le système pendant que le script attend, une par serveur, et
 //! retenue avec la collection.
 
-use super::{Journey, Outgoing, Ticket, shown_proxy};
+use super::{Journey, Order, Outgoing, Ticket, shown_proxy};
 use crate::api::*;
 use crate::collections::Space;
 use crate::shell::{Shell, hold};
@@ -9,12 +9,13 @@ use crate::writes::SAFE;
 use iamapi_core::error::{Code, Error, Result as CoreResult};
 use iamapi_core::net::Client;
 use iamapi_core::request::{Defaults, Proxy};
-use iamapi_core::run::{Agreed, Call, Consent, Errand, Outside, Played, Reached};
+use iamapi_core::run::{Agreed, Call, Consent, Errand, Outside, Played, Reached, Rewrite};
 use iamapi_core::vault::Redactor;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tokio::task::spawn_blocking;
 use url::Url;
+use uuid::Uuid;
 
 /// Ce que l'application prête aux scripts d'un envoi.
 pub struct Loan {
@@ -26,6 +27,9 @@ pub struct Loan {
 pub struct Asking {
     pub(super) shell: Arc<Shell>,
     pub space: Arc<Space>,
+    doc: DocId,
+    /// L'accord de jouer ces scripts.
+    granted: Uuid,
     pub(super) ticket: Arc<Ticket>,
     pub(super) journey: Arc<Journey>,
     /// Celui de l'envoi. Une requête appelée joue sous le même, quoi que montre l'écran entre-temps.
@@ -50,12 +54,12 @@ struct Clock {
 }
 
 impl Loan {
-    pub fn new(
+    pub(super) fn new(
         shell: &Arc<Shell>,
         space: &Arc<Space>,
         outgoing: &Outgoing,
-        ticket: &Arc<Ticket>,
-        journey: Arc<Journey>,
+        (order, granted): (&Order, Uuid),
+        (ticket, journey): (&Arc<Ticket>, Arc<Journey>),
     ) -> Result<Self, Failure> {
         let subject = &outgoing.subject;
         let environment = subject.environment.as_ref();
@@ -66,6 +70,8 @@ impl Loan {
             asking: Asking {
                 shell: Arc::clone(shell),
                 space: Arc::clone(space),
+                doc: order.doc.clone(),
+                granted,
                 ticket: Arc::clone(ticket),
                 journey,
                 environment: subject.environment.clone(),
@@ -92,6 +98,9 @@ impl Loan {
         }
     }
 }
+
+/// Question posée pour ce que des scripts envoient eux-mêmes.
+const SCRIPT: &str = "ui.scripts.server_question";
 
 impl Consent for Asking {
     async fn agree(&self, call: Call<'_>) -> CoreResult<Agreed> {
@@ -125,7 +134,7 @@ impl Consent for Asking {
             // Tiré d'un secret, il ne se montre pas : on n'accepte pas ce qu'on ne voit pas.
             let is_seen = server == shown;
             let asked =
-                self.ask(move |shell, space| shell.agree_script_server(space, false, &server));
+                self.ask(move |shell, space| shell.agree_script_server(space, SCRIPT, &server));
             if !is_seen || !asked.await {
                 let failure = Failure::ui("ui.scripts.server_refused").with("server", shown);
                 self.refuse(failure);
@@ -140,6 +149,27 @@ impl Consent for Asking {
 
     async fn play(&self, errand: Errand) -> Played {
         self.call(errand).await
+    }
+
+    async fn rewrite(&self, secret: Rewrite) -> CoreResult<()> {
+        let _turn = self.turn.lock().await;
+        let name = secret.name.clone();
+        let refused = Error::new(Code::ScriptSecretRefused, [("name", name.clone())]);
+        if self.refusal().is_some() {
+            return Err(refused);
+        }
+        let own = (self.doc.clone(), self.granted);
+        let asked = self
+            .asked(move |shell, space| shell.rewrite_secret(space, (&own.0, own.1), secret))
+            .await;
+        let failure = match asked {
+            Ok(true) => return Ok(()),
+            Ok(false) => Failure::ui("ui.scripts.secret_refused").with("secret", name),
+            // Le coffre n'a pas voulu : c'est lui qui dit pourquoi, et rien ne part sans ce que le script croyait rangé.
+            Err(failure) => failure,
+        };
+        self.refuse(failure);
+        Err(refused)
     }
 
     fn waited(&self) -> Duration {
@@ -169,6 +199,13 @@ impl Asking {
         &self,
         question: impl FnOnce(&Shell, &Space) -> Result<bool, Failure> + Send + 'static,
     ) -> bool {
+        matches!(self.asked(question).await, Ok(true))
+    }
+
+    async fn asked(
+        &self,
+        question: impl FnOnce(&Shell, &Space) -> Result<bool, Failure> + Send + 'static,
+    ) -> Result<bool, Failure> {
         hold(&self.clock).since = Some(Instant::now());
         let (shell, space) = (Arc::clone(&self.shell), Arc::clone(&self.space));
         let answer = spawn_blocking(move || question(&shell, &space)).await;
@@ -176,7 +213,7 @@ impl Asking {
         if let Some(since) = clock.since.take() {
             clock.past += since.elapsed();
         }
-        matches!(answer, Ok(Ok(true)))
+        answer.unwrap_or_else(|_| Err(Failure::ui("ui.cancelled")))
     }
 
     fn unchecked_at(&self, address: &str) -> Option<crate::db::Server> {
