@@ -19,10 +19,10 @@
 <main><header>
 <h1>Le client API qui demande avant d’envoyer un secret ailleurs</h1>
 <p>Envoyez des requêtes HTTP, ajoutez des scripts, testez les réponses et gardez tout en fichiers YAML lisibles, à côté de votre code. Libre et gratuit, pour Windows et Linux.</p>
-<a class="button" href="https://github.com/OmniboxCreator/iamapi-desktop/releases/download/v0.4.0/IamApi-0.4.0-windows-x64.exe">Télécharger pour Windows x64</a><div class="downloads"><a href="https://github.com/OmniboxCreator/iamapi-desktop/releases/download/v0.4.0/IamApi-0.4.0-linux-x64.deb">Ubuntu 24.04 x64 (.deb)</a>
-<a href="https://github.com/OmniboxCreator/iamapi-desktop/releases/download/v0.4.0/IamApi-0.4.0-linux-x64.tar.gz">Linux x64 (.tar.gz)</a>
+<a class="button" href="https://github.com/OmniboxCreator/iamapi-desktop/releases/download/v0.5.0/IamApi-0.5.0-windows-x64.exe">Télécharger pour Windows x64</a><div class="downloads"><a href="https://github.com/OmniboxCreator/iamapi-desktop/releases/download/v0.5.0/IamApi-0.5.0-linux-x64.deb">Ubuntu 24.04 x64 (.deb)</a>
+<a href="https://github.com/OmniboxCreator/iamapi-desktop/releases/download/v0.5.0/IamApi-0.5.0-linux-x64.tar.gz">Linux x64 (.tar.gz)</a>
 <a href="https://github.com/OmniboxCreator/iamapi-desktop/blob/main/docs/install.md#français">Guide d’installation</a></div>
-<aside>v0.4.0 · Préversion non signée · WebView2 sous Windows · Utilisez des données de test. <a href="https://github.com/OmniboxCreator/iamapi-desktop/releases/tag/v0.4.0">Notes de version et SHA-256</a></aside>
+<aside>v0.5.0 · Préversion non signée · WebView2 sous Windows · Utilisez des données de test. <a href="https://github.com/OmniboxCreator/iamapi-desktop/releases/tag/v0.5.0">Notes de version et SHA-256</a></aside>
 <figure><a href="images/request-fr.webp"><img src="images/request-fr.webp" width="1920" height="1140" alt="Une requête POST avec son corps JSON à gauche et la réponse 201 Created à droite, dans l’environnement Recette" fetchpriority="high"></a><figcaption>La requête et la réponse côte à côte. Données de démonstration.</figcaption></figure>
 <dl class="facts"><div><dt>Aucun compte</dt><dd>Ouvrez l’application et envoyez. Rien à créer avant.</dd></div><div><dt>Aucune télémétrie</dt><dd>Pas de statistiques d’usage. Les mises à jour se vérifient seulement sur votre clic.</dd></div><div><dt>Rien de payant</dt><dd>Toutes les fonctions sont gratuites, au travail aussi. Licence MIT.</dd></div><div><dt>Un seul fichier</dt><dd>Portable sous Windows, sans droits d’administrateur.</dd></div></dl>
 </header>
@@ -48,42 +48,49 @@
 <ul><li>Ajoutez une vérification sans code : 28 opérateurs, par exemple <code>res.status</code> <code>eq</code> <code>200</code>.</li><li>Jouez une autre requête de la collection avec <code>bru.runRequest</code>.</li><li>Les scripts tournent dans un processus à part. S’il bloque ou plante, l’application continue.</li><li>Si un script a changé hors de l’application, IamApi demande avant de le rejouer.</li></ul></div>
 <figure><a href="images/scripts-fr.webp"><img src="images/scripts-fr.webp" width="1161" height="960" alt="Un script qui demande un jeton, au-dessus de trois vérifications réussies et du journal du script" loading="lazy"></a></figure></section>
 
-<section class="show"><figure><pre tabindex="0"><code style="color:inherit"><del>-pm.test("Status code is 200", function () {
+<section class="show"><figure><a href="images/run-fr.webp"><img src="images/run-fr.webp" width="1516" height="666" alt="À gauche les dix requêtes à exécuter, à droite le bilan, avec deux échecs et une réponse 404 qu’aucun test ne vérifie" loading="lazy"></a></figure>
+<div><h2>Jouez toute une collection, à l’écran ou en CI</h2>
+<p>Choisissez les requêtes et leur ordre, donnez un fichier CSV ou JSON s’il en faut un, et lisez le bilan au fur et à mesure. La commande <code>iamapi-cli</code> joue la même collection dans votre chaîne d’intégration.</p>
+<ul><li>Une réponse 404 qu’aucun test ne vérifie est signalée, et non comptée en silence comme une réussite.</li><li>Rapports HTML, JUnit et JSON, où les secrets connus sont masqués.</li><li>Dans un environnement protégé, une seule question cite les requêtes qui écrivent.</li></ul>
+<p><a href="docs/fr/collections/run.html">Exécuter une collection</a> · <a href="docs/fr/help/continuous-integration.html">Intégration continue</a></p></div></section>
+
+<section class="show"><div><h2>Reprenez votre travail Postman, scripts compris</h2>
+<p>Importez une collection ou un environnement. IamApi traduit les appels <code>pm.*</code> pris en charge et range les valeurs secrètes au coffre.</p>
+<ul><li>Avant toute écriture, un rapport liste ce qui est repris en entier, en partie ou laissé de côté.</li><li>Un script impossible à traduire reste en commentaire, avec la raison.</li><li>Vous pouvez annuler l’import depuis ce rapport, jusqu’au suivant ou à la fermeture d’IamApi.</li></ul>
+<p><a href="migration.html">Venir de Postman, Bruno ou Insomnia</a></p></div>
+<figure><pre tabindex="0"><code style="color:inherit"><del>-pm.test("Status code is 200", function () {
 -    pm.response.to.have.status(200);
 -});</del><ins>+test("Status code is 200", function () {
 +    expect(res.getStatus()).to.equal(200);
-+});</ins></code></pre><figcaption>Un test Postman avant et après l’import.</figcaption></figure>
-<div><h2>Reprenez votre travail Postman, scripts compris</h2>
-<p>Importez une collection ou un environnement. IamApi traduit les appels <code>pm.*</code> pris en charge et range les valeurs secrètes au coffre.</p>
-<ul><li>Avant toute écriture, un rapport liste ce qui est repris en entier, en partie ou laissé de côté.</li><li>Un script impossible à traduire reste en commentaire, avec la raison.</li><li>Vous pouvez annuler l’import depuis ce rapport, jusqu’au suivant ou à la fermeture d’IamApi.</li></ul>
-<p><a href="migration.html">Venir de Postman, Bruno ou Insomnia</a></p></div></section>
++});</ins></code></pre><figcaption>Un test Postman avant et après l’import.</figcaption></figure></section>
 
-<section class="show"><div><h2>La production se voit</h2>
+<section class="show"><figure><a href="images/production-fr.webp"><img src="images/production-fr.webp" width="1350" height="705" alt="Fenêtre rouge en environnement Production, avec la question Écrire en production ?" loading="lazy"></a></figure>
+<div><h2>La production se voit</h2>
 <p>Protégez un environnement. La fenêtre change de couleur, et chaque requête qui écrit montre son adresse réelle et attend votre réponse.</p>
-<ul><li>La touche Entrée annule par défaut.</li><li>Les écritures envoyées par un script se confirment aussi.</li></ul></div>
-<figure><a href="images/production-fr.webp"><img src="images/production-fr.webp" width="1350" height="705" alt="Fenêtre rouge en environnement Production, avec la question Écrire en production ?" loading="lazy"></a></figure></section>
+<ul><li>La touche Entrée annule par défaut.</li><li>Les écritures envoyées par un script se confirment aussi.</li></ul></div></section>
 
-<section class="show"><figure><a href="images/timeline-fr.webp"><img src="images/timeline-fr.webp" width="758" height="840" alt="Chronologie d’une requête : DNS, connexion, TLS, envoi, attente du serveur, téléchargement" loading="lazy"></a></figure>
-<div><h2>Voyez ce qui est vraiment parti, et où passe le temps</h2>
+<section class="show"><div><h2>Voyez ce qui est vraiment parti, et où passe le temps</h2>
 <p>La chronologie montre chaque étape, du DNS au téléchargement, avec le certificat, le proxy employé et les en-têtes exacts envoyés. Les secrets y sont masqués.</p>
-<ul><li>Quand une requête échoue, vous voyez à quelle étape et pourquoi.</li><li>Une grosse réponse se lit depuis le disque, sans être chargée entière dans la fenêtre.</li></ul></div></section>
+<ul><li>Quand une requête échoue, vous voyez à quelle étape et pourquoi.</li><li>Une grosse réponse se lit depuis le disque, sans être chargée entière dans la fenêtre.</li></ul></div>
+<figure><a href="images/timeline-fr.webp"><img src="images/timeline-fr.webp" width="758" height="840" alt="Chronologie d’une requête : DNS, connexion, TLS, envoi, attente du serveur, téléchargement" loading="lazy"></a></figure></section>
 </div>
 
 <section id="all"><h2>Tout cela est dans le téléchargement</h2>
 <dl class="all">
 <div><dt>Requêtes</dt><dd>HTTP/1.1 et HTTP/2, les sept méthodes usuelles. JSON, XML, texte, formulaire, multipart et fichiers. Collez une commande cURL pour commencer.</dd></div>
 <div><dt>Authentification</dt><dd>Bearer, Basic, clé d’API, Digest, OAuth 2.0 avec PKCE, OAuth 1.0, AWS v4, WSSE, Akamai EdgeGrid, NTLM et Kerberos.</dd></div>
-<div><dt>Réseaux d’entreprise</dt><dd>Proxy du système, script PAC et, sous Windows, détection automatique. Certificats clients et autorités ajoutées. Session Windows ouverte pour NTLM et Kerberos. Les essais sur de vrais réseaux d’entreprise sont encore en cours.</dd></div>
+<div><dt>Réseaux d’entreprise</dt><dd>Proxy du système, script PAC et, sous Windows, détection automatique. Certificats clients et autorités ajoutées. Session Windows ouverte pour NTLM et Kerberos. Essayés sur un domaine Windows de test, pas encore sur un vrai réseau d’entreprise.</dd></div>
 <div><dt>Secrets</dt><dd>Coffre chiffré, dont la clé est dans le trousseau du système ou derrière une phrase de passe. Fichiers <code>.env</code>, clé par clé, avec votre accord.</dd></div>
 <div><dt>Variables</dt><dd>Environnements qui héritent l’un de l’autre, variables de dossier et de collection, valeurs générées ou demandées à l’envoi.</dd></div>
 <div><dt>Réponses</dt><dd>Mises en forme ou brutes, avec recherche et repli. Aperçu HTML dans une fenêtre isolée. Enregistrement à l’octet près.</dd></div>
 <div><dt>Cookies</dt><dd>Un bocal par collection, visible et modifiable. Les scripts le lisent et l’écrivent.</dd></div>
+<div><dt>Collections entières</dt><dd>Exécuter un dossier ou une collection dans l’ordre, avec étiquettes, délais, données CSV ou JSON et itérations de front. Rapports HTML, JUnit et JSON. Une commande à part fait de même <a href="docs/fr/help/continuous-integration.html">en intégration continue</a>.</dd></div>
 <div><dt>Pages des scripts</dt><dd>Tableaux et graphiques faits avec <code>bru.visualize</code> ou <code>pm.visualizer</code>, dans leur propre fenêtre isolée.</dd></div>
 <div><dt>Au quotidien</dt><dd>Raccourcis clavier partout, recherche générale avec Ctrl K, thèmes sombre et clair, zoom, français et anglais.</dd></div>
 </dl></section>
 
 <section id="compare"><h2>Face aux autres outils</h2>
-<p>Prenez un autre outil aujourd’hui s’il vous faut GraphQL, gRPC, WebSocket ou l’exécution de collections entières. Prenez IamApi si vos requêtes portent de vrais identifiants, traversent un réseau d’entreprise ou se relisent dans Git. <a href="alternative-postman.html">Remplacer Postman : ce qui change, ce qui manque</a></p>
+<p>Prenez un autre outil aujourd’hui s’il vous faut GraphQL, gRPC ou WebSocket. Prenez IamApi si vos requêtes portent de vrais identifiants, traversent un réseau d’entreprise ou se relisent dans Git. <a href="alternative-postman.html">Remplacer Postman : ce qui change, ce qui manque</a></p>
 <div class="table" tabindex="0" role="region" aria-label="Comparaison de clients API"><table>
 <thead><tr><td></td><th scope="col">IamApi</th><th scope="col">Postman</th><th scope="col">Bruno</th><th scope="col">Insomnia</th><th scope="col">Yaak</th></tr></thead>
 <tbody>
@@ -92,20 +99,19 @@
 <tr><th scope="row">Statistiques d’usage</th><td>Aucune</td><td>Voir sa <a href="https://privacy.postman.com/policies/">politique de confidentialité</a></td><td><a href="https://docs.usebruno.com/get-started/configure/settings">Actives au départ</a>, désactivables</td><td><a href="https://developer.konghq.com/insomnia/collected-data/">Désactivables</a></td><td><a href="https://yaak.app/docs/getting-started/security-and-privacy">Aucune</a></td></tr>
 <tr><th scope="row">Fichiers dans votre dépôt Git</th><td>Oui, YAML</td><td><a href="https://learning.postman.com/docs/use/native-git/overview">Oui</a></td><td><a href="https://docs.usebruno.com/opencollection-yaml/overview">Oui</a>, même format YAML</td><td><a href="https://insomnia.rest/pricing">Oui</a>, gratuit jusqu’à 3 personnes</td><td><a href="https://yaak.app/docs/collaboration/local-directory-git-sync">Oui</a>, YAML</td></tr>
 <tr><th scope="row">GraphQL, gRPC, WebSocket</th><td>Prévu</td><td><a href="https://learning.postman.com/docs/use/send-requests/protocols/protocols">Oui</a></td><td><a href="https://docs.usebruno.com/send-requests/overview">Oui</a></td><td><a href="https://github.com/Kong/insomnia">Oui</a></td><td><a href="https://github.com/mountain-loop/yaak">Oui</a></td></tr>
-<tr><th scope="row">Ligne de commande</th><td>Prévue</td><td><a href="https://learning.postman.com/docs/postman-cli/postman-cli-run-collection">Joue les collections</a></td><td><a href="https://github.com/usebruno/bruno">Joue les collections</a></td><td><a href="https://developer.konghq.com/inso-cli/">Joue les collections</a></td><td><a href="https://yaak.app/docs/getting-started/cli-usage">Envoie requêtes et dossiers</a></td></tr>
+<tr><th scope="row">Ligne de commande</th><td><a href="docs/fr/help/command-line.html">Joue les collections</a></td><td><a href="https://learning.postman.com/docs/postman-cli/postman-cli-run-collection">Joue les collections</a></td><td><a href="https://github.com/usebruno/bruno">Joue les collections</a></td><td><a href="https://developer.konghq.com/inso-cli/">Joue les collections</a></td><td><a href="https://yaak.app/docs/getting-started/cli-usage">Envoie requêtes et dossiers</a></td></tr>
 </tbody></table></div>
 <p class="note">Relevé sur les pages de chaque éditeur le 31 décembre 2026. Prix en facturation annuelle quand la page la propose. Quelque chose a changé ? <a href="https://github.com/OmniboxCreator/iamapi-desktop/issues">Dites-le-nous</a>. Les noms de produits appartiennent à leurs propriétaires, sans lien avec IamApi.</p></section>
 
 <section id="roadmap"><h2>Ce qui arrive ensuite</h2>
-<p>Tout ce qui suit sera gratuit, comme le reste. Cela comprend les fichiers de données, les rapports de tests et l’envoi vers Git, que l’application Bruno <a href="https://docs.usebruno.com/testing/automate-test/data-driven-testing">réserve</a> à ses <a href="https://docs.usebruno.com/git-integration/using-gui/intro">éditions payantes</a>. L’ordre peut changer et aucune date n’est promise.</p>
+<p>Tout ce qui suit sera gratuit, comme le reste. Cela comprend l’envoi vers Git, comme les fichiers de données et les rapports de tests que vous avez déjà. L’application Bruno les <a href="https://docs.usebruno.com/testing/automate-test/data-driven-testing">réserve</a> à ses <a href="https://docs.usebruno.com/git-integration/using-gui/intro">éditions payantes</a>. L’ordre peut changer et aucune date n’est promise.</p>
 <ol class="steps">
-<li><span class="now">En cours</span><div><h3>Réseaux d’entreprise</h3><p>Éprouver les proxys Windows, NTLM, Kerberos et les certificats clients sur de vrais réseaux. Si vous en avez un, votre retour nous aide.</p></div></li>
-<li><span>Ensuite</span><div><h3>Des collections entières, dans l’application et en intégration continue</h3><p>Jouer un dossier sur des données CSV ou JSON, le rejouer en ligne de commande et obtenir un rapport. La commande sait déjà envoyer une requête si vous la compilez.</p></div></li>
-<li><span>Puis</span><div><h3>Imports, exports et documentation</h3><p>Imports OpenAPI et Insomnia, extraits de code et documentation tirée de votre collection.</p></div></li>
-<li><span>Puis</span><div><h3>D’autres protocoles</h3><p>GraphQL d’abord, puis SSE, WebSocket, SOAP et gRPC.</p></div></li>
+<li><span class="now">Ensuite</span><div><h3>Identité et certificats</h3><p>Jetons OAuth 2.0 liés à une clé (DPoP), clé qui signe à la place du secret client (<code>private_key_jwt</code>), réglages lus sur le serveur, et la raison probable quand un jeton est refusé.</p></div></li>
+<li><span>Puis</span><div><h3>Historique, preuves et documentation</h3><p>Garder les envois passés, en comparer deux, en exporter un dans un fichier à joindre à un ticket. Imports OpenAPI et Insomnia, extraits de code et documentation tirée de votre collection.</p></div></li>
+<li><span>Puis</span><div><h3>D’autres protocoles</h3><p>Protobuf sur HTTP et GraphQL d’abord, puis SSE, WebSocket, SOAP et gRPC.</p></div></li>
 <li><span>Puis</span><div><h3>Travail en équipe</h3><p>Git sans quitter l’application, plusieurs espaces de travail, mises à jour OpenAPI qui gardent vos retouches, et coffres d’entreprise comme HashiCorp Vault et 1Password.</p></div></li>
 </ol>
-<p><a href="https://github.com/OmniboxCreator/iamapi-desktop/discussions">Dites-nous ce qu’il vous faut en premier</a></p></section>
+<p><a href="https://github.com/OmniboxCreator/iamapi-desktop/discussions">Dites-nous ce qu’il vous faut en premier</a>. Si votre réseau emploie NTLM, Kerberos ou des certificats clients, votre retour nous aide.</p></section>
 
 <section id="demo" class="show"><figure><video controls playsinline preload="none" poster="images/request-fr.webp" aria-label="IamApi en une minute"><source src="demo.webm" type="video/webm"><track kind="subtitles" src="demo-en.vtt" srclang="en" label="English"></video><figcaption>Vidéo muette, données de démonstration, enregistrée avant la 0.4.0.</figcaption></figure>
 <div><h2>IamApi en une minute</h2>

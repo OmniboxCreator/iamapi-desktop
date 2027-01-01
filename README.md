@@ -11,11 +11,11 @@
 
 **The API client that asks before a secret goes somewhere else.**
 
-Send HTTP requests, script them, test the responses and keep everything as readable YAML files next to your code. Free and open source, for Windows and Linux. No account, no telemetry, no paid tier.
+Send HTTP requests, script them, run whole collections and their tests, and keep everything as readable YAML files next to your code. Free and open source, for Windows and Linux. No account, no telemetry, no paid tier.
 
-**[Download for Windows x64 · v0.4.0 (.exe)](https://github.com/OmniboxCreator/iamapi-desktop/releases/download/v0.4.0/IamApi-0.4.0-windows-x64.exe)** · [Ubuntu 24.04 x64 (.deb)](https://github.com/OmniboxCreator/iamapi-desktop/releases/download/v0.4.0/IamApi-0.4.0-linux-x64.deb) · [Linux x64 (.tar.gz)](https://github.com/OmniboxCreator/iamapi-desktop/releases/download/v0.4.0/IamApi-0.4.0-linux-x64.tar.gz)
+**[Download for Windows x64 · v0.5.0 (.exe)](https://github.com/OmniboxCreator/iamapi-desktop/releases/download/v0.5.0/IamApi-0.5.0-windows-x64.exe)** · [Ubuntu 24.04 x64 (.deb)](https://github.com/OmniboxCreator/iamapi-desktop/releases/download/v0.5.0/IamApi-0.5.0-linux-x64.deb) · [Linux x64 (.tar.gz)](https://github.com/OmniboxCreator/iamapi-desktop/releases/download/v0.5.0/IamApi-0.5.0-linux-x64.tar.gz)
 
-[Release notes & SHA-256](https://github.com/OmniboxCreator/iamapi-desktop/releases/tag/v0.4.0) · [Installation · Scoop · WinGet](docs/install.md#english)
+[Release notes & SHA-256](https://github.com/OmniboxCreator/iamapi-desktop/releases/tag/v0.5.0) · [Installation · Scoop · WinGet](docs/install.md#english)
 
 > Unsigned preview · WebView2 on Windows · Use test data.
 
@@ -45,15 +45,17 @@ Send HTTP requests, script them, test the responses and keep everything as reada
 |---|---|
 | **Requests** | HTTP/1.1 and HTTP/2, the seven usual methods. JSON, XML, text, form, multipart, files. cURL paste. |
 | **Authentication** | Bearer, Basic, API key, Digest, OAuth 2.0 with PKCE, OAuth 1.0, AWS v4, WSSE, Akamai EdgeGrid, NTLM, Kerberos. |
-| **Company networks** | System proxy, PAC script and, on Windows, automatic detection. Client certificates, added authorities, open Windows session. Checks on real company networks are still in progress. |
+| **Company networks** | System proxy, PAC script and, on Windows, automatic detection. Client certificates, added authorities, open Windows session. Checked on a Windows test domain, not on a real company network yet. |
 | **Secrets** | Encrypted vault, with its key in the system keyring or behind a passphrase. `.env` keys with your approval. |
 | **Scripts and tests** | `bru.*` API, 28 operators without code, requests sent by scripts, script console, `bru.visualize` pages. Off until you allow them for a collection. |
+| **Whole collections** | Run a folder or a collection in order, with tags, delays, CSV or JSON data and parallel iterations. HTML, JUnit and JSON reports. |
+| **Command line** | `iamapi-cli`, a separate download for terminals and [continuous integration](https://omniboxcreator.github.io/iamapi-desktop/docs/help/continuous-integration.html). |
 | **Responses** | Formatted or raw, search, isolated HTML preview, step-by-step timeline, exact save. |
 | **Everyday use** | Environments, cookies, keyboard shortcuts, search everywhere, dark and light themes, English and French. |
 
 ### How it compares
 
-Pick another tool today if you need GraphQL, gRPC, WebSocket or whole collection runs. Pick IamApi if your requests carry real credentials, cross a company network or get reviewed in Git.
+Pick another tool today if you need GraphQL, gRPC or WebSocket. Pick IamApi if your requests carry real credentials, cross a company network or get reviewed in Git.
 
 | | IamApi | Postman | Bruno | Insomnia | Yaak |
 |---|---|---|---|---|---|
@@ -62,7 +64,7 @@ Pick another tool today if you need GraphQL, gRPC, WebSocket or whole collection
 | **Usage statistics** | None | See its [privacy policy](https://privacy.postman.com/policies/) | [On by default](https://docs.usebruno.com/get-started/configure/settings), can be turned off | [Can be turned off](https://developer.konghq.com/insomnia/collected-data/) | [None](https://yaak.app/docs/getting-started/security-and-privacy) |
 | **Files in your Git repository** | Yes, YAML | [Yes](https://learning.postman.com/docs/use/native-git/overview) | [Yes](https://docs.usebruno.com/opencollection-yaml/overview), same YAML format | [Yes](https://insomnia.rest/pricing), free for up to 3 users | [Yes](https://yaak.app/docs/collaboration/local-directory-git-sync), YAML |
 | **GraphQL, gRPC, WebSocket** | Planned | [Yes](https://learning.postman.com/docs/use/send-requests/protocols/protocols) | [Yes](https://docs.usebruno.com/send-requests/overview) | [Yes](https://github.com/Kong/insomnia) | [Yes](https://github.com/mountain-loop/yaak) |
-| **Command line** | Planned | [Runs collections](https://learning.postman.com/docs/postman-cli/postman-cli-run-collection) | [Runs collections](https://github.com/usebruno/bruno) | [Runs collections](https://developer.konghq.com/inso-cli/) | [Sends requests and folders](https://yaak.app/docs/getting-started/cli-usage) |
+| **Command line** | [Runs collections](https://omniboxcreator.github.io/iamapi-desktop/docs/help/command-line.html) | [Runs collections](https://learning.postman.com/docs/postman-cli/postman-cli-run-collection) | [Runs collections](https://github.com/usebruno/bruno) | [Runs collections](https://developer.konghq.com/inso-cli/) | [Sends requests and folders](https://yaak.app/docs/getting-started/cli-usage) |
 
 <sub>Read on each publisher’s own pages on December 31, 2026. Prices are for annual billing where the page offers it. Product names belong to their owners, who have no link with IamApi. Something changed? [Open an issue](https://github.com/OmniboxCreator/iamapi-desktop/issues).</sub>
 
@@ -70,13 +72,12 @@ Pick another tool today if you need GraphQL, gRPC, WebSocket or whole collection
 
 Everything below will be free, like the rest. The order may change and there are no promised dates.
 
-1. **Company networks · in progress** — Prove Windows proxies, NTLM, Kerberos and client certificates on real networks.
-2. **Whole collections, in the app and in CI** — Run a folder on CSV or JSON data, replay it from the command line and get a report.
-3. **Imports, exports and documentation** — OpenAPI and Insomnia imports, code snippets, generated documentation.
-4. **More protocols** — GraphQL first, then SSE, WebSocket, SOAP and gRPC.
-5. **Teamwork** — Git inside the app, several workspaces, OpenAPI updates that keep your edits, company vaults such as HashiCorp Vault and 1Password.
+1. **Identity and certificates** — OAuth 2.0 tokens bound to a key (DPoP), a signed key instead of a client secret (`private_key_jwt`), settings read from the server, and the likely reason when a token is refused.
+2. **History, proof and documentation** — Keep past sends, compare two of them, export one as a file to attach to a ticket. OpenAPI and Insomnia imports, code snippets, generated documentation.
+3. **More protocols** — Protobuf over HTTP and GraphQL first, then SSE, WebSocket, SOAP and gRPC.
+4. **Teamwork** — Git inside the app, several workspaces, OpenAPI updates that keep your edits, company vaults such as HashiCorp Vault and 1Password.
 
-[Tell us what you need first](https://github.com/OmniboxCreator/iamapi-desktop/discussions).
+[Tell us what you need first](https://github.com/OmniboxCreator/iamapi-desktop/discussions). If your network uses NTLM, Kerberos or client certificates, your report helps.
 
 ### Try it in two minutes
 
@@ -105,17 +106,17 @@ npm run tauri build -- --no-bundle
 
 For the browser demo use `npm run dev` in `app/`. It uses a simulated backend. To test the Rust workspace run `bash scripts/corpus && cargo test --workspace` from the repository root.
 
-The workspace also builds a command line that sends one request of a collection: `cargo run -p iamapi-cli -- --help`. It is not in the downloads yet.
+The workspace also builds the command line: `cargo run -p iamapi-cli -- --help`.
 
 ## Français
 
 **Le client API qui demande avant d’envoyer un secret ailleurs.**
 
-Envoyez des requêtes HTTP, ajoutez des scripts, testez les réponses et gardez tout en fichiers YAML lisibles, à côté de votre code. Libre et gratuit, pour Windows et Linux. Sans compte, sans télémétrie, sans version payante.
+Envoyez des requêtes HTTP, ajoutez des scripts, exécutez des collections entières avec leurs tests et gardez tout en fichiers YAML lisibles, à côté de votre code. Libre et gratuit, pour Windows et Linux. Sans compte, sans télémétrie, sans version payante.
 
-**[Télécharger pour Windows x64 · v0.4.0 (.exe)](https://github.com/OmniboxCreator/iamapi-desktop/releases/download/v0.4.0/IamApi-0.4.0-windows-x64.exe)** · [Ubuntu 24.04 x64 (.deb)](https://github.com/OmniboxCreator/iamapi-desktop/releases/download/v0.4.0/IamApi-0.4.0-linux-x64.deb) · [Linux x64 (.tar.gz)](https://github.com/OmniboxCreator/iamapi-desktop/releases/download/v0.4.0/IamApi-0.4.0-linux-x64.tar.gz)
+**[Télécharger pour Windows x64 · v0.5.0 (.exe)](https://github.com/OmniboxCreator/iamapi-desktop/releases/download/v0.5.0/IamApi-0.5.0-windows-x64.exe)** · [Ubuntu 24.04 x64 (.deb)](https://github.com/OmniboxCreator/iamapi-desktop/releases/download/v0.5.0/IamApi-0.5.0-linux-x64.deb) · [Linux x64 (.tar.gz)](https://github.com/OmniboxCreator/iamapi-desktop/releases/download/v0.5.0/IamApi-0.5.0-linux-x64.tar.gz)
 
-[Site](https://omniboxcreator.github.io/iamapi-desktop/) · [Documentation](https://omniboxcreator.github.io/iamapi-desktop/docs/fr/) · [Notes de version et SHA-256](https://github.com/OmniboxCreator/iamapi-desktop/releases/tag/v0.4.0) · [Installation · Scoop · WinGet](docs/install.md#français)
+[Site](https://omniboxcreator.github.io/iamapi-desktop/) · [Documentation](https://omniboxcreator.github.io/iamapi-desktop/docs/fr/) · [Notes de version et SHA-256](https://github.com/OmniboxCreator/iamapi-desktop/releases/tag/v0.5.0) · [Installation · Scoop · WinGet](docs/install.md#français)
 
 > Préversion non signée · WebView2 sous Windows · Utilisez des données de test.
 
@@ -145,15 +146,17 @@ Envoyez des requêtes HTTP, ajoutez des scripts, testez les réponses et gardez 
 |---|---|
 | **Requêtes** | HTTP/1.1 et HTTP/2, les sept méthodes usuelles. JSON, XML, texte, formulaire, multipart, fichiers. Collage de cURL. |
 | **Authentification** | Bearer, Basic, clé d’API, Digest, OAuth 2.0 avec PKCE, OAuth 1.0, AWS v4, WSSE, Akamai EdgeGrid, NTLM, Kerberos. |
-| **Réseaux d’entreprise** | Proxy du système, script PAC et, sous Windows, détection automatique. Certificats clients, autorités ajoutées, session Windows ouverte. Les essais sur de vrais réseaux d’entreprise sont encore en cours. |
+| **Réseaux d’entreprise** | Proxy du système, script PAC et, sous Windows, détection automatique. Certificats clients, autorités ajoutées, session Windows ouverte. Essayés sur un domaine Windows de test, pas encore sur un vrai réseau d’entreprise. |
 | **Secrets** | Coffre chiffré, dont la clé est dans le trousseau du système ou derrière une phrase de passe. Clés d’un fichier `.env` avec votre accord. |
 | **Scripts et tests** | API `bru.*`, 28 opérateurs sans code, requêtes envoyées par les scripts, journal, pages `bru.visualize`. Coupés tant que vous ne les autorisez pas pour une collection. |
+| **Collections entières** | Exécuter un dossier ou une collection dans l’ordre, avec étiquettes, délais, données CSV ou JSON et itérations de front. Rapports HTML, JUnit et JSON. |
+| **Ligne de commande** | `iamapi-cli`, à télécharger à part, pour le terminal et [l’intégration continue](https://omniboxcreator.github.io/iamapi-desktop/docs/fr/help/continuous-integration.html). |
 | **Réponses** | Mises en forme ou brutes, recherche, aperçu HTML isolé, chronologie étape par étape, enregistrement à l’octet près. |
 | **Au quotidien** | Environnements, cookies, raccourcis clavier, recherche générale, thèmes sombre et clair, français et anglais. |
 
 ### Face aux autres outils
 
-Prenez un autre outil aujourd’hui s’il vous faut GraphQL, gRPC, WebSocket ou l’exécution de collections entières. Prenez IamApi si vos requêtes portent de vrais identifiants, traversent un réseau d’entreprise ou se relisent dans Git.
+Prenez un autre outil aujourd’hui s’il vous faut GraphQL, gRPC ou WebSocket. Prenez IamApi si vos requêtes portent de vrais identifiants, traversent un réseau d’entreprise ou se relisent dans Git.
 
 | | IamApi | Postman | Bruno | Insomnia | Yaak |
 |---|---|---|---|---|---|
@@ -162,7 +165,7 @@ Prenez un autre outil aujourd’hui s’il vous faut GraphQL, gRPC, WebSocket ou
 | **Statistiques d’usage** | Aucune | Voir sa [politique de confidentialité](https://privacy.postman.com/policies/) | [Actives au départ](https://docs.usebruno.com/get-started/configure/settings), désactivables | [Désactivables](https://developer.konghq.com/insomnia/collected-data/) | [Aucune](https://yaak.app/docs/getting-started/security-and-privacy) |
 | **Fichiers dans votre dépôt Git** | Oui, YAML | [Oui](https://learning.postman.com/docs/use/native-git/overview) | [Oui](https://docs.usebruno.com/opencollection-yaml/overview), même format YAML | [Oui](https://insomnia.rest/pricing), gratuit jusqu’à 3 personnes | [Oui](https://yaak.app/docs/collaboration/local-directory-git-sync), YAML |
 | **GraphQL, gRPC, WebSocket** | Prévu | [Oui](https://learning.postman.com/docs/use/send-requests/protocols/protocols) | [Oui](https://docs.usebruno.com/send-requests/overview) | [Oui](https://github.com/Kong/insomnia) | [Oui](https://github.com/mountain-loop/yaak) |
-| **Ligne de commande** | Prévue | [Joue les collections](https://learning.postman.com/docs/postman-cli/postman-cli-run-collection) | [Joue les collections](https://github.com/usebruno/bruno) | [Joue les collections](https://developer.konghq.com/inso-cli/) | [Envoie requêtes et dossiers](https://yaak.app/docs/getting-started/cli-usage) |
+| **Ligne de commande** | [Joue les collections](https://omniboxcreator.github.io/iamapi-desktop/docs/fr/help/command-line.html) | [Joue les collections](https://learning.postman.com/docs/postman-cli/postman-cli-run-collection) | [Joue les collections](https://github.com/usebruno/bruno) | [Joue les collections](https://developer.konghq.com/inso-cli/) | [Envoie requêtes et dossiers](https://yaak.app/docs/getting-started/cli-usage) |
 
 <sub>Relevé sur les pages de chaque éditeur le 31 décembre 2026. Prix en facturation annuelle quand la page la propose. Les noms de produits appartiennent à leurs propriétaires, sans lien avec IamApi. Quelque chose a changé ? [Ouvrez un ticket](https://github.com/OmniboxCreator/iamapi-desktop/issues).</sub>
 
@@ -170,13 +173,12 @@ Prenez un autre outil aujourd’hui s’il vous faut GraphQL, gRPC, WebSocket ou
 
 Tout ce qui suit sera gratuit, comme le reste. L’ordre peut changer et aucune date n’est promise.
 
-1. **Réseaux d’entreprise · en cours** — Éprouver les proxys Windows, NTLM, Kerberos et les certificats clients sur de vrais réseaux.
-2. **Des collections entières, dans l’application et en intégration continue** — Jouer un dossier sur des données CSV ou JSON, le rejouer en ligne de commande et obtenir un rapport.
-3. **Imports, exports et documentation** — Imports OpenAPI et Insomnia, extraits de code, documentation générée.
-4. **D’autres protocoles** — GraphQL d’abord, puis SSE, WebSocket, SOAP et gRPC.
-5. **Travail en équipe** — Git dans l’application, plusieurs espaces de travail, mises à jour OpenAPI qui gardent vos retouches, coffres d’entreprise comme HashiCorp Vault et 1Password.
+1. **Identité et certificats** — Jetons OAuth 2.0 liés à une clé (DPoP), clé qui signe à la place du secret client (`private_key_jwt`), réglages lus sur le serveur, et la raison probable quand un jeton est refusé.
+2. **Historique, preuves et documentation** — Garder les envois passés, en comparer deux, en exporter un dans un fichier à joindre à un ticket. Imports OpenAPI et Insomnia, extraits de code, documentation générée.
+3. **D’autres protocoles** — Protobuf sur HTTP et GraphQL d’abord, puis SSE, WebSocket, SOAP et gRPC.
+4. **Travail en équipe** — Git dans l’application, plusieurs espaces de travail, mises à jour OpenAPI qui gardent vos retouches, coffres d’entreprise comme HashiCorp Vault et 1Password.
 
-[Dites-nous ce qu’il vous faut en premier](https://github.com/OmniboxCreator/iamapi-desktop/discussions).
+[Dites-nous ce qu’il vous faut en premier](https://github.com/OmniboxCreator/iamapi-desktop/discussions). Si votre réseau emploie NTLM, Kerberos ou des certificats clients, votre retour nous aide.
 
 ### Essayer en deux minutes
 
@@ -195,7 +197,7 @@ Un rapport de bug clair, une correction ou un don fait avancer le projet. [Ko-fi
 
 Installez Rust 1.99 ou plus récent, Node.js 24 et les [prérequis Tauri 2](https://v2.tauri.app/start/prerequisites/). Suivez les [commandes de compilation](#build-from-source). La démo navigateur simule les réponses.
 
-L’espace de travail construit aussi une commande qui envoie une requête d’une collection : `cargo run -p iamapi-cli -- --help`. Elle n’est pas encore dans les téléchargements.
+L’espace de travail construit aussi la ligne de commande : `cargo run -p iamapi-cli -- --help`.
 
 ## License / Licence
 
