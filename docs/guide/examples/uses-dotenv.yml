@@ -1,0 +1,13 @@
+info:
+  name: Read the .env file
+  type: http
+
+http:
+  method: GET
+  url: "{{baseUrl}}/echo"
+  headers:
+    - name: X-Region
+      value: "{{process.env.REGION}}"
+  auth:
+    type: bearer
+    token: "{{process.env.API_KEY}}"

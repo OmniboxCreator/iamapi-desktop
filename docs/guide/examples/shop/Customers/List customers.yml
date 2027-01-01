@@ -1,0 +1,25 @@
+info:
+  name: List customers
+  type: http
+  seq: 1
+
+http:
+  method: GET
+  url: "{{baseUrl}}/customers?status=active&limit={{pageSize}}"
+  params:
+    - name: status
+      value: active
+      type: query
+    - name: limit
+      value: "{{pageSize}}"
+      type: query
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+    - expression: res.body.items[0].name
+      operator: eq
+      value: Ada Martin

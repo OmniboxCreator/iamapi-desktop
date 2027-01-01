@@ -1,0 +1,56 @@
+/* Couleurs du site. Le thème clair en est tiré, chaque texte à 4,5:1 au moins sur son fond. */
+:root {
+  --vp-font-family-base: system-ui, sans-serif;
+  --vp-font-family-mono: ui-monospace, monospace;
+  --vp-c-brand-1: #0b6a5b;
+  --vp-c-brand-2: #095448;
+  --vp-c-brand-3: #0b6a5b;
+  --vp-c-brand-soft: rgba(11, 106, 91, 0.12);
+  --vp-c-bg-alt: #f2f7f6;
+  --vp-c-bg-soft: #f2f7f6;
+  --vp-c-divider: #d3e0de;
+  --vp-c-gutter: #d3e0de;
+  --vp-c-text-1: #0d1d22;
+  --vp-c-text-2: #41585d;
+  --vp-c-text-3: #566b70;
+  --vp-code-color: #0b6a5b;
+  --vp-button-brand-text: #241a00;
+  --vp-button-brand-bg: #ffd23f;
+  --vp-button-brand-hover-text: #241a00;
+  --vp-button-brand-hover-bg: #ffdf73;
+  --vp-button-brand-active-text: #241a00;
+  --vp-button-brand-active-bg: #f0c02a;
+}
+.dark {
+  --vp-c-brand-1: #92e5d5;
+  --vp-c-brand-2: #b9f0e5;
+  --vp-c-brand-3: #1c7a6b;
+  --vp-c-brand-soft: rgba(146, 229, 213, 0.14);
+  --vp-c-bg: #091519;
+  --vp-c-bg-alt: #0d1d22;
+  --vp-c-bg-elv: #102328;
+  --vp-c-bg-soft: #102328;
+  --vp-c-divider: #284348;
+  --vp-c-gutter: #061012;
+  --vp-c-text-1: #f2faf9;
+  --vp-c-text-2: #bdd0d3;
+  --vp-c-text-3: #93abae;
+  --vp-code-color: #92e5d5;
+}
+:focus-visible {
+  outline: 3px solid var(--vp-c-brand-1);
+  outline-offset: 2px;
+}
+.vp-doc a { text-underline-offset: 4px; }
+.vp-doc img { border: 1px solid var(--vp-c-divider); border-radius: 10px; }
+.vp-doc kbd {
+  border: 1px solid var(--vp-c-divider);
+  border-bottom-width: 2px;
+  border-radius: 5px;
+  padding: 2px 6px;
+  background: var(--vp-c-bg-soft);
+  font: 13px var(--vp-font-family-mono);
+  white-space: nowrap;
+}
+/* Dans la première colonne d’un tableau, qui défile de lui-même, un nom long ne se coupe pas. */
+.vp-doc td:first-child code { white-space: nowrap; }

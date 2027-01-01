@@ -1,0 +1,15 @@
+opencollection: 1.0.0
+
+info:
+  name: Shop
+config:
+  proxy:
+    inherit: false
+    config:
+      protocol: http
+      hostname: proxy.shop.example
+      port: 3128
+      auth:
+        username: ada
+        password: "{{proxyPassword}}"
+      bypassProxy: localhost, *.internal.example

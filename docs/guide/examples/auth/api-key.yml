@@ -1,0 +1,12 @@
+info:
+  name: API key
+  type: http
+
+http:
+  method: GET
+  url: "{{baseUrl}}/echo"
+  auth:
+    type: apikey
+    key: X-Api-Key
+    value: "{{apiKey}}"
+    placement: header

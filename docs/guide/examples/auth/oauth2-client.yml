@@ -1,0 +1,19 @@
+info:
+  name: OAuth 2.0 without a user
+  type: http
+
+http:
+  method: GET
+  url: "{{baseUrl}}/echo"
+  auth:
+    type: oauth2
+    flow: client_credentials
+    accessTokenUrl: "{{baseUrl}}/token"
+    credentials:
+      clientId: shop
+      clientSecret: "{{clientSecret}}"
+      placement: basic_auth_header
+    scope: customers.read
+    tokenConfig:
+      placement:
+        header: Bearer

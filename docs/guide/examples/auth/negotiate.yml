@@ -1,0 +1,10 @@
+info:
+  name: Kerberos
+  type: http
+
+http:
+  method: GET
+  url: "{{baseUrl}}/echo"
+  auth:
+    type: ntlm
+    domain: "negotiate:"

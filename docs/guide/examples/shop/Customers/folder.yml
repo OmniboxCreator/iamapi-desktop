@@ -1,0 +1,9 @@
+info:
+  name: Customers
+  type: folder
+  seq: 1
+
+request:
+  auth:
+    type: bearer
+    token: "{{apiKey}}"

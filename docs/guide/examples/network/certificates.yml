@@ -1,0 +1,14 @@
+opencollection: 1.0.0
+
+info:
+  name: Shop
+config:
+  clientCertificates:
+    - domain: "*.internal.example"
+      type: pem
+      certificateFilePath: certs/client.crt
+      privateKeyFilePath: certs/client.key
+    - domain: partner.example:8443
+      type: pkcs12
+      pkcs12FilePath: certs/partner.pfx
+      passphrase: "{{partnerPassphrase}}"

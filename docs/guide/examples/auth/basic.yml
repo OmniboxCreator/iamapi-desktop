@@ -1,0 +1,11 @@
+info:
+  name: Username and password
+  type: http
+
+http:
+  method: GET
+  url: "{{baseUrl}}/echo"
+  auth:
+    type: basic
+    username: ada
+    password: "{{password}}"

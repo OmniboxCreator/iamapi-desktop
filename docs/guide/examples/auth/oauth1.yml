@@ -1,0 +1,15 @@
+info:
+  name: OAuth 1.0
+  type: http
+
+http:
+  method: GET
+  url: "{{baseUrl}}/echo"
+  auth:
+    type: oauth1
+    consumerKey: shop
+    consumerSecret: "{{consumerSecret}}"
+    accessToken: "{{token}}"
+    accessTokenSecret: "{{tokenSecret}}"
+    signatureMethod: HMAC-SHA1
+    placement: header

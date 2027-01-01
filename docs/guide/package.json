@@ -1,0 +1,13 @@
+{
+  "name": "iamapi-docs",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vitepress dev",
+    "build": "vitepress build",
+    "postbuild": "! grep -rlE 'Code snippet path not found|Invalid code snippet' .vitepress/dist"
+  },
+  "devDependencies": {
+    "vitepress": "1.6.4"
+  }
+}

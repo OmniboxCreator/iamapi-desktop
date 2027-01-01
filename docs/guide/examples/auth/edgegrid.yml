@@ -1,0 +1,12 @@
+info:
+  name: Akamai EdgeGrid
+  type: http
+
+http:
+  method: GET
+  url: "{{baseUrl}}/echo"
+  auth:
+    type: akamai-edgegrid
+    accessToken: "{{akamaiAccess}}"
+    clientToken: "{{akamaiClient}}"
+    clientSecret: "{{akamaiSecret}}"

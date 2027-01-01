@@ -7,6 +7,8 @@
 #[cfg(test)]
 mod bench;
 #[cfg(test)]
+mod docs;
+#[cfg(test)]
 mod external;
 #[cfg(test)]
 mod hooks;

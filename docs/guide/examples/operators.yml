@@ -1,0 +1,88 @@
+info:
+  name: Every operator
+  type: http
+
+http:
+  method: GET
+  url: "{{baseUrl}}/customers/42"
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+    - expression: res.body.name
+      operator: neq
+      value: Bob
+    - expression: res.body.score
+      operator: gt
+      value: "7"
+    - expression: res.body.score
+      operator: gte
+      value: "7.5"
+    - expression: res.responseTime
+      operator: lt
+      value: "5000"
+    - expression: res.responseTime
+      operator: lte
+      value: "5000"
+    - expression: res.status
+      operator: in
+      value: 200, 201
+    - expression: res.status
+      operator: notIn
+      value: 400, 500
+    - expression: res.body.email
+      operator: contains
+      value: "@"
+    - expression: res.body.email
+      operator: notContains
+      value: admin
+    - expression: res.body.tags
+      operator: length
+      value: "2"
+    - expression: res.body.email
+      operator: matches
+      value: /^ada@/i
+    - expression: res.body.email
+      operator: notMatches
+      value: ^admin
+    - expression: res.headers.content-type
+      operator: startsWith
+      value: application/json
+    - expression: res.body.email
+      operator: endsWith
+      value: .org
+    - expression: res.status
+      operator: between
+      value: 200, 299
+    - expression: res.body.notes
+      operator: isEmpty
+    - expression: res.body.tags
+      operator: isNotEmpty
+    - expression: res.body.manager
+      operator: isNull
+    - expression: res.body.nickname
+      operator: isUndefined
+    - expression: res.body.address.city
+      operator: isDefined
+    - expression: res.body.active
+      operator: isTruthy
+    - expression: res.body.manager
+      operator: isFalsy
+    - expression: res.body
+      operator: isJson
+    - expression: res.body.score
+      operator: isNumber
+    - expression: res.body.name
+      operator: isString
+    - expression: res.body.active
+      operator: isBoolean
+    - expression: res.body['tags']
+      operator: isArray
+    - expression: res.body.name
+      operator: equals
+      value: Ada Martin
+    - expression: res.body.name
+      operator: notEquals
+      value: Bob
