@@ -41,6 +41,7 @@
   const LEAVE: [Array<string>, Key] = [['Escape', 'Tab'], 'ui.help.leave_editor']
   const help = $derived([
     ...(ws.doc && ws.sends.of(ws.doc.id).current ? ([[keysOf('cancel'), 'ui.help.cancel']] as Array<[Array<string>, Key]>) : []),
+    ...(ws.doc && ws.series.of(ws.doc.id).isRunning ? ([[keysOf('cancel'), 'ui.series.stop']] as Array<[Array<string>, Key]>) : []),
     ...(ws.popups.aim ? ([[keysOf('variable'), ws.popups.aim === 'edit' ? 'ui.variables.edit' : 'ui.extract.title']] as Array<[Array<string>, Key]>) : []),
     ...(isEditing ? [LEAVE] : []),
     ...(zone === 'tree' && ws.cut ? CUT : (HELP[zone] ?? (isFirst ? HELP.home! : GO))),

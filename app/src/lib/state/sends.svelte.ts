@@ -113,6 +113,16 @@ export class Sends {
     this.#writable(doc).viewed = null
   }
 
+  /** Efface ce que le volet montre, et l'ôte des envois passés. Rend la réponse à effacer par Rust. */
+  clear(doc: DocId): ResponseId | null {
+    const sends = this.#writable(doc)
+    const dropped = (sends.viewed ?? sends.last)?.response ?? null
+    if ((sends.last?.response ?? null) === dropped) Object.assign(sends, { last: null, broken: null, isCancelled: false })
+    sends.viewed = null
+    this.recent = this.recent.filter(({ exchange }) => exchange.response !== dropped)
+    return dropped
+  }
+
   forgetFailure(doc: DocId) {
     if (this.#byDocument.has(doc)) this.#writable(doc).broken = null
   }

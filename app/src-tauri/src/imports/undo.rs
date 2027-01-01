@@ -30,6 +30,7 @@ use std::time::Duration;
 
 const SETTINGS: &str = "folder.yml";
 const IDENTITY: &str = "iamapi.json";
+const IGNORE: &str = ".gitignore";
 const ENVIRONMENTS: &str = "environments";
 
 /// Sous Windows, une surveillance qui vient de s'arrêter tient encore un instant le dossier.
@@ -218,8 +219,9 @@ impl Sorting<'_> {
                 folder => format!("{folder}/{name}"),
             };
             match self.is_intact(&path, kind) {
-                // Ni réglages d'un dossier, ni place des environnements : ils partent avec le dossier, ou pas du tout.
-                true if ![SETTINGS, MANIFEST, IDENTITY, ENVIRONMENTS].contains(&&*name) => {
+                // Ni réglages d'un dossier, ni place des environnements, ni ce qui va à la collection : ils partent avec le dossier, ou pas
+                // du tout.
+                true if ![SETTINGS, MANIFEST, IDENTITY, IGNORE, ENVIRONMENTS].contains(&&*name) => {
                     own.extend(StorePath::new(&path));
                 }
                 true => {}
@@ -394,7 +396,7 @@ fn elements_of(deleted: &HashSet<&String>, made: &HashMap<String, Hash>) -> Vec<
 /// Nature de l'élément qui porte ce fichier. `None` : la collection.
 fn kind_of(file: &str) -> Option<DocKind> {
     match file.rsplit_once('/') {
-        _ if [MANIFEST, IDENTITY].contains(&file) => None,
+        _ if [MANIFEST, IDENTITY, IGNORE].contains(&file) => None,
         Some((_, SETTINGS)) => Some(DocKind::Folder),
         Some((ENVIRONMENTS, _)) => Some(DocKind::Environment),
         _ => Some(DocKind::Request),

@@ -47,7 +47,9 @@ test('gestes proposés selon l’erreur', () => {
 })
 
 test('le proxy qu’écrit une collection ne se corrige pas dans les réglages d’IamApi', () => {
-  expect(advice({ code: 'net.proxy_unreachable', params: {}, field: null }, true).map((entry) => entry.remedy)).toEqual([null, 'retry'])
+  expect(advice({ code: 'net.proxy_unreachable', params: {}, field: null }, true).map((entry) => entry.remedy)).toEqual(['collection', 'retry'])
+  // Celui des réglages se contrôle avant de s'enregistrer : ces refus ne visent que le sien.
+  expect(advice({ code: 'request.proxy_host', params: {}, field: null }).map((entry) => entry.remedy)).toEqual(['collection'])
 })
 
 test('un proxy dont l’adresse est masquée ne se propose pas : on n’accepte que ce qu’on lit', () => {

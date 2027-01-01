@@ -81,6 +81,9 @@ static HOST_SERVICE: Oid = Oid::of(b"\x2a\x86\x48\x86\xf7\x12\x01\x02\x01\x04");
 static USER_NAME: Oid = Oid::of(b"\x2a\x86\x48\x86\xf7\x12\x01\x02\x01\x01");
 
 const INITIATE: i32 = 1;
+/// Authentification mutuelle. HTTP ne vérifie pas la preuve que rend le serveur, mais un serveur MIT ne dit pourquoi il refuse un ticket
+/// qu'à celui qui l'a demandée.
+const MUTUAL: u32 = 2;
 
 type ImportName = unsafe extern "C" fn(*mut u32, *const Buffer, *const Oid, *mut Handle) -> u32;
 type AcquireWithPassword = unsafe extern "C" fn(
@@ -170,7 +173,7 @@ fn cause(major: u32, minor: u32) -> Option<Code> {
         (&[1, 18, 23], Code::LoginAccountClosed),
         (&[7], Code::LoginServerUnknown),
         (&[32], Code::LoginTicketExpired),
-        (&[37, 147], Code::LoginClock),
+        (&[33, 37, 147], Code::LoginClock),
         (&[141, 195], Code::LoginTicketMissing),
         // Royaume sans contrôleur connu, joignable, ou dont le nom se résolve.
         (&[154, 156, 220], Code::LoginDomain),
@@ -328,7 +331,7 @@ impl Context {
         let input = Buffer::of(challenge);
         let (mut minor, mut output) = (0, Buffer::EMPTY);
         // SAFETY: chaque pointeur désigne une variable locale ou un champ, vivants pendant l'appel ; `output` est repris ensuite.
-        // Aucun drapeau : ni délégation du ticket, ni authentification mutuelle, que HTTP ne vérifie pas.
+        // Pas de délégation du ticket : le serveur pourrait s'en servir ailleurs.
         let major = unsafe {
             (self.api.init_context)(
                 &mut minor,
@@ -336,7 +339,7 @@ impl Context {
                 context,
                 self.target,
                 mechanism,
-                0,
+                MUTUAL,
                 0,
                 bindings.as_ref().map_or(ptr::null(), ptr::from_ref),
                 &input,
@@ -401,6 +404,7 @@ mod tests {
         for (major, minor, expected) in [
             (0xd0000, kerberos(24), Some(Code::LoginAccount)),
             (0xd0000, kerberos(37), Some(Code::LoginClock)),
+            (0xd0000, kerberos(33), Some(Code::LoginClock)),
             (0x70000, 100_001, Some(Code::LoginTicketMissing)),
             (0xb0000, 0, Some(Code::LoginTicketExpired)),
             (0xd0000, 12, None),

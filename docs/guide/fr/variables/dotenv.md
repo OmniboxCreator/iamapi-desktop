@@ -28,4 +28,5 @@ Une valeur sur plusieurs lignes n’est pas prise en charge, et les échappement
 
 - Les variables d’environnement de votre système ne sont jamais lues : `{{process.env.PATH}}` n’a pas de valeur.
 - Seul le fichier nommé `.env` à la racine de la collection est lu.
-- Ne le validez pas dans Git. Préférez [le coffre](/fr/vault/vault), qui est chiffré, sauf si d’autres outils ont besoin de ce fichier.
+- Ne le validez pas dans Git. IamApi ajoute `.env` au [`.gitignore`](/fr/collections/git#que-valider) de la collection, et ne touche pas à une règle déjà là, `!.env` comprise. Un fichier que Git suit déjà le reste : retirez-le avec `git rm --cached .env`.
+- Préférez [le coffre](/fr/vault/vault), qui est chiffré, sauf si d’autres outils ont besoin de ce fichier.

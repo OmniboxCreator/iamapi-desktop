@@ -1,6 +1,6 @@
 // Gestes sur les collections et sur ce qu'elles contiennent : arbre et environnements.
 
-import type { CollectionId, NewItem, RelPath } from '../api'
+import type { Collection, CollectionId, NewItem, RelPath } from '../api'
 import { plural, t } from '../i18n.svelte'
 import { type Drop, dropOn, neighborMove, parentOf, type Refusal, relocated, rowKey, type TreeRow } from '../tree'
 import { cancelChoice } from './dialogs.svelte'
@@ -11,15 +11,25 @@ export type ItemRef = { collection: CollectionId; path: RelPath; name: string }
 
 // ---- Collections
 
-export async function openCollection(ws: Workspace) {
-  const collection = await ws.attempt(ws.api.collectionOpen())
-  if (collection) reveal(ws, collection.id, '')
+/** Rend la collection ouverte, `null` si l'utilisateur renonce. */
+export async function openCollection(ws: Workspace): Promise<Collection | null> {
+  return added(ws, await ws.attempt(ws.api.collectionOpen()))
 }
 
-export async function createCollection(ws: Workspace) {
+/** Rend la collection créée, `null` si l'utilisateur renonce. */
+export async function createCollection(ws: Workspace): Promise<Collection | null> {
   const name = await askName(ws, t('ui.collection.create'), t('ui.action.create'))
-  const collection = name && (await ws.attempt(ws.api.collectionCreate({ name })))
-  if (collection) reveal(ws, collection.id, '')
+  const collection = name ? added(ws, await ws.attempt(ws.api.collectionCreate({ name }))) : null
+  if (collection) ws.say('ui.collection.created', { name: collection.name })
+  return collection
+}
+
+/** Une réponse et un événement n'arrivent pas toujours dans l'ordre : elle est dans l'arbre avant qu'on y range une requête. */
+function added(ws: Workspace, collection: Collection | null): Collection | null {
+  if (!collection) return null
+  if (!ws.collections.some(({ id }) => id === collection.id)) ws.collections = [...ws.collections, collection]
+  reveal(ws, collection.id, '')
+  return collection
 }
 
 /** Déplie ce dossier et ceux qui y mènent. */
@@ -108,6 +118,7 @@ async function arrive(ws: Workspace, collection: CollectionId, from: RelPath, to
   await ws.loadTree(collection)
   if (from === to) return
   ws.sends.relocate(collection, from, to)
+  ws.series.relocate(ws.tabs.inside(collection).map(({ doc }) => doc), from, to)
   ws.layout.relocate(collection, from, to)
   if (ws.previousEnvironment.get(collection) === from) ws.previousEnvironment.set(collection, to)
   if (ws.cut?.collection === collection) ws.cut = { collection, path: relocated(ws.cut.path, from, to) }
@@ -200,6 +211,10 @@ async function trash(ws: Workspace, { collection, path, name }: ItemRef, text = 
   return true
 }
 
-export const trashItem = async (ws: Workspace, row: TreeRow) =>
-  row.path !== '' && (await trash(ws, row, row.kind === 'folder' ? plural('ui.trash.folder', row.count) : ''))
+export async function trashItem(ws: Workspace, row: TreeRow) {
+  if (!row.path) return false
+  // Pages et scripts compris : ils partent aussi.
+  const inside = ws.rows.filter((other) => other.collection === row.collection && other.kind !== 'folder' && other.path.startsWith(`${row.path}/`))
+  return trash(ws, row, row.kind === 'folder' ? plural('ui.trash.folder', inside.length) : '')
+}
 export const trashEnvironment = (ws: Workspace, environment: ItemRef) => trash(ws, environment, t('ui.trash.environment'))

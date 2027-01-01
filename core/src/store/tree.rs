@@ -296,7 +296,7 @@ pub(super) fn describe_batch(
 }
 
 /// Élément décrit par un fichier. Pour un `folder.yml`, c'est le dossier, encore vide.
-pub(super) fn describe(path: RelPath, value: Result<Value>) -> Node {
+pub(crate) fn describe(path: RelPath, value: Result<Value>) -> Node {
     let (value, error) = match value {
         Ok(value) => (value, None),
         Err(error) => (Value::Null, Some(error)),

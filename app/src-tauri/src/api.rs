@@ -36,6 +36,9 @@ macro_rules! wire {
     )* };
 }
 
+mod series;
+pub use series::*;
+
 wire! {
 // ---- Identifiants et erreurs
 
@@ -180,7 +183,7 @@ pub enum ResponseFormat { Pretty, Raw }
 #[derive(Copy, Eq)]
 pub enum ScriptAccess { Off, On, Modules }
 
-/// Un serveur accepté pour un secret, ou pour les scripts de la collection : `name` est alors vide. `server` est masqué.
+/// Un serveur accepté, masqué. `scope` : la portée du secret `name`, ou l'un des accords de [`crate::given`].
 pub struct AllowedServer { pub scope: String, pub name: String, pub server: String }
 
 pub struct Collection {
@@ -397,7 +400,7 @@ pub struct Write {
 }
 
 #[derive(Copy)]
-pub enum Phase { Authorize, Dns, Connect, Proxy, Tls, Send, Wait, Download }
+pub enum Phase { Authorize, Token, Dns, Connect, Proxy, Tls, Send, Wait, Download }
 
 pub struct Check {
     pub name: String,
@@ -599,9 +602,10 @@ pub enum AppEvent {
     VaultChanged { vault: Vault },
     SendProgress { send: SendId, phase: Phase, at: f64 },
     SendQuestion { send: SendId, request: String, names: Vec<String> },
+    SeriesEntry { send: SendId, entry: SeriesEntry },
     ImportProgress { plan: ImportId, written: usize, total: usize },
     BackgroundFailure { failure: Failure },
-    Closing,
+    Closing { rank: u32 },
 }
 }
 

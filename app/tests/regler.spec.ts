@@ -164,7 +164,7 @@ test('un script injoignable se dit près du statut, et l’échec qu’il cause 
   await expect(page.getByLabel('Script (PAC)')).toBeFocused()
 })
 
-test('un proxy qui refuse mène au champ en cause ; celui de la collection ne se règle pas ici', async ({ app, page }) => {
+test('un proxy qui refuse mène au champ en cause ; celui de la collection se règle dans la sienne', async ({ app, page }) => {
   await app.open('manual=proxy.interne.example&fail=requestSend:net.proxy_auth')
   await app.press('Control+Enter')
   await page.getByRole('button', { name: 'Régler le proxy' }).click()
@@ -177,8 +177,9 @@ test('un proxy qui refuse mène au champ en cause ; celui de la collection ne se
   await app.open('proxy=proxy.equipe.example:3128&fail=requestSend:net.proxy_unreachable')
   await page.getByRole('button', { name: 'Accepter ce proxy' }).click()
   await app.press('Control+Enter')
-  await expect(page.locator('.advice')).toContainText('opencollection.yml')
   await expect(page.getByRole('button', { name: 'Régler le proxy' })).toHaveCount(0)
+  await page.locator('.advice').getByRole('button', { name: 'Ouvrir la collection' }).click()
+  await expect(page.getByLabel('Hôte')).toHaveValue('proxy.equipe.example')
 })
 
 test('à propos : version, dossier des données, et vérification sur demande', async ({ app, page }) => {

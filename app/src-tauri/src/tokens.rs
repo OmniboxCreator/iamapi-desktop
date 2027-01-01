@@ -45,7 +45,7 @@ impl Shell {
         send: SendId,
         confirmed: Vec<Write>,
     ) -> Result<Token, Failure> {
-        let ticket = self.board(send, &doc)?;
+        let ticket = Arc::new(self.board(send, &doc)?);
         let cited = Cited {
             revision: Some(revision),
             environment: Some(environment),
@@ -54,13 +54,21 @@ impl Shell {
         };
         let shell = Arc::clone(&self);
         let ready = in_background(move || shell.check_fetch(doc, &cited, &confirmed));
-        let (ready, grant, writes) = ticket.or_stopped(ready).await??;
+        let (mut ready, mut grant, writes) = ticket.or_stopped(ready).await??;
         ticket.depart()?;
         let track = Track::new(Arc::clone(&self), ticket.id.clone());
         let open = |url: &Url| self.open_browser(&ticket, url);
         let events = |event| track.authorizing(&ticket, &event);
         let asked = oauth::fetch(&ready.client, &grant, &open, &events);
-        let token = ticket.or_stopped(asked).await?;
+        let mut token = ticket.or_stopped(asked).await?;
+        if let Err(error) = &token
+            && self.agree_late(&mut ready, &ticket, None, error).await
+        {
+            let allowed = &ready.prepared.resolved.settings.allowed_sessions;
+            grant.settings.allowed_sessions.clone_from(allowed);
+            let asked = oauth::fetch(&ready.client, &grant, &open, &events);
+            token = ticket.or_stopped(asked).await?;
+        }
         let secrets = ready.prepared.resolved.secrets.clone();
         let token = token.map_err(|error| ready.refused(error, secrets))?;
         let state = state_of(Some(&token), writes);

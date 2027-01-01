@@ -38,20 +38,20 @@ PKCE is on with `S256`. The `state` parameter always has a random part, checked 
 
 - It stays in memory until IamApi closes, and is never written to disk.
 - There is one per configuration and per environment: a token for staging never goes to production.
-- When it expires, IamApi asks for a new one at the next send. For a flow with a browser, this means a new consent. To use the refresh token instead, add `settings.autoRefreshToken: true` to the file.
+- When it expires, IamApi asks for a new one at the next send. For a flow with a browser, this means a new consent. To use the refresh token instead, set **Renew automatically** to **Yes**.
 - **Delete the token** forces a new request.
 
-## Fields written only in the file
+## Token settings
 
-These work, but have no form yet. Open the search (<kbd>Ctrl</kbd> <kbd>K</kbd>) and choose **Open the text**:
+| In the form | In the file | Effect |
+|---|---|---|
+| **Token to send** | `tokenConfig.source` | `id_token` sends the `id_token` instead of the access token. Add `openid` to the scope |
+| **Request when sending** | `settings.autoFetchToken` | **No** never asks for a token when sending: get it with **Get a token** first |
+| **Renew automatically** | `settings.autoRefreshToken` | **Yes** renews an expired token with the refresh token, when the server gave one. If the server refuses, a new token is requested |
+| **Renewal URL** | `refreshTokenUrl` | Another address to renew the token |
+| **Added to the authorization**, **Added to the token request**, **Added to the renewal** | `additionalParameters` | Parameters your server expects, such as `audience` or `resource`. Those of the authorization go in the address. For the two others, choose the body, the address or a header |
 
-| Field | Effect |
-|---|---|
-| `tokenConfig.source: id_token` | Sends the `id_token` instead of the access token. Add `openid` to the scope |
-| `settings.autoRefreshToken: true` | Renews an expired token with the refresh token, when the server gave one |
-| `refreshTokenUrl` | Another address to renew the token |
-| `additionalParameters.authorizationRequest`, `.accessTokenRequest`, `.refreshTokenRequest` | Lists of `{ name, value, placement }`, for `audience` or `resource` for example. `placement` is `query` for the authorization, and `body`, `query` or `header` for the token; without it, a header |
-| `settings.autoFetchToken: false` | Never asks for a token when sending: get it by hand |
+Do not put a secret in an added parameter: it would be written in the file. Use a [secret variable](/vault/vault).
 
 ## If it fails
 

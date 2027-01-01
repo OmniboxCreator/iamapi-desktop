@@ -29,6 +29,8 @@ Not decided yet? [What changes when you replace Postman](https://omniboxcreator.
 | Pre-request Script, Post-response | [Scripts](/scripts/running), **Before request** and **After response** |
 | `pm.*` | `bru.*`, `req.*` and `res.*`, [translated by the import](/postman/scripts) |
 | Visualizer | [A page made by a script](/scripts/recipes#show-a-table-or-a-page) |
+| Collection Runner | [**Run…**](/collections/run) in the menu of a folder or a collection |
+| Newman, Postman CLI | [The command](/help/command-line), also [in CI](/help/continuous-integration) |
 | Console | **Results** for the logs of scripts, **Timeline** for the request that was sent |
 
 ## What works differently
@@ -36,4 +38,4 @@ Not decided yet? [What changes when you replace Postman](https://omniboxcreator.
 - Scripts wait for your agreement. They run only after you allow them for a collection, and each server they contact must be accepted once. Your secrets stay under control even if a colleague changes a script.
 - IamApi cannot read the values of Postman Vault. After the import, enter the `vault_…` variables yourself.
 - A script variable stays in memory. `pm.environment.set` changes the value until the application closes. It is never written to a file.
-- There is no collection runner, monitor or mock server in this version. See [Known limits](/help/limits).
+- There is no monitor or mock server in this version. See [Known limits](/help/limits).

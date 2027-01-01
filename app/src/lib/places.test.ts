@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { declaredCertificates, fileFailure, issuesAt, issuesElsewhere, placeOf, readAt, toldIn, writeAt, writeList } from './places'
+import { fileFailure, issuesAt, issuesElsewhere, placeOf, readAt, toldIn, writeAt, writeList, writeOrDrop } from './places'
 
 const issue = (field: string | null) => ({ code: 'model.text', params: {}, field })
 
@@ -38,6 +38,7 @@ test('un problème va à son volet ; celui qu’aucun champ ne porte se montre �
   const issues = [issue('/request/headers/0/value'), issue('/request/headersx'), issue('/info/seq'), issue(null)]
   expect(issuesAt(issues, placeOf('folder', 'headers'))).toEqual([issues[0]])
   expect(issuesElsewhere('folder', issues)).toEqual(issues.slice(1))
+  for (const kind of ['request', 'folder'] as const) expect(issuesElsewhere(kind, [issue('/info/tags')])).toEqual([])
   expect(issuesElsewhere('environment', [issue('/color'), issue('/variables/2/value')])).toEqual([])
 })
 
@@ -51,12 +52,12 @@ test('un refus que son volet écrit déjà n’est qu’un renvoi ; tout autre s
   expect(toldIn({ code: 'request.auth_unsupported_inherited', params: {}, field: null })).toBeNull()
 })
 
-test('les certificats client se comptent là où chaque fichier les écrit', () => {
-  const two = [{ domain: 'a' }, { domain: 'b' }]
-  expect(declaredCertificates('collection', { config: { clientCertificates: two } })).toBe(2)
-  expect(declaredCertificates('environment', { clientCertificates: two })).toBe(2)
-  expect(declaredCertificates('request', { config: { clientCertificates: two } })).toBe(0)
-  expect(declaredCertificates('collection', { config: { clientCertificates: 'x' } })).toBe(0)
+test('un réglage retiré emporte les objets qui n’étaient là que pour lui', () => {
+  const flow = '/extensions/bruno/scripts/flow'
+  const file = { info: { name: 'a' } }
+  expect(writeOrDrop(writeOrDrop(file, flow, 'sequential'), flow, undefined)).toEqual(file)
+  const other = { extensions: { bruno: { ignore: ['.git'] } } }
+  expect(writeOrDrop(writeOrDrop(other, flow, 'sequential'), flow, undefined)).toEqual(other)
 })
 
 test('une liste vidée ne laisse rien derrière elle', () => {

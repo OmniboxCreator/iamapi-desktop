@@ -14,7 +14,7 @@ const read = (name: string) => readFileSync(join(root, name), 'utf8')
 const components = files.filter((name) => name.endsWith('.svelte'))
 /** Rust ne montre un texte que dans une boîte du système. */
 const shell = fileURLToPath(new URL('../../src-tauri/src', import.meta.url))
-const rust = readdirSync(shell).filter((name) => name.endsWith('.rs')).map((name) => readFileSync(join(shell, name), 'utf8')).join('\n')
+const rust = readdirSync(shell, { recursive: true }).map(String).filter((name) => name.endsWith('.rs') && !name.startsWith('tests')).map((name) => readFileSync(join(shell, name), 'utf8')).join('\n')
 const sources = files.filter((name) => /\.(svelte|ts)$/.test(name) && !name.endsWith('.test.ts'))
 
 /** Notations communes à toutes les langues. */

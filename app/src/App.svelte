@@ -37,12 +37,12 @@
   import Home from './screens/Home.svelte'
   import ImportReport from './screens/ImportReport.svelte'
   import IssuesBanner from './screens/IssuesBanner.svelte'
-  import ParentEditor from './screens/ParentEditor.svelte'
   import RequestLine from './screens/RequestLine.svelte'
   import RequestPane from './screens/RequestPane.svelte'
   import ResponsePane from './screens/ResponsePane.svelte'
   import SaveDialog from './screens/SaveDialog.svelte'
   import SearchPalette from './screens/SearchPalette.svelte'
+  import SeriesPane from './screens/SeriesPane.svelte'
   import SettingsDialog from './screens/SettingsDialog.svelte'
   import Sidebar from './screens/Sidebar.svelte'
   import StatusBar from './screens/StatusBar.svelte'
@@ -136,6 +136,13 @@
 
   // ---- Raccourcis
 
+  /** Sans réponse à lire, rien ne s'ouvrirait, et Échap la fermerait avant d'arrêter quoi que ce soit. */
+  function findInResponse() {
+    if (!document.getElementById('response-body')) return
+    ws.responseTab = 'body'
+    isFinding = true
+  }
+
   const ACTIONS: Record<Exclude<Shortcut, 'tab' | 'filter' | 'cancel'>, () => unknown> = {
     send: () => document.querySelector<HTMLFormElement>('[data-zone=home] form')?.requestSubmit() ?? send(ws),
     save: () => saveActive(ws),
@@ -144,12 +151,9 @@
     environment: () => showEnvironments(ws, document.querySelector('#environment, footer .environment')),
     open: () => openCollection(ws),
     search: () => (ws.isSearching = true),
-    find: () => {
-      ws.responseTab = 'body'
-      isFinding = true
-    },
-    findNext: () => (isFinding = true),
-    findPrevious: () => (isFinding = true),
+    find: findInResponse,
+    findNext: findInResponse,
+    findPrevious: findInResponse,
     variable: () => nameHere(ws),
     settings: () => showSettings(ws),
     cookies: () => showCookies(ws),
@@ -275,24 +279,26 @@
             <ConflictView {doc} />
           {:else if isForm && doc.kind === 'environment'}
             {#key doc.id}<EnvironmentEditor {doc} />{/key}
-          {:else if isForm && doc.kind !== 'request'}
-            <ParentEditor {doc} />
           {:else if isForm}
-            <div class="panes" bind:this={panes} bind:clientWidth={panesWidth} bind:clientHeight={panesHeight}>
+            <!-- Un dossier et la collection n'ont de volet à côté que pour le bilan d'une série. -->
+            {const hasAnswer = $derived(doc.kind === 'request' || ws.requestTab === 'run')}
+            <div class={['panes', { alone: !hasAnswer }]} bind:this={panes} bind:clientWidth={panesWidth} bind:clientHeight={panesHeight}>
               <RequestPane {doc} onposition={(line, column) => (position = { line, column })} />
-              <Splitter
-                label={t('ui.response.size')}
-                orientation={isRight ? 'vertical' : 'horizontal'}
-                value={Math.min(100 - shareMin, Math.max(shareMin, layout.share))}
-                min={shareMin}
-                max={100 - shareMin}
-                step={3}
-                sizes={SHARES}
-                at={shareAt}
-                onchange={(share) => resize(() => (layout.share = share))}
-                onreset={() => resize(() => (layout.share = 50))}
-              />
-              <ResponsePane {doc} bind:isFinding />
+              {#if hasAnswer}
+                <Splitter
+                  label={t('ui.response.size')}
+                  orientation={isRight ? 'vertical' : 'horizontal'}
+                  value={Math.min(100 - shareMin, Math.max(shareMin, layout.share))}
+                  min={shareMin}
+                  max={100 - shareMin}
+                  step={3}
+                  sizes={SHARES}
+                  at={shareAt}
+                  onchange={(share) => resize(() => (layout.share = share))}
+                  onreset={() => resize(() => (layout.share = 50))}
+                />
+                {#if doc.kind === 'request'}<ResponsePane {doc} bind:isFinding />{:else}<SeriesPane {doc} bind:isFinding />{/if}
+              {/if}
             </div>
           {:else}
             {#key doc.id}<TextView {doc} onposition={(line, column) => (position = { line, column })} />{/key}
@@ -337,6 +343,7 @@
   .panel > :global(*) { flex-shrink: 0 }
   .panes { --min: min(340px, 50% - 1px); flex: 1 0 0; min-height: 321px; display: grid; grid-template: minmax(0, 1fr) / minmax(var(--min), var(--share)) 1px minmax(var(--min), 1fr) }
   .bottom .panes { --min: min(160px, 50% - 1px); grid-template: minmax(var(--min), var(--share)) 1px minmax(var(--min), 1fr) / minmax(0, 1fr) }
+  .panes.alone, .bottom .panes.alone { min-height: 240px; grid-template: minmax(0, 1fr) / minmax(0, 1fr) }
   /* Zoom fort ou petite fenêtre : la réponse passe dessous, les bandeaux se replient, l'ensemble défile. */
   @media (max-width: 760px) {
     .app { --main: 341px }

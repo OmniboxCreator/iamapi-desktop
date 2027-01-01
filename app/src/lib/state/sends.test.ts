@@ -99,3 +99,34 @@ test('une requête renommée ou déplacée garde ses envois', async () => {
   sends.relocate('c', 'Pers', 'x')
   expect(sends.recent[0]?.path).toBe('Personnes/Liste/a.yml')
 })
+
+test('effacer la réponse affichée l’ôte aussi des derniers envois, et la rend à Rust', async () => {
+  const sends = new Sends()
+  await sends.run(a, null, async () => exchange('r1'))
+  await sends.run(a, null, async () => exchange('r2'))
+  // D'abord l'envoi passé que l'on regarde : la dernière réponse revient.
+  sends.view('a', sends.recent[1]!.exchange)
+  expect(sends.clear('a')).toBe('r1')
+  expect(sends.of('a').shown?.response).toBe('r2')
+  expect(sends.recent.map((recent) => recent.exchange.response)).toEqual(['r2'])
+  expect(sends.clear('a')).toBe('r2')
+  expect(sends.of('a').shown).toBeNull()
+  expect(sends.recent).toEqual([])
+  expect(sends.clear('a')).toBeNull()
+})
+
+test('effacer un échec qui n’a jamais eu de réponse l’efface aussi', async () => {
+  const sends = new Sends()
+  await sends.run(a, null, () => Promise.reject({ code: 'net.refused', params: {}, field: null }))
+  expect(sends.clear('a')).toBeNull()
+  expect(sends.of('a').broken).toBeNull()
+})
+
+test('effacer un échec ne fait pas revenir une réponse plus ancienne', async () => {
+  const sends = new Sends()
+  await sends.run(a, null, async () => exchange('r1'))
+  await sends.run(a, null, () => Promise.reject({ code: 'net.refused', params: {}, field: null }))
+  expect(sends.clear('a')).toBe('r1')
+  expect(sends.of('a').shown).toBeNull()
+  expect(sends.of('a').broken).toBeNull()
+})

@@ -237,6 +237,21 @@ async fn a_location_takes_the_variables_of_its_environment() {
     let failures = fetch(&mut context, &vault).await;
     let expected = "paiement atelier secret/data/autre external.missing";
     assert_eq!(shown(&failures[0]), expected);
+
+    // Une ligne de données vaut `--var`.
+    let mut context = with_reader(&source, "a/r.yml", &request);
+    let mut session = Session::default();
+    session.begin(&crate::series::Turn {
+        iteration: 0,
+        iterations: 1,
+        row: [("chemin".to_owned(), json!("ligne"))]
+            .into_iter()
+            .collect(),
+    });
+    context.resume(&session);
+    let failures = fetch(&mut context, &vault).await;
+    let expected = "paiement atelier secret/data/ligne external.missing";
+    assert_eq!(shown(&failures[0]), expected);
 }
 
 /// La raison n'est pas « rien à cet emplacement » : aucun coffre n'est interrogé.

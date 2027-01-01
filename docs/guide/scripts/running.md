@@ -20,7 +20,7 @@ A second box, **Also allow reading JS, CJS and JSON files in this collection, in
 
 ## Accept each server
 
-The first time a script contacts a server, IamApi shows the address and asks. The same question comes for the request itself when a script prepared it after reading a secret. If you refuse once, the whole send stops.
+The first time a script contacts a server, IamApi shows the address and asks. The same question comes for the request itself when a script prepared it after reading a secret, the response to a request it sent, or what your computer or your network answers. If you refuse once, the whole send stops.
 
 These agreements are kept with the collection, on your computer. [Review or remove them](/vault/servers#review-and-remove).
 
@@ -32,15 +32,19 @@ In any environment, a script that changes a secret of the vault asks first, once
 
 1. **Before request**: collection, then folders, then the request.
 2. The request is sent.
-3. **After response**: the request, then folders, then the collection.
+3. **After response**: the request, then folders, then the collection. At each of these levels, the [values to keep](/scripts/assertions#keep-a-value-without-code) come right after the scripts.
 4. The [checks without code](/scripts/assertions).
 5. The tests: the request, then folders, then the collection.
 
 Each script starts with a clean engine: a `const` of one is unknown to the next. To pass a value, use `bru.setVar`.
 
-A project can keep the order collection, folders, request everywhere, as in Bruno, with this in `opencollection.yml`:
+A collection can keep the order collection, folders, request everywhere: in its **Scripts** panel, set **After scripts and tests** to **From the collection to the request**. Bruno reads the same setting, in `opencollection.yml`:
 
 <<< @/examples/sequential.yml
+
+## Play several requests
+
+To play a folder or a whole collection with its tests, see [Run a folder or a collection](/collections/run).
 
 ## What stays from one send to the next
 
@@ -48,7 +52,7 @@ Values set with `bru.setVar`, `bru.setEnvVar` and similar stay in memory until I
 
 ## Read the results
 
-**Results** shows each test, passed or failed, then the **Script console** with `console.log`. An error gives the file, the line and the text of that line.
+**Results** shows each test, passed or failed, then the **Script console** with `console.log`. An error says whether the script is the one of the collection, of a folder or of the request, then gives the file and the line of each call, and the text around the faulty line.
 
 A script that fails before the request, or a failing `test()` there, stops the send. A failure after the response only marks the result.
 

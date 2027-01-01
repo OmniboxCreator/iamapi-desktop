@@ -38,6 +38,21 @@ struct Left {
     emptied: Option<rusqlite::Result<Change>>,
 }
 
+impl Left {
+    /// Un autre dossier que le sien n'obtient aucun accord : voir [`Choices::forget_personal`]. Chaque document en garde un aussi.
+    fn kept(mut self, is_folder: bool) -> Self {
+        if is_folder {
+            return self;
+        }
+        self.choices.forget_personal();
+        self.docs.values_mut().for_each(|doc| doc.unchecked.clear());
+        self.waiting
+            .values_mut()
+            .for_each(|row| row.unchecked.clear());
+        self
+    }
+}
+
 impl Shell {
     /// Le même dossier sous un autre nom : ses choix et ses brouillons suivent sans question, qu'il ait un secret, un
     /// `iamapi.json`, ou rien de tout cela.
@@ -273,6 +288,26 @@ impl Shell {
         self.any_owner(space)
     }
 
+    /// Le même, pour y ranger une valeur.
+    pub(crate) fn owner_to_fill(&self, space: &Space) -> Result<Owner, Failure> {
+        let owner = self.owner(space)?;
+        self.before_a_secret(space, &owner)?;
+        Ok(owner)
+    }
+
+    /// Avec le premier secret d'une collection, `.env` sort de Git (F-SEC-03) : on y met les mêmes valeurs, en clair. Refusé, cela se
+    /// dit, et le secret se range quand même.
+    pub(crate) fn before_a_secret(&self, space: &Space, owner: &Owner) -> Result<(), Failure> {
+        if space.root.is_none() || !self.vault(|vault| vault.names(owner))?.is_empty() {
+            return Ok(());
+        }
+        let store = Arc::clone(space.lock().store()?);
+        if let Err(error) = store.protect_dotenv() {
+            self.fail(error.into());
+        }
+        Ok(())
+    }
+
     /// Le même, pour seulement lire. Un secret en route se lirait à son ancienne place, il faut donc l'attendre ; mais une base
     /// qui refuse d'écrire, disque plein par exemple, n'empêche pas d'envoyer.
     pub(crate) fn owner_to_read(&self, space: &Space) -> Result<Owner, Failure> {
@@ -325,7 +360,8 @@ impl Shell {
 
     /// Choix, documents et brouillons de l'ancien dossier, celui qu'`is_old` reconnaît, passent au nouveau.
     fn follow(&self, space: &Space, is_folder: bool, is_old: impl Fn(&Choices, &Path) -> bool) {
-        let Some(left) = self.leave(space, is_old) else {
+        let left = self.leave(space, is_old);
+        let Some(left) = left.map(|left| left.kept(is_folder)) else {
             return;
         };
         let here = hold(&self.spaces).clone();
@@ -337,9 +373,6 @@ impl Shell {
             real: inside.choices.real.take(),
             ..left.choices
         };
-        if !is_folder {
-            inside.choices.forget_personal();
-        }
         // Un fichier caché de la collection a suivi son dossier.
         if let Some(root) = &space.root {
             let before = left.choices.real.as_deref().unwrap_or(&left.root);

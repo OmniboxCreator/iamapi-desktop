@@ -1,12 +1,11 @@
 // Glisser un élément de l'arbre : où il irait, défilement au bord, dossier qui s'ouvre sous le pointeur.
 
 import { t } from '../i18n.svelte'
+import { EdgeScroll } from '../scroll'
 import { type Drop, dropOn, type Refusal, type TreeRow } from '../tree'
 import { dropItem } from './items'
 import type { Workspace } from './workspace.svelte'
 
-/** Bande du haut et du bas où l'arbre défile, et vitesse au bord, en pixels par image. */
-const EDGE = { size: 36, speed: 12 }
 const OPEN_AFTER_MS = 600
 
 export class TreeDrag {
@@ -16,8 +15,7 @@ export class TreeDrag {
   #ws: Workspace
   #rows: Array<TreeRow> = []
   #spot = ''
-  #speed = 0
-  #frame = 0
+  #edge = new EdgeScroll()
   #opening: { key: string; timer: ReturnType<typeof setTimeout> } | null = null
 
   constructor(ws: Workspace) {
@@ -41,7 +39,7 @@ export class TreeDrag {
   /** `target` : ligne sous le pointeur ; `share` : hauteur dans cette ligne, de 0 à 1. */
   move(event: DragEvent, target: TreeRow | undefined, share: number, scroller: HTMLElement) {
     if (!this.moved) return
-    this.#scroll(event, scroller)
+    this.#edge.follow(event.clientY, scroller)
     // `dragover` revient sans cesse : ne chercher la place que si elle a pu changer. `dropOn` coupe la ligne en sixièmes.
     const spot = target ? `${target.key} ${target.expanded} ${Math.floor(share * 6)}` : ''
     if (spot !== this.#spot) {
@@ -76,7 +74,7 @@ export class TreeDrag {
   leave() {
     this.over = null
     this.#spot = ''
-    this.#speed = 0
+    this.#edge.stop()
     this.#openLater(undefined, null)
   }
 
@@ -90,19 +88,5 @@ export class TreeDrag {
     if (this.#opening?.key === key) return
     clearTimeout(this.#opening?.timer)
     this.#opening = key ? { key, timer: setTimeout(() => this.#ws.layout.expanded.add(key), OPEN_AFTER_MS) } : null
-  }
-
-  /** `dragover` ne revient pas toujours quand le pointeur s'arrête : le défilement a sa propre horloge. */
-  #scroll({ clientY }: DragEvent, scroller: HTMLElement) {
-    const { top, bottom } = scroller.getBoundingClientRect()
-    const inside = Math.min(clientY - top, bottom - clientY)
-    const strength = Math.max(0, 1 - inside / EDGE.size)
-    this.#speed = strength * EDGE.speed * (clientY - top < bottom - clientY ? -1 : 1)
-    if (!this.#speed || this.#frame) return
-    const step = () => {
-      scroller.scrollTop += this.#speed
-      this.#frame = this.#speed ? requestAnimationFrame(step) : 0
-    }
-    this.#frame = requestAnimationFrame(step)
   }
 }

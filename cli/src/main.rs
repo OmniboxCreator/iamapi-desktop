@@ -1,6 +1,6 @@
-//! Commande `iamapi` : envoie une requête d'une collection, sans l'application.
+//! Commande `iamapi` : envoie une requête d'une collection, ou les joue en série, sans l'application.
 //!
-//! La sortie standard ne porte que le corps de la réponse, octet pour octet. Tout le reste va sur la sortie
+//! La sortie standard ne porte que le corps de la réponse d'une requête seule, octet pour octet. Tout le reste va sur la sortie
 //! d'erreur, secrets masqués.
 //!
 //! shortcut: les rapports de plantage de Windows ne sont coupés que pour l'enfant qui joue les scripts, `SetErrorMode` demande du code
@@ -11,24 +11,22 @@ mod browser;
 mod command;
 mod consent;
 mod console;
+mod exit;
 mod external;
 mod files;
 mod launch;
 mod output;
 mod script;
+mod series;
 mod signals;
 
 use args::Command;
 use console::Console;
-use iamapi_core::error::{Code, Error};
 use iamapi_core::i18n::{Lang, message};
 use std::io::{self, Write};
 use std::panic::resume_unwind;
 use std::process::ExitCode;
 use std::thread::{self, Builder};
-
-/// La commande elle-même ne convient pas : option, fichier ou environnement.
-const MISUSED: u8 = 2;
 
 /// Des requêtes qui s'appellent l'une l'autre (`bru.runRequest`) dépassent la pile que Windows donne au fil principal, 1 Mio.
 const STACK: usize = 16 << 20;
@@ -51,13 +49,13 @@ fn play(console: &Console) -> u8 {
         Ok(Command::Run(options)) => command::run(&options, console),
         Ok(Command::Script(options)) => script::run(&options, console),
         Ok(Command::Help) => {
-            let usage = message(console.lang(), &Error::new(Code::CliUsage, []));
+            let usage = message(console.lang(), &args::usage());
             let _ = writeln!(io::stdout(), "{usage}");
-            0
+            exit::PASSED
         }
         Err(error) => {
             console.tell(&error);
-            MISUSED
+            exit::MISUSED
         }
     }
 }

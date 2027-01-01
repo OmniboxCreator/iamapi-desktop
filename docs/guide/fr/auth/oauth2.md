@@ -38,20 +38,20 @@ PKCE est actif, avec `S256`. Le paramètre `state` a toujours une part aléatoir
 
 - Il reste en mémoire jusqu’à la fermeture d’IamApi, et n’est jamais écrit sur le disque.
 - Il y en a un par configuration et par environnement : un jeton de recette ne part jamais en production.
-- Quand il expire, IamApi en demande un nouveau à l’envoi suivant. Pour un parcours avec navigateur, cela veut dire un nouvel accord. Pour employer plutôt le jeton de renouvellement, ajoutez `settings.autoRefreshToken: true` au fichier.
+- Quand il expire, IamApi en demande un nouveau à l’envoi suivant. Pour un parcours avec navigateur, cela veut dire un nouvel accord. Pour employer plutôt le jeton de renouvellement, mettez **Renouveler d’office** sur **Oui**.
 - **Effacer le jeton** force une nouvelle demande.
 
-## Champs à écrire dans le fichier
+## Réglages du jeton
 
-Ceux-ci fonctionnent, mais n’ont pas encore de formulaire. Ouvrez la recherche (<kbd>Ctrl</kbd> <kbd>K</kbd>) et choisissez **Ouvrir le texte** :
+| Dans le formulaire | Dans le fichier | Effet |
+|---|---|---|
+| **Jeton à envoyer** | `tokenConfig.source` | `id_token` envoie l’`id_token` au lieu du jeton d’accès. Ajoutez `openid` à la portée |
+| **Demander à l’envoi** | `settings.autoFetchToken` | **Non** ne demande jamais de jeton à l’envoi : prenez-le d’abord avec **Obtenir un jeton** |
+| **Renouveler d’office** | `settings.autoRefreshToken` | **Oui** renouvelle un jeton expiré avec le jeton de renouvellement, si le serveur en a donné un. S’il refuse, un nouveau jeton est demandé |
+| **Adresse de renouvellement** | `refreshTokenUrl` | Une autre adresse pour renouveler le jeton |
+| **Ajouté à l’autorisation**, **Ajouté à la demande de jeton**, **Ajouté au renouvellement** | `additionalParameters` | Les paramètres qu’attend votre serveur, comme `audience` ou `resource`. Ceux de l’autorisation vont dans l’adresse. Pour les deux autres, choisissez le corps, l’adresse ou un en-tête |
 
-| Champ | Effet |
-|---|---|
-| `tokenConfig.source: id_token` | Envoie l’`id_token` au lieu du jeton d’accès. Ajoutez `openid` à la portée |
-| `settings.autoRefreshToken: true` | Renouvelle un jeton expiré avec le jeton de renouvellement, si le serveur en a donné un |
-| `refreshTokenUrl` | Une autre adresse pour renouveler le jeton |
-| `additionalParameters.authorizationRequest`, `.accessTokenRequest`, `.refreshTokenRequest` | Listes de `{ name, value, placement }`, pour `audience` ou `resource` par exemple. `placement` vaut `query` pour l’autorisation, et `body`, `query` ou `header` pour le jeton ; sans lui, un en-tête |
-| `settings.autoFetchToken: false` | Ne demande jamais de jeton à l’envoi : obtenez-le à la main |
+Ne mettez pas de secret dans un paramètre ajouté : il serait écrit dans le fichier. Employez une [variable secrète](/fr/vault/vault).
 
 ## En cas d’échec
 

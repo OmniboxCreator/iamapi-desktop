@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { Snippet } from 'svelte'
   import type { Failure } from '../lib/api'
   import { failureText } from '../lib/i18n.svelte'
   import { authFieldId, issuesAt } from '../lib/places'
@@ -10,9 +11,9 @@
 
   type Props = {
     doc: OpenDocument
-    /** Pointeur de l'authentification dans le document. */
+    /** Pointeur de l'objet que le formulaire remplit. */
     base: string
-    /** Chemin du champ dans l'authentification : `credentials/clientId`. */
+    /** Chemin du champ dans cet objet : `credentials/clientId`. */
     name: string
     label: string
     value: string
@@ -23,9 +24,11 @@
     note?: string
     /** Refus de la dernière demande de jeton, s'il vise ce champ. */
     failure?: Failure | null
+    /** À côté du champ : « Choisir… ». */
+    action?: Snippet
   }
-  /** Une ligne du formulaire d'authentification : son nom, son champ, ce qui ne va pas. */
-  let { doc, base, name, label, value, onchange, secret, placeholder, note, failure = null }: Props = $props()
+  /** Une ligne de formulaire, authentification ou réglage d'une collection : son nom, son champ, ce qui ne va pas. */
+  let { doc, base, name, label, value, onchange, secret, placeholder, note, failure = null, action }: Props = $props()
   const ws = useWorkspace()
   const id = $derived(authFieldId(name))
   const field = $derived(`${base}/${name}`)
@@ -37,12 +40,15 @@
 
 <dt><label for={id}>{label}</label></dt>
 <dd>
-  <div class="box">
-    {#if secret}
-      <SecretField {id} {doc} {label} {field} name={secret.name} {value} {onchange} {invalid} {describedby} place={secret.place} isWanted={secret.isWanted} />
-    {:else}
-      <VariableField {id} {label} variables={ws.contexts.of(doc.id).variables} {value} {placeholder} {invalid} {describedby} {onchange} />
-    {/if}
+  <div class="row">
+    <div class="box">
+      {#if secret}
+        <SecretField {id} {doc} {label} {field} name={secret.name} {value} {onchange} {invalid} {describedby} place={secret.place} isWanted={secret.isWanted} />
+      {:else}
+        <VariableField {id} {label} variables={ws.contexts.of(doc.id).variables} {value} {placeholder} {invalid} {describedby} {onchange} />
+      {/if}
+    </div>
+    {@render action?.()}
   </div>
   {#if refused}<p class="note bad" id="{id}-failure" role="alert">{failureText(refused)}</p>{/if}
   {#if note}<p class="note" id="{id}-note">{note}</p>{/if}
@@ -50,5 +56,7 @@
 </dd>
 
 <style>
+  .row { display: flex; align-items: center; gap: var(--s3); line-height: 1.4 }
+  .box { flex: 1; min-width: 0 }
   .note { margin-top: 4px; line-height: 1.4 }
 </style>

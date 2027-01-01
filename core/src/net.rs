@@ -40,12 +40,12 @@ mod wire;
 
 pub use authority::Authority;
 pub use certificate::{CertificateProblem, Defect};
-pub(crate) use endpoint::{Endpoint, is_loopback};
+pub(crate) use endpoint::{Endpoint, is_loopback, is_private};
 pub(crate) use identity::best_domain;
 pub use identity::{ClientAuth, ClientIdentity, check_certificate};
-pub use login::{LoginUsed, session_wanted};
-pub(crate) use proxy::system_secrets;
+pub use login::{LoginUsed, session_wanted, session_wanted_late};
 pub use proxy::{Planned, ProxySource, proxy_for};
+pub(crate) use proxy::{matches_wildcard, system_secrets};
 pub use servers::{common, covers, origin_of, server_of, servers_of};
 pub use tls::TlsInfo;
 pub(crate) use trace::Trace;

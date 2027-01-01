@@ -28,4 +28,5 @@ A value on several lines is not supported, and escapes such as `\n` stay as text
 
 - The environment variables of your system are never read: `{{process.env.PATH}}` has no value.
 - Only the file named `.env` at the root of the collection is read.
-- Do not commit it. Prefer [the vault](/vault/vault), which is encrypted, unless other tools need this file.
+- Do not commit it. IamApi adds `.env` to the [`.gitignore`](/collections/git#what-to-commit) of the collection, and does not touch a rule already there, `!.env` included. A file that Git already follows stays followed: remove it with `git rm --cached .env`.
+- Prefer [the vault](/vault/vault), which is encrypted, unless other tools need this file.

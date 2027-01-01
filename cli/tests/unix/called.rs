@@ -37,7 +37,7 @@ fn an_interruption_stops_the_called_request_and_the_command() {
     send("-INT", &child);
 
     let done = Shown::of(child.wait_with_output().unwrap());
-    assert_eq!(done.code, 1, "{}", done.errors);
+    assert_eq!(done.code, 130, "{}", done.errors);
     assert_eq!(done.errors.trim_end(), text(Code::CliCancelled, []));
     let _ = stream.read_to_end(&mut Vec::new());
     assert_eq!(bench.temporary_files(), 0);
@@ -53,7 +53,7 @@ fn the_question_of_the_called_request_is_asked_at_the_terminal() {
     let program = bench.command(&[]).get_program().to_owned();
     let line = format!("'{}' run me.yml --scripts", program.display());
     let question = text(Code::CliPrompt, [("name", "Dossier")]);
-    for (typed, code, sent) in [("42\n", 0, vec!["/42", "/me"]), ("\n", 1, vec![])] {
+    for (typed, code, sent) in [("42\n", 0, vec!["/42", "/me"]), ("\n", 130, vec![])] {
         let mut child = Command::new("script")
             .args(["-qec", &line, "/dev/null"])
             .current_dir(bench.root())
@@ -117,7 +117,7 @@ fn a_closed_vault_is_opened_first_or_stops_everything() {
         let code = format!("console.log('joue'); {code}");
         bench.request("me.yml", "GET", &url, &before(&code));
         let shown = detached(&bench);
-        assert_eq!(shown.code, 1, "{code} : {}", shown.errors);
+        assert_eq!(shown.code, 6, "{code} : {}", shown.errors);
         assert!(shown.errors.contains(&missing), "{code} : {}", shown.errors);
         let has_played = shown.errors.contains("joue");
         assert_eq!(has_played, !is_foreseen, "{code} : {}", shown.errors);

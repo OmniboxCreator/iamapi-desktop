@@ -54,6 +54,10 @@ tar -xzf IamApi-*-linux-x64.tar.gz
 
 If the window stays blank, see [Troubleshooting](/help/troubleshooting#the-window-stays-blank-on-linux).
 
+## The command for a terminal
+
+To send requests or run tests from a terminal or a continuous integration tool, there is a separate program, `iamapi-cli`, in the same releases. See [Command line](/help/command-line#install).
+
 ## Carry it with its data
 
 By default, settings, drafts and secrets go to the data folder of your account. To keep them next to the program, on a separate disk for example, create a folder named `iamapi-data` beside it before the first start. IamApi then uses that folder only.

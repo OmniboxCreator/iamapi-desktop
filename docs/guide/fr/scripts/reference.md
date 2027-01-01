@@ -61,10 +61,10 @@ Vous débutez ? Commencez par [Exécuter des scripts](/fr/scripts/running) et l
 | Fonction | Ce qu’elle fait |
 |---|---|
 | `bru.runner.skipRequest()` | Avant la requête : ne pas l’envoyer |
-| `bru.runner.setNextRequest(name)`, `.stopExecution()` | Acceptées, sans effet : cette version joue une requête à la fois |
+| `bru.runner.setNextRequest(name)`, `.stopExecution()` | À l’exécution d’un dossier ou d’une collection : jouer ensuite cette requête, désignée par son chemin sans `.yml` ou par son nom ; `null` finit l’itération. `stopExecution` arrête tout. Sans effet quand vous envoyez une seule requête |
 | `bru.setNextRequest(name)` | Comme `bru.runner.setNextRequest` |
-| `bru.runner.iterationIndex`, `.totalIterations` | Toujours `undefined`, pour la même raison |
-| `bru.runner.iterationData.get(name)`, `.has(name)`, `.set(name, value)`, `.unset(name)`, `.stringify()` | Valeurs communes aux scripts d’un même envoi. Vides au départ |
+| `bru.runner.iterationIndex`, `.totalIterations` | Rang de l’itération, à partir de 0, et nombre d’itérations. `undefined` quand vous envoyez une seule requête |
+| `bru.runner.iterationData.get(name)`, `.has(name)`, `.set(name, value)`, `.unset(name)`, `.stringify()` | La ligne du fichier de données. Un changement vaut jusqu’à l’itération suivante. Quand vous envoyez une seule requête, valeurs communes à ses scripts, vides au départ |
 | `bru.getEnvName()`, `.getCollectionName()` | Nom de l’environnement, de la collection |
 | `bru.cwd()`, `.isSafeMode()` | Toujours `'.'` et `true` |
 

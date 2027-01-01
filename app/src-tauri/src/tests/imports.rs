@@ -227,10 +227,10 @@ fn into_an_existing_collection_everything_goes_into_one_folder() {
 
     assert_eq!(bench.shell.import_undo(plan.id).unwrap(), []);
     let mut after = files(&bench.path("boutique"));
-    after.retain(|file| !file.ends_with("iamapi.json"));
+    after.retain(|file| !file.ends_with("iamapi.json") && !file.ends_with(".gitignore"));
     assert_eq!(
         after, before,
-        "`iamapi.json` reste : c'est l'identité de la collection"
+        "`iamapi.json` et `.gitignore` restent : ils sont à la collection"
     );
     assert!(bench.path("corbeille/Achats d'été/folder.yml").exists());
     assert_eq!(bench.values(&collection), []);
@@ -313,7 +313,13 @@ fn undoing_follows_what_was_moved_and_keeps_what_was_renamed() {
         .filter(|file| !before.contains(file))
         .collect();
     let root = bench.path("boutique");
-    let left = ["Achats/Santé.yml", "Achats/folder.yml", "iamapi.json"].map(|file| root.join(file));
+    let left = [
+        ".gitignore",
+        "Achats/Santé.yml",
+        "Achats/folder.yml",
+        "iamapi.json",
+    ];
+    let left = left.map(|file| root.join(file));
     assert_eq!(added, left);
 }
 

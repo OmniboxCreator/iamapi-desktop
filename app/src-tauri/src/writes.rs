@@ -18,14 +18,17 @@ impl Outgoing {
         let resolved = &self.prepared.resolved;
         let grant = resolved.grant.as_ref();
         let asked = grant.map(|grant| grant.obtaining(held)).unwrap_or_default();
-        let mut writes: Vec<_> = asked.iter().map(|url| post(url, redactor)).collect();
-        if !SAFE.contains(&resolved.method.as_str()) {
-            writes.push(Write {
-                method: resolved.method.clone(),
-                address: address(resolved, redactor),
-            });
-        }
-        writes
+        let writes = asked.iter().map(|url| post(url, redactor));
+        writes.chain(self.own_write(redactor)).collect()
+    }
+
+    /// Ce que la requête écrirait elle-même.
+    pub fn own_write(&self, redactor: &Redactor) -> Option<Write> {
+        let resolved = &self.prepared.resolved;
+        (!SAFE.contains(&resolved.method.as_str())).then(|| Write {
+            method: resolved.method.clone(),
+            address: address(resolved, redactor),
+        })
     }
 
     /// Ce qu'une demande de jeton écrirait à elle seule.

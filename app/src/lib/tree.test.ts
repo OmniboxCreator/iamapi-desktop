@@ -38,6 +38,11 @@ test('un dossier compte ses requêtes à tous les niveaux', () => {
   ])
 })
 
+test('une page et un script seul ne comptent pas comme des requêtes', () => {
+  const nodes = [node('Lister', 'GET'), { ...node('Tableau'), kind: 'app' as const }, { ...node('Outils'), kind: 'script' as const }]
+  expect(allRows([{ collection: collection('a', 'Boutique'), nodes }])[0]!.count).toBe(1)
+})
+
 test('un dossier replié cache son contenu, rang et fratrie restent justes', () => {
   expect(names(new Set())).toEqual(['Boutique', 'Supervision'])
   const visible = visibleRows(rows, new Set([rowKey('a', '')]), '')

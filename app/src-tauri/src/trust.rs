@@ -6,7 +6,7 @@
 //!   `git pull` par exemple, repose la question. Un module de la collection aussi. Un dossier remplacé par un autre perd l'accord.
 //! - **Où ils parlent est un autre accord**, serveur par serveur, retenu avec la collection ([`crate::sending::consent`]).
 
-use crate::agreements::accepted;
+use crate::agreements::{accepted, listed};
 use crate::api::*;
 use crate::collections::{MANIFEST, Space, still};
 use crate::data;
@@ -28,6 +28,8 @@ pub struct Trust {
     sessions: HashMap<Option<RelPath>, Session>,
     /// Clés du `.env` que l'utilisateur laisse lire (`None`), et serveurs où chacune peut partir.
     dotenv: HashSet<(String, Option<String>)>,
+    /// Serveurs du jeton OAuth 2.0 tirés d'un secret : sur le disque, ils le montreraient.
+    pub token_servers: Vec<String>,
 }
 
 struct Grant {
@@ -250,7 +252,7 @@ impl Shell {
         };
         changed.extend(modules.iter().map(|(path, _)| path.to_string()));
         if !changed.is_empty() {
-            let files = changed.join("\n");
+            let files = listed(changed);
             if !self.agree_in(space, "ui.scripts.changed_question", &[("files", &files)])? {
                 return Err(Failure::ui("ui.cancelled"));
             }
@@ -320,7 +322,7 @@ impl Shell {
         }
         {
             let _unmoved = still(&space.moving);
-            let owner = self.owner(space)?;
+            let owner = self.owner_to_fill(space)?;
             let trusted = self.ready(space)?.choices.allowed_script_servers.clone();
             let known = self.vault(|vault| vault.names(&owner))?;
             let place = Reading::new(self, space, doc).aim(place, |place| known.contains(place));

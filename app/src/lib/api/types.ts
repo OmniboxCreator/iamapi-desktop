@@ -151,8 +151,9 @@ export type ResponsePosition = 'right' | 'bottom'
 export type ScriptAccess = 'off' | 'on' | 'modules'
 
 /**
- * Serveur accepté. `scope` : portée du secret `name`, telle que `environment/Recette`, ou `scripts`, sans nom, pour tous les
- * scripts de la collection. `server` : masqué s'il est tiré d'un secret.
+ * Serveur accepté. `scope` : portée du secret `name`, telle que `environment/Recette`, ou accord de la collection entière :
+ * `scripts`, `proxy` et `session`, sans nom ; `profile`, et le nom du profil AWS ; `unchecked`, et la requête dont le certificat
+ * n'est pas contrôlé. `server` : masqué s'il est tiré d'un secret.
  */
 export type AllowedServer = { scope: string; name: string; server: string }
 
@@ -441,8 +442,8 @@ export type TokenState = 'none' | 'valid' | 'expired'
 /** Requête qui change peut-être quelque chose sur un serveur. Adresse réelle, masquée. */
 export type Write = { method: string; address: string }
 
-/** `authorize` : le navigateur du système attend l'accord de l'utilisateur. */
-export type Phase = 'authorize' | 'dns' | 'connect' | 'proxy' | 'tls' | 'send' | 'wait' | 'download'
+/** `authorize` : le navigateur du système attend l'accord de l'utilisateur. `token` : la demande de jeton elle-même. */
+export type Phase = 'authorize' | 'token' | 'dns' | 'connect' | 'proxy' | 'tls' | 'send' | 'wait' | 'download'
 
 export type Check = { name: string; failure: string | null }
 
@@ -654,6 +655,109 @@ export type CurlImport = {
   lines: Array<ImportLine>
 }
 
+// ---- Exécution en série
+
+/** Ce qu'un dossier ou une collection donne à jouer. */
+export type SeriesContent = {
+  items: Array<SeriesItem>
+  /** Ce qu'il contient aussi, et qui ne s'envoie pas : pages, scripts seuls. */
+  aside: Array<RelPath>
+}
+
+/** Une requête du dossier ou de la collection, dans l'ordre de l'arbre. */
+export type SeriesItem = {
+  path: RelPath
+  name: string
+  /** Vide si le fichier est illisible : `failure` dit pourquoi. */
+  method: string
+  /** Les siennes, puis celles de ses dossiers, sans doublon. */
+  tags: Array<string>
+  /** Elle a des tests ou des vérifications actives. */
+  tested: boolean
+  /** Elle, un de ses dossiers ou la collection a de quoi ne jouer qu'avec l'accord des scripts : scripts, vérifications, extractions. */
+  scripted: boolean
+  /** Elle reste dans la série, et y échoue. */
+  failure: Failure | null
+}
+
+/** Fichier de données choisi. Une ligne : une itération. */
+export type SeriesData = {
+  /** Nom du fichier, sans son dossier. */
+  name: string
+  rows: number
+  columns: Array<string>
+  /** Ses cinq premières lignes. */
+  sample: Array<Array<string>>
+}
+
+/** Ce qu'il faut jouer, et comment. */
+export type SeriesOrder = {
+  /** Dans cet ordre. */
+  items: Array<RelPath>
+  /** Sans effet avec `data`. */
+  iterations: number
+  /** Une itération par ligne du fichier choisi par `seriesDataPick`. */
+  data: boolean
+  /** Entre deux requêtes d'une même file, d'une itération à l'autre comprise, en millisecondes. */
+  delay: number
+  /** Itérations de front. */
+  lanes: number
+  /** S'arrêter au premier échec. */
+  bail: boolean
+  /** Un statut de 400 ou plus est un échec. */
+  failOnStatus: boolean
+  /** Comme pour `requestSend` : ce que montre l'écran. */
+  scripts: boolean
+}
+
+/** `skipped` : par un de ses scripts. `notRun` : la série s'est arrêtée avant. */
+export type SeriesOutcome = 'passed' | 'failed' | 'skipped' | 'notRun'
+
+export type SeriesEntry = {
+  /** Désigne sa réponse, pour `seriesExchange`. */
+  rank: number
+  /** À partir de 0. */
+  iteration: number
+  path: RelPath
+  name: string
+  outcome: SeriesOutcome
+  method: string
+  /** Telle qu'envoyée, masquée. Vide si rien n'est parti. */
+  address: string
+  status: number | null
+  duration: number
+  size: number
+  checks: Array<Check>
+  journal: Array<ConsoleLine>
+  /** Pourquoi elle a échoué, si ce n'est pas un test. */
+  error: string | null
+  /** Sa réponse peut se relire. */
+  kept: boolean
+}
+
+export type SeriesStop =
+  /** Premier échec, avec `bail`. */
+  | { type: 'bail' }
+  | { type: 'script' }
+  | { type: 'cancelled' }
+  /** Un accord a manqué, ou une étape demandée par un script n'existe pas. */
+  | { type: 'refused'; failure: Failure }
+
+export type SeriesSummary = {
+  passed: number
+  failed: number
+  skipped: number
+  notRun: number
+  /** Réponses de statut 400 ou plus qu'aucun test n'a regardées : elles ne font rien échouer. */
+  unchecked: number
+  duration: number
+  success: boolean
+  /** `null` : jouée jusqu'au bout. */
+  stop: SeriesStop | null
+}
+
+export type ReportFormat = 'html' | 'json' | 'junit'
+
 // ---- Événements
 
 /** Tout ce que Rust annonce de lui-même, dans l'ordre, par un seul canal. */
@@ -667,13 +771,15 @@ export type AppEvent =
   /** Une valeur ou un choix d'environnement a changé : relire variables, aperçu et jeton. */
   | { type: 'variablesChanged'; collection: CollectionId }
   | { type: 'vaultChanged'; vault: Vault }
-  /** `at` : temps écoulé depuis le début de l'envoi. */
+  /** `at` : temps écoulé depuis le début de l'envoi. Une série en annonce une quand elle commence, ses questions posées. */
   | { type: 'sendProgress'; send: SendId; phase: Phase; at: number }
   /** Valeurs `{{?…}}` d'une requête qu'un script appelle pendant cet envoi (`request`, son chemin sans `.yml`). Répondre par `sendAnswer`. */
   | { type: 'sendQuestion'; send: SendId; request: string; names: Array<string> }
+  /** Une requête d'une série est finie, ou n'a pas joué. Avec plusieurs itérations de front, dans n'importe quel ordre entre elles. */
+  | { type: 'seriesEntry'; send: SendId; entry: SeriesEntry }
   /** Fichiers d'un import qui dure, plusieurs fois par seconde. */
   | { type: 'importProgress'; plan: ImportId; written: number; total: number }
   /** Échec d'une tâche de fond, à montrer sans fermer l'application. */
   | { type: 'backgroundFailure'; failure: Failure }
-  /** La fenêtre va se fermer : confier les dernières frappes, puis appeler `appQuit`. */
-  | { type: 'closing' }
+  /** La fenêtre va se fermer : confier les dernières frappes, puis appeler `appQuit` avec ce rang. */
+  | { type: 'closing'; rank: number }

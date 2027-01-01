@@ -7,7 +7,7 @@ description: Envoyer ses requêtes par le proxy du système, un proxy saisi ou u
 IamApi emploie le proxy de votre système : il n’y a souvent rien à régler. Pour en changer, ouvrez **Réglages → Proxy**.
 
 ::: warning Pas essayé sur un vrai réseau d’entreprise
-Les proxys du système, les scripts PAC et la connexion Windows à un proxy sont essayés contre des serveurs montés pour cela, pas encore sur un vrai réseau d’entreprise. Si le vôtre échoue, [dites-le-nous](https://github.com/OmniboxCreator/iamapi-desktop/issues) avec des noms fictifs.
+Les proxys du système, les scripts PAC, la détection automatique et la connexion Windows à un proxy sont essayés sur un domaine Windows de test, pas encore sur un vrai réseau d’entreprise. Si le vôtre échoue, [dites-le-nous](https://github.com/OmniboxCreator/iamapi-desktop/issues) avec des noms fictifs.
 :::
 
 | **Passer par** | Ce que cela fait |
@@ -31,14 +31,16 @@ Avec **Saisi à la main**, donnez dans **Exceptions** les serveurs à joindre sa
 
 ## Un script (PAC)
 
+Si le proxy que choisit votre script demande la session ouverte sur ce poste, IamApi vous la demande d’abord, une fois par proxy et par collection. Celui des réglages de Windows la reçoit sans question, comme dans un navigateur.
+
 Une adresse se relit toutes les 30 minutes, un fichier à chaque envoi. Le script ne voit jamais le chemin d’une adresse `https`. S’il est injoignable, la requête part sans proxy, et la réponse le dit.
 
 ## Le proxy d’une collection
 
-Une collection peut imposer son proxy, dans `opencollection.yml`. Il passe avant celui des réglages.
+Une collection peut avoir son proxy, le même pour toute l’équipe. Faites un clic droit sur la collection dans l’arbre, choisissez **Modifier**, ouvrez **Réglages**, et mettez **Proxy** sur **Le sien**. Il passe avant celui des réglages d’IamApi, et s’écrit dans `opencollection.yml` :
 
 <<< @/examples/network/proxy.yml
 
-Ce proxy voit les serveurs que vous contactez et, en `http`, tout ce que vous envoyez. Rien ne part donc avant que vous choisissiez **Accepter ce proxy**. L’accord vaut pour cet hôte et ce port. Il est retenu pour cette collection sur ce poste, et il n’y a [pas encore d’écran pour le retirer](/fr/help/limits#secrets).
+Ce proxy voit les serveurs que vous contactez et, en `http`, tout ce que vous envoyez. Rien ne part donc avant que vous choisissiez **Accepter ce proxy**. L’accord vaut pour cet hôte et ce port. Il est retenu pour cette collection sur ce poste, et vous pouvez [le retirer](/fr/vault/servers#revoir-et-retirer) à tout moment.
 
-`disabled: true` dans `proxy` impose une connexion directe. Pour Digest, NTLM ou Negotiate, écrivez la méthode devant le nom : `digest:ada`, `ntlm:DOMAINE\ada`, ou `negotiate:` seul pour la session ouverte.
+**Aucun proxy** impose une connexion directe (`disabled: true` dans le fichier). Pour Digest, NTLM ou Negotiate, écrivez la méthode devant le nom : `digest:ada`, `ntlm:DOMAINE\ada`, ou `negotiate:` seul pour la session ouverte.

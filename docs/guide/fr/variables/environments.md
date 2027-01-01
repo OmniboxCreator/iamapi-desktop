@@ -31,11 +31,11 @@ Chaque environnement est un fichier du dossier `environments` de la collection. 
 
 ## Hériter d’un autre environnement
 
-Avec `extends`, un environnement prend les variables d’un autre et n’en change que quelques-unes. Il n’y a pas encore de formulaire : choisissez **Ouvrir le texte** dans les réglages de l’environnement.
+Un environnement peut prendre les variables d’un autre et n’en changer que quelques-unes. Ouvrez-le avec **Modifier**, et choisissez **Ajouter un parent** sous **Hérite de**. Dans le fichier, c’est `extends` :
 
 <<< @/examples/shop/environments/Staging.yml
 
-Ici, `currency` et `apiKey` viennent de `Local`. Un secret hérité est celui du parent : `apiKey` a ici la valeur saisie pour `Local`. Déclarez-le aussi dans `Staging` pour lui donner la sienne. On peut citer plusieurs parents : le dernier l’emporte sur les autres.
+Ici, `currency` et `apiKey` viennent de `Local`. Un secret hérité est celui du parent : `apiKey` a ici la valeur saisie pour `Local`. Déclarez-le aussi dans `Staging` pour lui donner la sienne. Il peut y avoir plusieurs parents : le dernier l’emporte sur les autres. La flèche en fait monter un.
 
 Si le parent n’existe pas, ou si deux environnements s’étendent l’un l’autre, IamApi le dit et n’envoie rien.
 

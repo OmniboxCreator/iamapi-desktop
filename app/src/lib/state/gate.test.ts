@@ -89,7 +89,7 @@ test('pendant la fermeture, aucune question ne retient la fenêtre', async () =>
   const quitting = pending<void>()
   const { ws, emit } = await openWith([request('a')], { secretReveal: () => Promise.reject(failure('secrets.passphrase_required')), appQuit: () => quitting.promise })
   emit({ type: 'vaultChanged', vault: LOCKED })
-  emit({ type: 'closing' })
+  emit({ type: 'closing', rank: 1 })
   await expect(ws.api.secretReveal(reveal)).rejects.toMatchObject({ code: 'secrets.passphrase_required' })
   expect(ws.gate.asked).toEqual(NOTHING)
 })

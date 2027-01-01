@@ -36,6 +36,7 @@ const isBody: Check = (value) => isTyped(value) && has({ data: DATA[(value as { 
 const isVariant: Check = (value) => isObject(value) && ((value as { body?: unknown }).body === undefined || isBody((value as { body?: unknown }).body))
 
 const isScripts = isList(has({ type: isText, code: value => typeof value === 'string', disabled: value => typeof value === 'boolean' }))
+const isActions = isList(has({ selector: has({ expression: isText }), variable: has({ name: isText, scope: isText }) }))
 const isLines = isList((row) => isPair(row) && isText((row as { value?: unknown }).value ?? null))
 const isOAuth2 = has({ credentials: isObject, resourceOwner: isObject, pkce: isObject, tokenConfig: has({ placement: isObject }) })
 const isAuth: Check = (value) => typeof value === 'string' || (isTyped(value) && ((value as { type: string }).type !== 'oauth2' || isOAuth2(value)))
@@ -47,12 +48,15 @@ export function authKind(auth: Auth): string {
   return isNegotiate ? 'negotiate' : auth.type
 }
 
+const isCertificates = isList(has({ domain: isText, type: isText, certificateFilePath: isText, privateKeyFilePath: isText, pkcs12FilePath: isText, passphrase: isText }))
+
 const PARENT: Array<[pointer: string, Check]> = [
   ['/request', isObject],
   ['/request/headers', isLines],
   ['/request/auth', isAuth],
   ['/request/variables', isList(isVariable)],
   ['/request/scripts', isScripts],
+  ['/request/actions', isActions],
   ['/request/settings', isObject],
   ['/request/settings/http', isObject],
   ['/request/settings/http/omitHeaders', isList(isText)],
@@ -69,16 +73,24 @@ const SHAPES: Record<DocKind, Array<[pointer: string, Check]>> = {
     ['/runtime', isObject],
     ['/runtime/variables', isList(isVariable)],
     ['/runtime/scripts', isScripts],
+    ['/runtime/actions', isActions],
     ['/runtime/assertions', isList(has({ expression: isText, operator: isText, value: isText, disabled: value => typeof value === 'boolean' }))],
     ['/settings', isObject],
     ['/settings/omitHeaders', isList(isText)],
   ],
   folder: PARENT,
-  collection: PARENT,
+  collection: [
+    ...PARENT,
+    ['/extensions', has({ bruno: has({ scripts: isObject }) })],
+    ['/config', isObject],
+    ['/config/proxy', has({ config: has({ protocol: isText, hostname: isText, port: isText, auth: has({ username: isText, password: isText }), bypassProxy: isText }) })],
+    ['/config/clientCertificates', isCertificates],
+  ],
   environment: [
     ['/color', isText],
     ['/extends', (value) => isText(value) || isList(isText)(value)],
     ['/variables', isList(isVariable)],
+    ['/clientCertificates', isCertificates],
   ],
 }
 

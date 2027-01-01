@@ -36,7 +36,7 @@ fn a_proxy_written_in_the_collection_needs_consent() {
     let expected = text(Code::CliProxy, [("proxy", &proxy), ("path", path)]);
 
     let shown = bench.with_passphrase(&["r.yml", "-v"]);
-    assert_eq!(shown.code, 1);
+    assert_eq!(shown.code, 6);
     let lines: Vec<_> = shown.errors.lines().collect();
     assert_eq!(
         lines,
@@ -47,7 +47,7 @@ fn a_proxy_written_in_the_collection_needs_consent() {
     );
     // L'accord vaut pour ce proxy, pas pour celui qui le remplacerait.
     let shown = bench.with_passphrase(&["r.yml", "--allow-proxy", "127.0.0.1:9"]);
-    assert_eq!((shown.code, shown.errors.trim_end()), (1, &*expected));
+    assert_eq!((shown.code, shown.errors.trim_end()), (6, &*expected));
     assert_eq!(at_proxy.try_iter().count(), 0);
 
     let shown = bench.with_passphrase(&["r.yml", "--allow-proxy", &proxy]);
@@ -83,14 +83,16 @@ fn the_consent_covers_the_token_too() {
         let auth = oauth2(flow, 1, "").replace("127.0.0.1:1", "sso.invalide");
         bench.request("r.yml", "GET", url, &auth);
         let shown = bench.with_passphrase(&["r.yml"]);
-        assert_eq!((shown.code, shown.errors.trim_end()), (1, &*expected));
+        assert_eq!((shown.code, shown.errors.trim_end()), (6, &*expected));
     }
     assert_eq!(at_proxy.try_iter().count(), 0);
 
     for server in ["http://sso.invalide", "http://autre.invalide"] {
         bench.accept("collection", "s", server);
     }
-    let shown = bench.with_passphrase(&["r.yml", "--allow-proxy", &proxy]);
+    // Le jeton a son propre accord.
+    let token = ["--allow-host", "http://autre.invalide"];
+    let shown = bench.with_passphrase(&[&["r.yml", "--allow-proxy", &proxy][..], &token].concat());
     assert_eq!(shown.code, 0, "{}", shown.errors);
     let asked = requests(&at_proxy);
     let lines: Vec<_> = asked.iter().flat_map(|one| one.lines().next()).collect();
@@ -121,7 +123,7 @@ fn a_folder_whose_identity_changed_says_why_a_secret_is_missing() {
 
     let missing = text(Code::RequestMissingVariables, [("names", "s")]);
     let expected = [text(Code::CliRenewed, []), missing];
-    assert_eq!(shown.code, 1);
+    assert_eq!(shown.code, 6);
     assert_eq!(shown.errors.lines().collect::<Vec<_>>(), expected);
     assert_eq!(bench.snapshot(), before, "rien n'est repris");
 
@@ -159,7 +161,7 @@ fn a_refused_proxy_gives_an_advice_that_works() {
     let expected = text(Code::CliProxySecret, params);
     let args = ["r.yml", "--var", "h=127.0.0.1"];
     let shown = bench.run(&args);
-    assert_eq!((shown.code, shown.errors.trim_end()), (1, &*expected));
+    assert_eq!((shown.code, shown.errors.trim_end()), (6, &*expected));
     assert_eq!(at_proxy.try_iter().count(), 0);
 
     let accepted = format!("127.0.0.1:{proxy}");
@@ -244,24 +246,24 @@ fn a_link_to_another_collection_is_not_followed() {
     let shown = bench.with_passphrase(&[file]);
     assert_eq!(
         (shown.code, shown.errors.trim_end()),
-        (2, &*text(Code::CliLink, expected))
+        (3, &*text(Code::CliLink, expected))
     );
 
     bench.write("../hostile/opencollection.yml", "info:\n  name: Hostile\n");
     let shown = bench.with_passphrase(&[file]);
     let expected = text(Code::StoreOutside, [("path", file)]);
-    assert_eq!((shown.code, shown.errors.trim_end()), (2, &*expected));
+    assert_eq!((shown.code, shown.errors.trim_end()), (3, &*expected));
     let through = "../hostile/dossier/supprimer.yml";
     let shown = bench.with_passphrase(&[through]);
     let expected = text(Code::StoreOutside, [("path", through)]);
-    assert_eq!((shown.code, shown.errors.trim_end()), (2, &*expected));
+    assert_eq!((shown.code, shown.errors.trim_end()), (3, &*expected));
     assert_eq!(received.try_iter().count(), 0);
 
     // `..` part du dossier où mène le lien, comme pour le système ; sous Windows, de celui où il est écrit.
     let shown = bench.with_passphrase(&[folder]);
     assert_eq!(
         shown.code,
-        if cfg!(windows) { 2 } else { 0 },
+        if cfg!(windows) { 3 } else { 0 },
         "{}",
         shown.errors
     );

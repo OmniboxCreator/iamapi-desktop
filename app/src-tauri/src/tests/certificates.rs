@@ -97,6 +97,8 @@ fn certificates_of_the_settings_are_checked_then_presented() {
         }],
         ..Settings::default()
     };
+    // Ces chemins ne viennent pas du dialogue du système.
+    *bench.desk.accepts.lock().unwrap() = true;
     let refused = bench.shell.settings_save(wrong, None).unwrap_err();
     assert!(refused.code.starts_with("net."), "{}", refused.code);
     assert!(bench.shell.settings().client_certificates.is_empty());
@@ -119,4 +121,43 @@ fn certificates_of_the_settings_are_checked_then_presented() {
     assert_eq!(exchange.status, 200);
     assert!(exchange.client_certificate.is_some());
     assert!(exchange.certificate_unasked.is_none());
+}
+
+/// La fenêtre ne nomme pas seule un fichier de ce poste : sur un partage réseau, l'ouvrir donnerait déjà la session Windows.
+#[test]
+fn a_path_that_no_dialog_gave_is_asked_before_it_is_touched() {
+    let bench = Bench::new();
+    let script = |path: &str| Settings {
+        proxy: ProxySettings {
+            mode: ProxyMode::Script,
+            script: path.to_owned(),
+            ..ProxySettings::default()
+        },
+        ..Settings::default()
+    };
+    let asked = || bench.desk.questions.lock().unwrap().len();
+    let authority = Settings {
+        certificate_authority: Some(CertificateAuthority {
+            path: r"\\pirate.test\p\a.crt".to_owned(),
+            replaces_system: false,
+        }),
+        ..Settings::default()
+    };
+    for wanted in [script(r"\\pirate.test\p\proxy.pac"), authority] {
+        let refused = bench.shell.settings_save(wanted, None).unwrap_err();
+        assert_eq!(refused.code, "ui.settings.path_refused");
+    }
+    assert_eq!(asked(), 2);
+    assert_eq!(bench.shell.settings().proxy.script, "");
+
+    // Une adresse n'est pas un chemin ; un fichier choisi dans le dialogue est déjà accepté, et le reste ensuite.
+    bench
+        .shell
+        .settings_save(script("http://intranet.test/proxy.pac"), None)
+        .unwrap();
+    *bench.desk.files.lock().unwrap() = vec!["/ailleurs/proxy.pac".into()];
+    let picked = bench.shell.proxy_script_pick().unwrap().unwrap();
+    bench.shell.settings_save(script(&picked), None).unwrap();
+    bench.shell.settings_save(script(&picked), None).unwrap();
+    assert_eq!(asked(), 2);
 }

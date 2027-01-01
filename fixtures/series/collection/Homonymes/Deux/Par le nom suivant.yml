@@ -1,0 +1,16 @@
+info:
+  name: Par le nom suivant
+  type: http
+  seq: 1
+
+http:
+  method: GET
+  url: "{{serveur}}/ok"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        if (!bru.getVar('parti')) bru.runner.setNextRequest('Arrivée');
+        bru.setVar('parti', true);

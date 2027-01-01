@@ -28,9 +28,11 @@ Une variable secrète sans valeur cache les niveaux plus faibles : IamApi s’a
 
 Rien ne part. IamApi nomme la variable qui manque et propose de lui donner une valeur, de passer à un environnement qui en a une, ou d’envoyer quand même avec les accolades telles quelles.
 
-## Objets
+## Types et objets
 
-Une variable peut porter un objet JSON. Lisez-en une partie par un chemin : `{{customer.address.city}}` ou `{{items[0].id}}`.
+Une variable est un texte. Pour changer cela, passez par la colonne **Type** de sa ligne : nombre, booléen, objet ou nul. Dans un script, `bru.getEnvVar` donne alors un nombre ou un objet, et non un texte.
+
+Avec le type **objet**, une variable porte un objet JSON. Lisez-en une partie par un chemin : `{{customer.address.city}}` ou `{{items[0].id}}`.
 
 Une variable peut en citer d’autres : avec `host` égal à `api.shop.example`, `baseUrl` peut valoir `https://{{host}}/v2`. Une valeur venue d’un secret ou d’un script n’est jamais relue pour y chercher des variables : elle part telle quelle.
 

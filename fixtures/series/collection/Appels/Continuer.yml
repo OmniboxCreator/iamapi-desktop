@@ -1,0 +1,9 @@
+info:
+  name: Continuer
+  type: http
+  seq: 2
+
+http:
+  method: GET
+  url: "{{serveur}}/ok"
+  auth: inherit

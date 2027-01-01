@@ -90,7 +90,7 @@ export function split(text: string): [title: string, rest: string] {
 
 // ---- « Que faire »
 
-export type Remedy = 'copy' | 'retry' | 'insecure' | 'http' | 'https' | 'token' | 'auth' | 'source' | 'file' | 'body' | 'headers' | 'proxy' | 'cookies' | 'settings' | 'certificates'
+export type Remedy = 'copy' | 'retry' | 'insecure' | 'http' | 'https' | 'token' | 'auth' | 'source' | 'file' | 'body' | 'headers' | 'proxy' | 'cookies' | 'settings' | 'certificates' | 'collection'
 /** `remedy` : `null` si rien, dans cette fenêtre, ne peut le faire. */
 type Advice = { remedy: Remedy | null; title: Key; text: Key }
 
@@ -131,14 +131,17 @@ const proxyAdvice = (proxy = ''): Array<Advice> => [
 ]
 
 /** Les réglages d'IamApi ne changent rien au proxy que la collection écrit elle-même. */
+const OWNER: Advice = { remedy: 'collection', title: 'ui.advice.proxy_owner', text: 'ui.advice.proxy_owner_text' }
 const brokenProxy = (isFromCollection: boolean): Array<Advice> => [
-  isFromCollection ? { remedy: null, title: 'ui.advice.proxy_owner', text: 'ui.advice.proxy_owner_text' } : { remedy: 'settings', title: 'ui.advice.proxy_settings', text: 'ui.advice.proxy_settings_text' },
+  isFromCollection ? OWNER : { remedy: 'settings', title: 'ui.advice.proxy_settings', text: 'ui.advice.proxy_settings_text' },
   { remedy: 'retry', title: 'ui.advice.proxy_retry', text: 'ui.advice.proxy_retry_text' },
 ]
 
 /** Gestes proposés pour un code. Sans entrée, le texte de l'erreur suffit. */
 export function advice({ code, params }: Failure, isCollectionProxy = false): Array<Advice> {
   if (code.startsWith('net.proxy_') || code === 'net.unrouted') return brokenProxy(isCollectionProxy)
+  if (code.startsWith('request.proxy_')) return [OWNER]
+  if (code === 'request.certificate_file') return [{ remedy: 'collection', title: 'ui.advice.certificates', text: 'ui.advice.certificates_text' }]
   if (code === 'ui.proxy_unconfirmed') return proxyAdvice(params.proxy)
   if (/^net\.(tls_client_refused|certificate_|key_|passphrase_|not_authority)/.test(code)) return [{ remedy: 'certificates', title: 'ui.advice.certificates', text: 'ui.advice.certificates_text' }]
   // Ce qui peut passer au nouvel essai : un ticket renouvelé, un contrôleur de domaine revenu.

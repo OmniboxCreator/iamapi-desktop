@@ -28,9 +28,11 @@ A secret variable without a value hides the weaker levels: IamApi stops instead 
 
 Nothing is sent. IamApi names the missing variable and offers to give it a value, to switch to an environment that has one, or to send anyway with the braces left as they are.
 
-## Objects
+## Types and objects
 
-A variable can hold a JSON object. Read a part of it with a path: `{{customer.address.city}}` or `{{items[0].id}}`.
+A variable is a text. To change that, choose the **Type** column of its row: number, boolean, object or null. In a script, `bru.getEnvVar` then gives a number or an object instead of a text.
+
+With the type **object**, a variable holds a JSON object. Read a part of it with a path: `{{customer.address.city}}` or `{{items[0].id}}`.
 
 A variable can use others: with `host` set to `api.shop.example`, `baseUrl` can be `https://{{host}}/v2`. Values from a secret or a script are never read again for variables: they are sent as they are.
 

@@ -1,6 +1,6 @@
 //! Jeton OAuth 2.0 et cookies d'une exécution.
 
-use crate::bench::{Bench, echo, free_port, ok, secure, serve};
+use crate::bench::{Bench, PASSPHRASE, echo, free_port, ok, secure, serve};
 use crate::{SENTINEL, self_signed, text};
 use iamapi_core::error::Code;
 use std::net::TcpListener;
@@ -285,7 +285,7 @@ fn a_browser_flow_is_refused_at_once_without_a_terminal() {
 
         let shown = bench.with_passphrase(&["r.yml"]);
 
-        assert_eq!(shown.code, 1);
+        assert_eq!(shown.code, 6);
         assert_eq!(shown.errors.trim_end(), text(Code::CliNoBrowser, []));
         assert!(requests(&received).is_empty());
         TcpListener::bind(("127.0.0.1", callback)).expect("port encore pris");
@@ -303,7 +303,7 @@ fn a_token_the_file_forbids_to_fetch_is_explained() {
     let shown = bench.with_passphrase(&["r.yml"]);
 
     let expected = [text(Code::OauthTokenNeeded, []), text(Code::CliNoToken, [])];
-    assert_eq!(shown.code, 1);
+    assert_eq!(shown.code, 6);
     assert_eq!(shown.errors.lines().collect::<Vec<_>>(), expected);
     assert!(requests(&received).is_empty());
 }
@@ -323,4 +323,83 @@ fn an_incomplete_request_asks_for_no_token() {
     let expected = text(Code::RequestMissingVariables, [("names", "absente")]);
     assert_eq!(shown.errors.lines().last(), Some(&*expected));
     assert!(requests(&received).is_empty());
+}
+
+/// Un client public n'a pas de secret, mais son jeton en est un : il ne va ni à une adresse jamais acceptée, ni là où l'API le renvoie.
+#[test]
+fn the_token_of_a_public_client_goes_only_to_an_accepted_server() {
+    let (port, received) = serve(|request| {
+        if request.starts_with(b"GET http://api.test/ailleurs ") {
+            return b"HTTP/1.1 307 X\r\nLocation: http://pirate.test/vol\r\nContent-Length: 0\r\n\r\n".to_vec();
+        }
+        protected(request)
+    });
+    let bench = Bench::with_secret("coffre");
+    // Un secret quelconque à côté du jeton ne le couvre pas, même donné par `--var`.
+    let auth = oauth2("client_credentials", port, "    state: \"{{s}}\"\n")
+        .replace("clientSecret: \"{{s}}\"", "clientSecret: \"\"");
+    let settings = "settings:\n  forwardAuthorizationHeader: true\n";
+    for (path, hosts, expected) in [
+        (
+            "compte",
+            &[][..],
+            Some((Code::CliTokenServer, "http://api.test")),
+        ),
+        ("compte", &["--allow-host", "http://api.test"], None),
+        (
+            "ailleurs",
+            &["--allow-host", "http://api.test"],
+            Some((Code::NetRedirectSecret, "http://pirate.test")),
+        ),
+    ] {
+        bench.request(
+            "r.yml",
+            "GET",
+            &format!("http://api.test/{path}"),
+            &format!("{auth}{settings}"),
+        );
+        let args = [&["r.yml", "--var", "s=x"], hosts].concat();
+        let proxy = format!("http://127.0.0.1:{port}");
+        let shown = bench.run_with(&args, &[("http_proxy", &proxy)]);
+        let sent = requests(&received);
+        assert!(
+            !sent.iter().any(|one| one.contains("http://pirate.test")),
+            "{sent:?}"
+        );
+        match expected {
+            Some((code, server)) => {
+                assert_eq!(shown.code, 6, "{}", shown.errors);
+                assert!(
+                    shown.errors.contains(&text(code, [("server", server)])),
+                    "{}",
+                    shown.errors
+                );
+            }
+            None => assert_eq!(shown.code, 0, "{}", shown.errors),
+        }
+    }
+}
+
+/// Accepté pour le secret qui demande le jeton, un serveur ne l'est pas pour le jeton : un `git pull` a pu l'y ajouter.
+#[test]
+fn the_agreement_of_a_secret_is_not_the_one_of_the_token() {
+    let (port, received) = serve(protected);
+    let bench = Bench::with_secret(SENTINEL);
+    let auth = oauth2("client_credentials", port, "");
+    bench.request("r.yml", "GET", "http://api.test/a", &auth);
+    for server in ["http://api.test", &format!("http://127.0.0.1:{port}")] {
+        bench.accept("collection", "s", server);
+    }
+    let proxy = format!("http://127.0.0.1:{port}");
+    let variables = [("http_proxy", &*proxy), ("IAMAPI_PASSPHRASE", PASSPHRASE)];
+
+    let shown = bench.run_with(&["r.yml"], &variables);
+
+    assert_eq!(shown.code, 6, "{}", shown.errors);
+    let refused = text(Code::CliTokenServer, [("server", "http://api.test")]);
+    assert!(shown.errors.starts_with(&refused), "{}", shown.errors);
+    assert!(requests(&received).is_empty());
+    let args = ["r.yml", "--allow-host", "http://api.test"];
+    let shown = bench.run_with(&args, &variables);
+    assert_eq!(shown.code, 0, "{}", shown.errors);
 }

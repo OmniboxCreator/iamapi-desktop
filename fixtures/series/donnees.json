@@ -1,0 +1,5 @@
+[
+  { "nom": "Ada", "age": 36, "type": "number", "statut": 200, "adresse": { "ville": "Lyon" }, "note": "un, deux" },
+  { "nom": "Linus", "age": 55, "type": "number", "statut": 200, "adresse": { "ville": "Nantes" }, "note": "{{serveur}}" },
+  { "nom": "Personne", "age": 1, "type": "number", "statut": 404, "adresse": {}, "note": "" }
+]

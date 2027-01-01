@@ -13,5 +13,5 @@ pub(crate) use format::{
     too_large, write,
 };
 pub use format::{Syntax, check, format};
-pub(crate) use import::hide::is_telling;
+pub use import::hide::is_telling;
 pub use import::{Import, ImportKind, ImportLine, ImportStatus, Plan, SecretPlace};

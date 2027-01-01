@@ -10,6 +10,7 @@
   import { useWorkspace } from '../lib/state/context'
   import type { OpenDocument } from '../lib/state/documents.svelte'
   import { duplicateItem, type ItemRef, renameItem, renameRefusal, trashEnvironment } from '../lib/state/items'
+  import { isRequest } from '../lib/tree'
 
   /** Nom et fichier d'un dossier, de la collection ou d'un environnement : la place qu'occupe l'adresse d'une requête. */
   let { doc }: { doc: OpenDocument } = $props()
@@ -21,7 +22,7 @@
   const icon = $derived(isEnvironment ? look.icon : doc.kind === 'collection' ? 'collection' : 'folder')
   const item = $derived<ItemRef>({ collection: doc.collection ?? '', path: doc.path ?? '', name: doc.name })
   const file = $derived(doc.kind === 'collection' ? 'opencollection.yml' : doc.kind === 'folder' ? `${doc.path}/folder.yml` : doc.path)
-  const count = $derived((ws.trees.get(doc.collection ?? '') ?? []).filter((node) => node.kind !== 'folder' && (!doc.path || node.path.startsWith(`${doc.path}/`))).length)
+  const count = $derived((ws.trees.get(doc.collection ?? '') ?? []).filter((node) => isRequest(node.kind) && (!doc.path || node.path.startsWith(`${doc.path}/`))).length)
   const isAbsent = $derived(doc.kind === 'folder' && doc.base === null)
 
   let isRenaming = $state(false)

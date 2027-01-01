@@ -214,6 +214,11 @@ impl Scopes {
         self.insert(origin, vec![var], true);
     }
 
+    /// Un script a écrit la valeur qui sert, même sans avoir reçu de secret.
+    pub(crate) fn is_scripted(&self, name: &str) -> bool {
+        self.defined.get(name).is_some_and(|one| one.by_script)
+    }
+
     /// Secret externe, sans valeur tant que [`Scopes::fill`] ne la donne pas. Il l'emporte sur les autres variables du même
     /// environnement, comme chez Bruno : l'ajouter après elles.
     pub(crate) fn add_external(&mut self, origin: Origin, name: &str) {

@@ -4,6 +4,7 @@ use super::scripts::scripted;
 use super::*;
 use crate::i18n::Lang;
 use crate::script::{Outcome, Runner};
+use crate::series::Turn;
 use std::pin::Pin;
 use std::sync::Mutex;
 
@@ -21,6 +22,7 @@ pub(super) struct Bench {
     timeout: Duration,
     /// Ce que chaque requête appelée a reçu.
     passed: Mutex<Vec<Session>>,
+    pub turn: Option<Turn>,
 }
 
 pub(super) fn text(received: Vec<u8>) -> String {
@@ -93,6 +95,7 @@ impl Bench {
             told: Mutex::default(),
             timeout: crate::script::DEFAULT_TIMEOUT,
             passed: Mutex::default(),
+            turn: None,
         };
         (bench, folder)
     }
@@ -105,6 +108,7 @@ impl Bench {
             consent: self,
             session,
             runs,
+            turn: self.turn.as_ref(),
         }
     }
 
@@ -131,7 +135,7 @@ impl Bench {
         Some(source.scripted(file.as_str(), "", request))
     }
 
-    async fn run(&self, errand: Errand) -> Played {
+    pub async fn run(&self, errand: Errand) -> Played {
         let Some(mut context) = self.load(&errand.file) else {
             return unanswered(Err("absente".into()), errand.session);
         };
@@ -156,10 +160,11 @@ impl Bench {
             return unanswered(answer, left());
         }
         let prepared = context.prepare(&self.defaults).unwrap();
-        let exchange = prepared
-            .send(&self.client, Some(&self.jar), &|_| {})
-            .await
-            .unwrap();
+        let sent = prepared.send(&self.client, Some(&self.jar), &|_| {}).await;
+        let exchange = match sent {
+            Ok(exchange) => exchange,
+            Err(error) => return unanswered(Err(error.code.as_str().to_owned()), left()),
+        };
         let resolved = &prepared.resolved;
         if let Some(hooks) = &mut hooks {
             let received = (resolved, &exchange, Duration::ZERO);
@@ -655,6 +660,7 @@ async fn a_chosen_request_at_a_secret_address_needs_the_agreement_of_that_secret
             consent: &bench,
             session: &session,
             runs: &runs,
+            turn: None,
         };
         let runner = Runner::with_program(PathBuf::new());
         let is_done = hooks.before(&mut context, runner, &outside, |_| ()).await;

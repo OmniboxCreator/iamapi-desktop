@@ -104,6 +104,8 @@ pub(super) struct Dialogue {
     pub used: Option<LoginUsed>,
     /// Jetons partis et reçus à cette étape, à masquer.
     pub secrets: Vec<Secret>,
+    /// Proxy qu'a choisi un script saisi dans les réglages, et que l'utilisateur n'a pas accepté pour sa session : à dire s'il la demande.
+    unconfirmed: Option<Error>,
 }
 
 impl Dialogue {
@@ -147,6 +149,7 @@ impl Dialogue {
             is_challenge_old: false,
             used: None,
             secrets: Vec::new(),
+            unconfirmed: None,
         }
     }
 
@@ -238,8 +241,20 @@ impl Dialogue {
             State::Waiting { .. } | State::Settled => return Ok(None),
         };
         let is_answer = challenge.is_some();
+        // Windows sait parfois en tenir compte et refaire son ticket : sa réponse passe donc d'abord.
+        let told = challenge.as_deref().and_then(reproach);
         let stepping = step(self.opening.clone(), mechanism, challenge);
-        let (mechanism, token) = trace.logging_in(stepping).await?;
+        let (mechanism, token) = trace
+            .logging_in(stepping)
+            .await
+            .map_err(|error| match told {
+                None => error,
+                Some(Code::LoginTicketRefused) => {
+                    let host = [("host", self.opening.shown.clone())];
+                    Error::new(Code::LoginTicketRefused, host).caused_by(error)
+                }
+                Some(code) => Error::new(code, []).caused_by(error),
+            })?;
         let kind = Kind::of(&token);
         let is_first = kind == Kind::NtlmFirst || kind == Kind::Other && !is_answer;
         if is_first && !self.is_demanded {
@@ -291,12 +306,18 @@ impl Dialogue {
             Some(LoginMethod::Digest) => return self.challenged(&offers),
             Some(method) => method,
             None => match by_session(&offers) {
+                Some(_) if self.unconfirmed.is_some() => {
+                    return self.unconfirmed.take().map_or(Ok(false), Err);
+                }
                 Some(method) => *self.method.insert(method),
                 None => return Ok(false),
             },
         };
         let mut ours = offers.iter().filter(|offer| offer.is(method.scheme()));
         let token = ours.clone().find_map(Offer::decoded);
+        if token.as_deref().is_some_and(is_rejection) {
+            return Ok(false);
+        }
         Ok(
             match (std::mem::replace(&mut self.state, State::Fresh), token) {
                 (
@@ -360,8 +381,9 @@ impl Dialogue {
     }
 }
 
-/// Dialogue avec un proxy, pour une étape. `None` : il n'en demande pas, ou s'en charge autrement. `is_chosen` : proxy saisi, et non
-/// lu dans le système. Refuse avant tout contact la session que l'utilisateur n'a pas acceptée pour lui.
+/// Dialogue avec un proxy, pour une étape. `None` : il n'en demande pas, ou s'en charge autrement. `is_chosen` : proxy saisi ou choisi par
+/// un script saisi, et non lu dans le système. Refuse avant tout contact la session que l'utilisateur n'a pas acceptée pour lui ; celle
+/// qu'un proxy choisi par un script ne demandera peut-être pas n'est refusée que s'il la demande.
 pub(super) fn with_proxy(
     proxy: &ManualProxy,
     is_chosen: bool,
@@ -375,10 +397,13 @@ pub(super) fn with_proxy(
     let endpoint = Endpoint::of_proxy(proxy)?;
     let account = proxy.credentials.clone().filter(|_| method.is_some());
     let is_session = account.is_none() && method != Some(LoginMethod::Digest);
-    if is_session && is_chosen && !is_allowed(settings, &endpoint) {
-        return Err(unconfirmed(proxy.is_host_secret, &endpoint));
-    }
+    let is_refused = is_session && is_chosen && !is_allowed(settings, &endpoint);
+    let refusal = is_refused.then(|| unconfirmed(proxy.is_host_secret, &endpoint));
     let mut dialogue = Dialogue::new(true, method, account, &endpoint);
+    match refusal {
+        Some(refusal) if method.is_some() => return Err(refusal),
+        refusal => dialogue.unconfirmed = refusal,
+    }
     dialogue.hide_host(proxy.is_host_secret);
     Ok(Some(dialogue))
 }
@@ -415,6 +440,15 @@ pub fn session_wanted(request: &Resolved) -> Option<String> {
     let (scheme, host) = (param("scheme")?, param("host")?);
     let is_due = refusal.code == Code::LoginSessionUnconfirmed && host != MASK;
     is_due.then(|| format!("{scheme}://{host}"))
+}
+
+/// La même origine, une fois l'envoi refusé : le proxy que choisit un script saisi n'est connu qu'à ce moment. Le serveur n'a rien reçu de
+/// cette étape. Masquée, elle est celle du serveur, tirée d'un secret : là non plus, elle ne se demande pas.
+pub fn session_wanted_late(error: &Error, request: &Resolved) -> Option<String> {
+    let (scheme, host) = (error.params.get("scheme")?, error.params.get("host")?);
+    let is_late =
+        error.code == Code::LoginSessionUnconfirmed && matches!(request.proxy, Proxy::Script(_));
+    (is_late && host != MASK).then(|| format!("{scheme}://{host}"))
 }
 
 /// Méthode de la session ouverte, comme un navigateur la choisit.
@@ -497,6 +531,33 @@ impl Kind {
     }
 }
 
+/// Ce que le serveur reproche au ticket, s'il l'écrit dans son refus (`KRB-ERROR`, RFC 4120, section 5.9.1). Le système, lui, n'en tire
+/// qu'un numéro sans nom sous Linux, et « mot de passe faux » sous Windows.
+fn reproach(token: &[u8]) -> Option<Code> {
+    /// Annonce d'une erreur (RFC 4121, section 4.1), puis son étiquette.
+    const ERROR: &[u8] = b"\x03\x00\x7e";
+    /// Le champ `error-code`, un entier d'un octet.
+    const NUMBER: &[u8] = b"\xa6\x03\x02\x01";
+    let after = |bytes: &[u8], text: &[u8]| {
+        let at = bytes.windows(text.len()).position(|one| one == text)?;
+        bytes.get(at + text.len()..).map(<[u8]>::to_vec)
+    };
+    let number = after(&after(token, ERROR)?, NUMBER)?;
+    Some(match number.first()? {
+        32 => Code::LoginTicketExpired,
+        33 | 37 => Code::LoginClock,
+        _ => Code::LoginTicketRefused,
+    })
+}
+
+/// Refus sans explication (`negState` à `reject`, RFC 4178, section 4.2.2) : le système n'aurait rien à y répondre, et en ferait une erreur
+/// de ce poste. Le 401 du serveur en dit plus.
+fn is_rejection(token: &[u8]) -> bool {
+    const REJECT: &[u8] = b"\xa0\x03\x0a\x01\x02";
+    let mut starts = token.windows(REJECT.len()).take(8);
+    token.first() == Some(&0xa1) && starts.any(|one| one == REJECT) && reproach(token).is_none()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -569,6 +630,34 @@ mod tests {
         request.proxy = Proxy::Off;
         request.login.as_mut().unwrap().is_host_secret = true;
         assert_eq!(session_wanted(&request), None);
+
+        // Refusée pendant l'envoi : celle d'un proxy choisi par un script se demande, celle d'un hôte secret toujours pas.
+        request.proxy = Proxy::Script("http://pac.test/".to_owned());
+        let (endpoint, _) = Endpoint::parse("http://proxy.test:3128/").unwrap();
+        for (is_host_secret, wanted) in [(false, Some("http://proxy.test:3128")), (true, None)] {
+            let refused = unconfirmed(is_host_secret, &endpoint);
+            assert_eq!(session_wanted_late(&refused, &request).as_deref(), wanted);
+        }
+    }
+
+    /// Refus d'Apache et de MIT, relevés sur un domaine de test : poste en avance de dix minutes, puis nom de service d'un autre compte.
+    #[test]
+    fn a_refusal_says_what_is_wrong_with_the_ticket() {
+        let late = "oX0we6ADCgEConQEcmBwBgkqhkiG9xIBAgIDAH5hMF+gAwIBBaEDAgEepBEYDzIwMjcwMTAxMTIzNDU5WqUFAgMOIDemAwIBJakOGwxBVEVM\
+                    SUVSLlRFU1SqJDAioAMCAQGhGzAZGwRIVFRQGxFzaXRlLmF0ZWxpZXIudGVzdA==";
+        let other = "oYGAMH6gAwoBAqJ3BHVgcwYJKoZIhvcSAQICAwB+ZDBioAMCAQWhAwIBHqQRGA8yMDI3MDEwMTEyMzUyNVqlBQIDBANzpgMCASOpDhsMQVRF\
+                     TElFUi5URVNUqicwJaADAgEDoR4wHBsESFRUUBsUZGVwbGFjZS5hdGVsaWVyLnRlc3Q=";
+        for (token, expected) in [
+            (late, Some(Code::LoginClock)),
+            (other, Some(Code::LoginTicketRefused)),
+            // Refus sans explication, et suite ordinaire de NTLM.
+            ("oQcwBaADCgEC", None),
+            ("TlRMTVNTUAACAAAA", None),
+        ] {
+            let token = BASE64_STANDARD.decode(token).unwrap();
+            assert_eq!(reproach(&token), expected);
+            assert_eq!(is_rejection(&token), token[0] == 0xa1 && expected.is_none());
+        }
     }
 
     #[test]

@@ -92,6 +92,47 @@ test('1 000 variables : taper, ouvrir la liste et la parcourir sans blocage de p
   expect(p95).toBeLessThan(16)
 })
 
+test('série de 10 000 lignes : la recevoir et la parcourir sans blocage de plus de 50 ms', async ({ app, page }) => {
+  await app.open('scenario=series&count=10&speed=100000')
+  await app.row('Boutique').click({ button: 'right' })
+  await page.getByRole('menuitem', { name: 'Exécuter…' }).click()
+  await page.getByRole('button', { name: /^Options/ }).click()
+  await page.getByLabel('Itérations', { exact: true }).fill('1000')
+  const list = page.getByRole('listbox', { name: 'Requêtes de la série' })
+  const longest = await app.longestTask(async () => {
+    await app.press('Control+Enter')
+    await expect(page.getByRole('button', { name: 'Toutes 10\u202f000' })).toBeVisible({ timeout: 15_000 })
+    await expect(page.getByRole('button', { name: 'Relancer' })).toBeVisible()
+    await app.scrollThrough(list, 120)
+    await list.focus()
+    await app.press('End', 'Home', 'PageDown', 'ArrowDown')
+    await page.getByRole('button', { name: /^Échecs/ }).click()
+    await page.getByRole('button', { name: /^Toutes/ }).click()
+  })
+  expect(await list.getByRole('option').count()).toBeLessThan(80)
+  test.info().annotations.push({ type: 'mesure', description: `série de 10 000 lignes, plus longue tâche : ${longest} ms` })
+  expect(longest).toBeLessThan(50)
+})
+
+test('10 000 requêtes à exécuter : cocher, filtrer et déplacer sans blocage de plus de 50 ms', async ({ app, page }) => {
+  await app.open('scenario=tree')
+  await app.row('Énorme').click({ button: 'right' })
+  await page.getByRole('menuitem', { name: 'Exécuter…' }).click()
+  const list = page.getByRole('listbox', { name: 'Requêtes à exécuter' })
+  await expect(page.getByText('9\u202f875 requêtes')).toBeVisible()
+  const longest = await app.longestTask(async () => {
+    await app.scrollThrough(list, 120)
+    await list.focus()
+    await app.press('End', 'Home', 'Space', 'Alt+ArrowDown', 'Control+x', 'End', 'Control+v')
+    await expect(app.said).toHaveText('Ligne 9\u202f875 sur 9\u202f875')
+    await page.getByRole('checkbox', { name: 'Tout cocher' }).click()
+    await page.getByRole('checkbox', { name: 'Tout cocher' }).click()
+  })
+  expect(await list.getByRole('option').count()).toBeLessThan(80)
+  test.info().annotations.push({ type: 'mesure', description: `10 000 requêtes à exécuter, plus longue tâche : ${longest} ms` })
+  expect(longest).toBeLessThan(50)
+})
+
 test('8 Mo de réponse : défiler sans blocage, chercher, plier', async ({ app, page }) => {
   await app.open()
   await app.row('Supervision').click()

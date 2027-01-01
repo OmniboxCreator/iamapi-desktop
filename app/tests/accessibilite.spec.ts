@@ -19,6 +19,8 @@ async function check({ page }: App) {
         // Fenêtre d'application : ni titre de niveau 1 ni lien d'évitement, F6 mène d'un volet à l'autre.
         'page-has-heading-one': { enabled: false },
         region: { enabled: false },
+        // Encore à l'essai dans axe : ce qu'un bouton montre doit être dans son nom (WCAG 2.5.3).
+        'label-content-name-mismatch': { enabled: true },
       },
     })
     return violations.flatMap(({ id, nodes }) => nodes.map((node) => `${id} : ${node.html.slice(0, 160)} ${node.any[0]?.message ?? ''}`))
@@ -234,6 +236,52 @@ for (const theme of ['dark', 'light'])
     await check(app)
   })
 
+for (const theme of ['dark', 'light'])
+  test(`ce qu’une série laisse de côté, ${theme}`, async ({ app, page }) => {
+    await app.open(`scenario=series&theme=${theme}`)
+    await app.row('Supervision').click()
+    await app.row('Tableaux').click({ button: 'right' })
+    await page.getByRole('menuitem', { name: 'Exécuter…' }).click()
+    await page.getByRole('button', { name: /^2 éléments laissés de côté/ }).click()
+    await check(app)
+  })
+
+for (const theme of ['dark', 'light'])
+  test(`exécuter en série, ${theme}`, async ({ app, page }) => {
+    test.setTimeout(60_000)
+    await app.open(`scenario=series&theme=${theme}`)
+    await app.row('Boutique').click({ button: 'right' })
+    await page.getByRole('menuitem', { name: 'Exécuter…' }).click()
+    const items = page.getByRole('listbox', { name: 'Requêtes à exécuter' })
+    await items.focus()
+    await app.press('Space', 'ArrowDown', 'Control+x')
+    await check(app)
+    await page.getByRole('button', { name: 'Autoriser…' }).click()
+    await page.getByRole('button', { name: /^Options/ }).click()
+    await page.getByRole('button', { name: 'Choisir un fichier…' }).click()
+    await page.getByRole('region', { name: 'Premières lignes de clients.csv' }).waitFor()
+    await page.getByLabel('Itérations de front').fill('99')
+    await check(app)
+    await page.getByLabel('Itérations de front').fill('1')
+    await app.press('Control+Enter')
+    await expect(page.getByRole('button', { name: 'Relancer' })).toBeVisible()
+    const entries = page.getByRole('listbox', { name: 'Requêtes de la série' })
+    await entries.focus()
+    await check(app)
+    await app.press('End', 'Enter')
+    await expect(page.getByRole('region', { name: 'Bilan' })).toContainText('introuvable')
+    await check(app)
+    await app.press('Escape')
+    await entries.getByRole('option', { name: 'Rembourser' }).first().click()
+    await expect(app.responseTab('Résultats 1/2')).toBeVisible()
+    await check(app)
+    await app.row('Clients').first().focus()
+    await app.press('Alt+Enter')
+    await page.getByRole('tablist', { name: 'Réglages transmis' }).getByRole('tab', { name: 'Réglages' }).click()
+    await page.getByLabel('Étiquettes').fill('nuit,')
+    await check(app)
+  })
+
 test('un dialogue ouvert avant tout geste rend le focus à l’adresse', async ({ app }) => {
   await app.open()
   await app.press('Control+k', 'Escape')
@@ -390,3 +438,30 @@ test('le choix retenu parmi quelques-uns se voit au trait, pas seulement à la t
   expect(await shadow(true)).toContain('inset')
   expect(await shadow(false)).toBe('none')
 })
+
+for (const theme of ['dark', 'light'])
+  test(`réglages d’une collection, paramètres ajoutés et valeurs à garder, ${theme}`, async ({ app, page }) => {
+    test.setTimeout(60_000)
+    const collection = async (tab: string) => {
+      await app.row('Boutique').first().focus()
+      await app.press('Alt+Enter')
+      await page.getByRole('tablist', { name: 'Réglages transmis' }).getByRole('tab', { name: tab }).click()
+    }
+    await app.open(`proxy=proxy.interne.example:3128&account=ada&theme=${theme}`)
+    await collection('Réglages')
+    await page.getByRole('button', { name: 'Ajouter un certificat client' }).click()
+    await page.getByRole('button', { name: 'Afficher les autorisations' }).click()
+    await page.getByRole('list', { name: 'Serveurs autorisés' }).waitFor()
+    await check(app)
+    await collection('Scripts')
+    await check(app)
+    await page.getByLabel('Phase du script').selectOption({ label: 'Valeurs à garder' })
+    await page.getByRole('button', { name: 'Garder une valeur' }).click()
+    await check(app)
+    await app.open(`scenario=oauth&theme=${theme}`)
+    await app.tab('Rembourser').click()
+    await app.requestTab('Authentification').click()
+    await page.getByRole('group', { name: 'Renouveler d’office' }).getByRole('button', { name: 'Oui' }).click()
+    for (const list of ['Ajouté à l’autorisation', 'Ajouté à la demande de jeton']) await page.getByRole('group', { name: list }).getByRole('button', { name: 'Ajouter un paramètre' }).click()
+    await check(app)
+  })

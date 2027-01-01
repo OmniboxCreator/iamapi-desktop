@@ -32,6 +32,8 @@ export const rowKey = (collection: CollectionId, path: RelPath) => `${collection
 /** Comparaison sans accents ni casse. */
 export const plain = (text: string) => (/^[ -~]*$/.test(text) ? text : text.normalize('NFD').replace(/\p{M}/gu, '')).toLowerCase()
 
+/** Ni un dossier, ni une page, ni un script seul : « Exécuter » le jouerait. */
+export const isRequest = (kind: TreeRow['kind']) => !['collection', 'folder', 'app', 'script'].includes(kind)
 const isContainer = (row: Pick<TreeRow, 'kind'>) => row.kind === 'folder' || row.kind === 'collection'
 
 /** Requête trouvée par sa seule adresse : ce qu'il faut en montrer, avant, dans et après `wanted` (passé par `plain`). */
@@ -73,7 +75,7 @@ export function allRows(branches: Array<Branch>): Array<TreeRow> {
       rows.push(added)
       parents.length = Math.min(parents.length, level - 1)
       if (isContainer(added)) parents[level - 1] = added
-      else for (const parent of parents) if (parent) parent.count++
+      else if (isRequest(added.kind)) for (const parent of parents) if (parent) parent.count++
     }
   }
   return rows

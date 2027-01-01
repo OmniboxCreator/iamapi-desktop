@@ -25,13 +25,14 @@ mod dotenv;
 mod external;
 mod hooks;
 mod load;
+pub(crate) use hooks::file_of;
 pub use hooks::{
     Agreed, Call, Consent, Errand, Hooks, Outside, Played, Reached, Rewrite, Runs, Session,
 };
 #[cfg(test)]
 pub(crate) mod tests;
 
-pub use deliveries::{Delivery, SCRIPTS};
+pub use deliveries::{Delivery, SCRIPTS, TOKEN};
 
 /// Environnement public de l’espace de travail. Aucune valeur n’est interprétée comme gabarit.
 pub fn parse_globals(text: &str) -> Option<serde_json::Map<String, Value>> {
@@ -57,7 +58,7 @@ use crate::net::{self, Client, Event, Exchange};
 use crate::oauth::{self, Open, Token};
 use crate::request::{self, Chain, Defaults, Proxy, Recipient, Resolved};
 use crate::store::RelPath;
-use crate::vars::{self, Document, Listed, Origin, Scopes, Var};
+use crate::vars::{self, Document, Listed, Origin, Scopes, Var, VarValue};
 use crate::vault::{Redactor, Secret};
 use serde_json::Value;
 use std::collections::{BTreeSet, HashMap};
@@ -113,6 +114,8 @@ pub struct Context {
     placing: Option<Scopes>,
     /// Tout ce qu'ont rendu les coffres externes, à masquer même si la requête n'en emploie qu'une partie.
     read: Vec<Secret>,
+    /// Colonnes de la ligne de données en cours.
+    row: BTreeSet<String>,
     /// Premier défaut de lecture qui changerait ce qui part.
     defect: Option<Error>,
     /// Pourquoi les secrets n'ont pas pu être lus : coffre verrouillé, collection copiée…
@@ -212,9 +215,13 @@ impl Context {
     pub fn define(&mut self, name: &str, value: &str) {
         let declared = self.declaration(name);
         let value = vars::given(value, declared.kind, declared.is_secret);
-        let name = name.to_owned();
+        self.lay(name.to_owned(), value, declared.kind);
+    }
+
+    /// Au-dessus de toutes les autres, où qu'un nom se lise : requête, scripts, emplacement d'un secret externe.
+    fn lay(&mut self, name: String, value: VarValue, kind: Option<ValueType>) {
         if let Some(inputs) = &mut self.inputs {
-            inputs.runtime(&name, &value, declared.kind);
+            inputs.runtime(&name, &value, kind);
         }
         let var = Var { name, value };
         if let Some(placing) = &mut self.placing {
@@ -352,6 +359,7 @@ impl Touched {
             name: String::new(),
             origin: Origin::Runtime,
             by_script: true,
+            is_token: false,
             server,
             is_in_body,
             is_in_headers,

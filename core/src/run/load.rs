@@ -105,6 +105,7 @@ pub(super) fn load(
         has_unserved_external: loader.has_unserved_external,
         placing,
         read: Vec::new(),
+        row: BTreeSet::new(),
         defect: loader.defect,
         vault: loader.vault.into_inner(),
     })

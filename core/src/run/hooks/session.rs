@@ -2,6 +2,7 @@
 //! qui la suivent, comme dans Bruno et Postman. Rien n'en va sur le disque.
 
 use super::*;
+use crate::series::Turn;
 
 /// Octets et nombre de valeurs gardées.
 const MAX_BYTES: usize = 1 << 20;
@@ -23,9 +24,45 @@ pub struct Session {
     pub(super) is_chosen: bool,
     /// Secrets que des scripts ont changés au coffre, par portée et nom, à relire par la requête qui a appelé la leur. Transitoire aussi.
     pub(super) rewritten: BTreeMap<(String, String), Option<Secret>>,
+    /// Itération d'une série, et sa ligne de données : des variables d'exécution, sous celles qu'écrivent les scripts.
+    iteration: Option<usize>,
+    row: Row,
+    /// `bru.runner.iterationData`, dès qu'un script l'a changé.
+    pub(super) data: Option<Row>,
 }
 
 impl Session {
+    /// À appeler avant chaque requête d'une série, sur la session de sa file. Au début d'une itération, la ligne de données l'emporte sur
+    /// ce que des scripts avaient laissé sous les mêmes noms. Le reste passe d'une requête à l'autre comme d'un envoi à l'autre.
+    pub fn begin(&mut self, turn: &Turn) {
+        if self.iteration.replace(turn.iteration) != Some(turn.iteration) {
+            let row = std::mem::replace(&mut self.row, turn.row.clone());
+            let data = self.data.take().unwrap_or_default();
+            let is_column = |name: &str| {
+                [&row, &data, &turn.row]
+                    .iter()
+                    .any(|one| one.contains_key(name))
+            };
+            self.written
+                .retain(|(scope, _, name), _| *scope != Scope::Runtime || !is_column(name));
+        }
+        self.known.clear();
+        self.rewritten.clear();
+        self.is_chosen = false;
+    }
+
+    /// Sans celles qu'un script a retirées par `iterationData.unset`.
+    fn columns(&self) -> Row {
+        let is_left = |name: &str| {
+            self.data
+                .as_ref()
+                .is_none_or(|data| data.contains_key(name))
+        };
+        let mut columns = self.row.clone();
+        columns.retain(|name, _| is_left(name));
+        columns
+    }
+
     pub fn is_empty(&self) -> bool {
         self.written.is_empty()
     }
@@ -44,7 +81,8 @@ impl Hooks {
         !self.written.is_empty() || !self.kept.is_empty()
     }
 
-    /// Ajoute à `session` ce que les scripts de cet envoi ont écrit jusqu'ici. Faux : elle n'a plus la place, et rien n'y change.
+    /// Ajoute à `session` ce que les scripts de cet envoi ont écrit jusqu'ici. Faux : elle n'a plus la place, et rien n'y change. Une file
+    /// de série garde plutôt [`Outside::session`], qui porte aussi `iterationData`.
     pub fn keep(&self, session: &mut Session) -> bool {
         let mut next = session.clone();
         next.saw_secret |= self.saw_secret;
@@ -119,6 +157,15 @@ impl Hooks {
 impl Context {
     /// Reprend ce que des scripts ont écrit lors des envois d'avant. À appeler avant [`Context::hooks`].
     pub fn resume(&mut self, session: &Session) {
+        let row = session.columns();
+        for (name, value) in &row {
+            let value = match column(self.declaration(name).is_secret, name, value) {
+                Content::Secret(secret, kind) => VarValue::Secret(secret, kind),
+                _ => VarValue::Literal(value.clone()),
+            };
+            self.lay(name.clone(), value, None);
+            self.row.insert(name.clone());
+        }
         let Some(mut inputs) = self.inputs.take() else {
             return;
         };
@@ -137,7 +184,8 @@ impl Context {
                 Scope::Request => own.as_ref() == Some(owner),
                 _ => true,
             };
-            if !is_here {
+            let is_bare = value.is_none() && *scope == Scope::Runtime;
+            if !is_here || is_bare && row.contains_key(name) {
                 continue;
             }
             let is_declared = self.declaration(name).is_secret;
@@ -154,6 +202,26 @@ impl Context {
             environment.as_ref(),
             &changed,
         );
+        inputs.row = row;
         self.inputs = Some(inputs);
     }
+}
+
+/// Ce que l'envoi en cours savait de ses secrets ne passe pas à la requête suivante de la file, comme entre deux envois.
+#[test]
+fn a_lane_hands_over_what_two_sends_would() {
+    let mut session = Session {
+        saw_secret: true,
+        known: vec![Secret::new("S3cret-du-coffre")],
+        is_chosen: true,
+        rewritten: [(("collection".into(), "cle".into()), None)].into(),
+        ..Session::default()
+    };
+    session.begin(&Turn {
+        iteration: 0,
+        iterations: 1,
+        row: Row::new(),
+    });
+    assert!(session.known.is_empty() && session.rewritten.is_empty());
+    assert!(!session.is_chosen && session.saw_secret);
 }

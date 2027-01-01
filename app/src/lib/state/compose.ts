@@ -5,7 +5,7 @@ import type { RelPath, Write } from '../api'
 import { failureOf } from '../api/failure'
 import { environmentLook } from '../color'
 import { failureText, type Key, t } from '../i18n.svelte'
-import { authFieldId, placeOf } from '../places'
+import { authFieldId, type Part, placeOf } from '../places'
 import { authKind, type Context } from './contexts.svelte'
 import { cancelChoice } from './dialogs.svelte'
 import type { OpenDocument } from './documents.svelte'
@@ -25,7 +25,7 @@ export const allowProxy = (ws: Workspace, doc: OpenDocument) => agree(ws, doc, '
 
 /** Chemins choisis, à écrire tels quels. Vide : l'utilisateur a renoncé, ou un échec déjà dit. */
 export const saidGone = (ws: Workspace) => ws.dialogs.fail(t('ui.files.gone'))
-export const pickFiles = async (ws: Workspace, doc: OpenDocument, many: boolean) => (await ws.attempt(ws.api.filesPick({ doc: doc.id, many }))) ?? []
+export const pickFiles = async (ws: Workspace, doc: OpenDocument, many: boolean, certificate = false) => (await ws.attempt(ws.api.filesPick({ doc: doc.id, many, certificate }))) ?? []
 
 // ---- Certificat
 
@@ -129,6 +129,9 @@ export async function forgetToken(ws: Workspace, doc: OpenDocument) {
 export const parentOfFile = (file: string): RelPath => file.replace(/(^|\/)(folder|opencollection)\.yml$/, '')
 
 /** Ouvre le dossier ou la collection qui transmet l'authentification, sur ce volet. */
-export async function openAuth(ws: Workspace, doc: OpenDocument, path: RelPath) {
-  if (doc.collection && (await ws.open(doc.collection, path, false))) ws.requestTab = 'auth'
+export const openAuth = (ws: Workspace, doc: OpenDocument, path: RelPath) => openOn(ws, doc, path, 'auth')
+/** Réglages de sa collection, proxy compris. */
+export const openCollectionSettings = (ws: Workspace, doc: OpenDocument) => openOn(ws, doc, '', 'settings')
+async function openOn(ws: Workspace, doc: OpenDocument, path: RelPath, part: Part) {
+  if (doc.collection && (await ws.open(doc.collection, path, false))) ws.requestTab = part
 }

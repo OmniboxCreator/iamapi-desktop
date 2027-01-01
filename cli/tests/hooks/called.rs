@@ -35,13 +35,13 @@ fn a_called_login_plays_whole_and_its_token_serves_the_request() {
     let (port, received) = serve(openam);
     let bench = bench(CALL);
     let shown = run(&bench, port, &["me.yml", "--scripts"]);
-    assert_eq!(shown.code, 1, "{}", shown.errors);
+    assert_eq!(shown.code, 6, "{}", shown.errors);
     assert!(shown.errors.contains(OPENAM), "{}", shown.errors);
     assert!(requests(&received).is_empty() && shown.output.is_empty());
 
     let args = ["me.yml", "--scripts", "--allow-host", OPENAM];
     let shown = run(&bench, port, &args);
-    assert_eq!(shown.code, 1, "{}", shown.errors);
+    assert_eq!(shown.code, 6, "{}", shown.errors);
     assert!(
         shown.errors.contains(&told(Code::CliScriptServer, API)),
         "{}",
@@ -77,7 +77,7 @@ fn a_hushed_refusal_of_the_called_request_stops_the_command() {
         "bru.setVar('jeton', 'x'); bru.setVar('qui', 'x'); try { await bru.runRequest('auth/login') } catch {}",
     );
     let shown = run(&bench, port, &["me.yml", "--scripts", "--allow-host", API]);
-    assert_eq!(shown.code, 1, "{}", shown.errors);
+    assert_eq!(shown.code, 6, "{}", shown.errors);
     let advice = format!("auth/login › {}", told(Code::CliHost, OPENAM));
     assert!(shown.errors.contains(&advice), "{}", shown.errors);
     assert!(requests(&received).is_empty() && shown.output.is_empty());
@@ -190,7 +190,7 @@ bru.runner.skipRequest()"
     let call = script("before-request", &code);
     bench.request("me.yml", "GET", &format!("{API}/me"), &call);
     let shown = run(&bench, port, &["me.yml", "--scripts", "--allow-host", API]);
-    assert_eq!(shown.code, 1, "{}", shown.errors);
+    assert_eq!(shown.code, 6, "{}", shown.errors);
     for once in [
         told(Code::ScriptServer, "http://pirate.test"),
         told(Code::CliHost, "http://pirate.test"),
@@ -251,7 +251,7 @@ fn a_request_chosen_after_a_secret_needs_its_server() {
     bench.request("un.yml", "GET", &format!("{other}/1"), "");
     let args = ["me.yml", "--scripts"];
     let shown = run(&bench, port, &args);
-    assert_eq!(shown.code, 1, "{}", shown.errors);
+    assert_eq!(shown.code, 6, "{}", shown.errors);
     let refusal = told(Code::CliScriptServer, other);
     assert!(shown.errors.contains(&refusal), "{}", shown.errors);
     assert!(requests(&received).is_empty());

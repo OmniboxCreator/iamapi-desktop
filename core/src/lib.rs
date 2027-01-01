@@ -14,6 +14,7 @@ pub mod request;
 pub mod run;
 pub mod script;
 pub mod sensitive;
+pub mod series;
 mod signatures;
 pub mod store;
 pub mod vars;

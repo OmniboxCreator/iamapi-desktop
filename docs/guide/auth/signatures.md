@@ -13,7 +13,7 @@ If the server refuses a signature, first check the clock of your computer.
 
 - **Service** and **Region** are guessed when the address is a standard AWS one, such as `file.eu-west-3.amazonaws.com`. Write them for any other address. Without a region, `us-east-1` is used.
 - **Session token** is for temporary keys.
-- **Profile of this computer** uses a profile of your `~/.aws` files instead of keys in the request. IamApi asks before signing for a server with it. The agreement is remembered for this collection on this computer, and there is [no screen yet to withdraw it](/help/limits#secrets). Profiles based on a role, SSO or a program are not supported.
+- **Profile of this computer** uses a profile of your `~/.aws` files instead of keys in the request. IamApi asks before signing for a server with it. The agreement is remembered for this collection on this computer, and you can [remove it](/vault/servers#review-and-remove) at any time. Profiles based on a role, SSO or a program are not supported.
 
 ## OAuth 1.0
 

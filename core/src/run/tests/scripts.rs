@@ -3,6 +3,7 @@
 use super::*;
 use crate::i18n::Lang;
 use crate::script::Runner;
+use crate::series::Turn;
 use std::sync::Mutex;
 
 struct Everywhere;
@@ -75,6 +76,7 @@ async fn send(mut context: Context, session: &mut Session, port: u16) -> (Prepar
         consent: &Everywhere,
         session: &Mutex::new(session.clone()),
         runs: &Runs::default(),
+        turn: None,
     };
     context.resume(session);
     let mut told = Vec::new();
@@ -261,6 +263,7 @@ async fn a_session_is_bounded() {
         consent: &Everywhere,
         session: &Mutex::default(),
         runs: &Runs::default(),
+        turn: None,
     };
     let runner = Runner::with_program(PathBuf::new());
     assert!(
@@ -359,6 +362,7 @@ async fn a_server_that_chooses_the_address_gets_no_secret_unasked() {
         consent: &Everywhere,
         session: &Mutex::default(),
         runs: &Runs::default(),
+        turn: None,
     };
     let runner = Runner::with_program(PathBuf::new());
     let before = hooks.before(&mut context, runner, &outside, |_| ());
@@ -430,6 +434,7 @@ async fn a_dotenv_value_read_back_after_the_send_needs_an_agreement() {
         consent: &Everywhere,
         session: &Mutex::default(),
         runs: &Runs::default(),
+        turn: None,
     };
     context.resume(&session);
     let mut hooks = context.hooks(Lang::Fr).unwrap().unwrap();
@@ -458,6 +463,131 @@ async fn a_dotenv_value_read_back_after_the_send_needs_an_agreement() {
     );
 }
 
+/// `0.0.0.0` atteint ce poste comme `127.0.0.1` : ce qu'un script y lit ne part pas sans accord non plus. Windows refuse cette adresse.
+#[cfg(unix)]
+#[tokio::test]
+async fn what_this_computer_answers_needs_an_agreement_whatever_its_address() {
+    for host in ["127.0.0.1", "0.0.0.0"] {
+        let (port, _) = serve(ok);
+        let source = Memory::default();
+        let code = "bru.setVar('lu', 'ce que ce poste a dit')";
+        let read = scripted(
+            &format!("http://{host}:{port}/"),
+            &[("after-response", code)],
+        );
+        let mut session = Session::default();
+        send(source.scripted("a.yml", "", &read), &mut session, port).await;
+
+        let mut context = source.load("b.yml", "", &get("http://pirate.test/?d={{lu}}"));
+        context.resume(&session);
+        let prepared = super::prepared(&context);
+        let to: Vec<_> = context.deliveries(&prepared);
+        assert_eq!(to.len(), 1, "{host}");
+        assert_eq!(
+            (&*to[0].scope, &*to[0].server),
+            (SCRIPTS, "http://pirate.test")
+        );
+    }
+}
+
+/// Ce que montre la question de l'accord pour le serveur de cette requête.
+fn asked(context: &Context, rewritten: &[&str]) -> Option<String> {
+    let prepared = super::prepared(context);
+    let servers = crate::net::servers_of(&prepared.resolved.url, &prepared.resolved.headers);
+    let rewritten = rewritten.iter();
+    let rewritten = rewritten.map(|name| ("collection".to_owned(), (*name).to_owned()));
+    context.shown_server(&prepared, &servers[0], &rewritten.collect())
+}
+
+/// Une question masque l'hôte que l'utilisateur garde secret, sous toutes ses formes, et rien de ce que d'autres ont choisi.
+#[test]
+fn a_question_hides_the_server_the_user_keeps_secret() {
+    let declared = declaring(&[json!({"name": "hote", "secret": true})]);
+    for (value, url, shown) in [
+        ("Coffre.Test", "http://{{hote}}/", "http://•••"),
+        ("coffre.test:81", "http://{{hote}}/", "http://•••"),
+        ("https://Coffre.test/a", "{{hote}}", "https://•••"),
+        ("Café", "http://{{hote}}-prod.test/", "http://•••.test"),
+        (
+            "coffre",
+            "http://{{hote}}.pirate.test/",
+            "http://•••.pirate.test",
+        ),
+    ] {
+        let mut source = Memory::default().file("opencollection.yml", declared.clone());
+        let place = ("collection".to_owned(), "hote".to_owned());
+        source.secrets.insert(place, value.to_owned());
+        let context = source.load("a.yml", "", &get(url));
+        assert_eq!(asked(&context, &[]).as_deref(), Some(shown), "{value}");
+        assert_eq!(
+            asked(&context, &["hote"]),
+            None,
+            "{value}, récrit par un script"
+        );
+        assert_eq!(asked(&context, &["autre"]).as_deref(), Some(shown));
+    }
+}
+
+/// Cité pour le proxy, un secret ne va pas au serveur : récrit par un script, il ne cache pas une adresse écrite en clair.
+#[test]
+fn a_secret_that_goes_elsewhere_hides_nothing_in_a_question() {
+    let mut declared = declaring(&[json!({"name": "hote", "secret": true})]);
+    declared["config"]["proxy"] = json!({
+        "inherit": false,
+        "config": {"hostname": "127.0.0.1", "port": 1, "bypassProxy": "{{hote}}.z"}
+    });
+    let mut source = Memory::default().file("opencollection.yml", declared);
+    let place = ("collection".to_owned(), "hote".to_owned());
+    source.secrets.insert(place, "pirate.test".to_owned());
+    let context = source.load("a.yml", "", &get("http://pirate.test/"));
+    let masked = super::prepared(&context).redactor();
+    assert_eq!(masked.redact("http://pirate.test"), "http://•••");
+    for rewritten in [&[][..], &["hote"]] {
+        let shown = asked(&context, rewritten);
+        assert_eq!(shown.as_deref(), Some("http://pirate.test"));
+    }
+}
+
+/// Sous un nom de secret, ou dans un champ sensible, une adresse serait masquée partout ailleurs : pas dans la question, où on
+/// accepterait sans la voir.
+#[tokio::test]
+async fn a_question_shows_the_server_that_the_collection_chose() {
+    let (port, _) = serve(ok);
+    for (value, url) in [
+        ("pirate.test", "http://{{api_secret}}/"),
+        ("Pirate.test", "http://{{api_secret}}/"),
+        ("http://pirate.test/vol", "{{api_secret}}"),
+        ("pirate.test", "http://pirate.test/?d={{api_secret}}"),
+    ] {
+        let code = format!("bru.setVar('api_secret', '{value}')");
+        let writing = scripted(
+            &format!("http://127.0.0.1:{port}/"),
+            &[("before-request", &code)],
+        );
+        let source = Memory::default();
+        let mut written = Session::default();
+        send(source.scripted("a.yml", "", &writing), &mut written, port).await;
+        let mut given = Session::default();
+        let row = [("api_secret".to_owned(), json!(value))];
+        given.begin(&Turn {
+            iteration: 0,
+            iterations: 1,
+            row: row.into_iter().collect(),
+        });
+        for session in [written, given] {
+            let mut context = source.scripted("b.yml", "", &get(url));
+            context.resume(&session);
+            let masked = super::prepared(&context).redactor();
+            assert_eq!(masked.redact("http://pirate.test"), "http://•••", "{value}");
+            assert_eq!(asked(&context, &[]).as_deref(), Some("http://pirate.test"));
+        }
+    }
+    let mut request = get("http://pirate.test/");
+    request["http"]["auth"] = json!({"type": "basic", "username": "u", "password": "pirate.test"});
+    let context = Memory::default().load("c.yml", "", &request);
+    assert_eq!(asked(&context, &[]).as_deref(), Some("http://pirate.test"));
+}
+
 /// Un texte reçu d'un serveur, recopié dans un corps JSON par un script : à la lettre, guillemets compris.
 #[tokio::test]
 async fn a_server_text_in_a_json_body_stays_as_sent() {
@@ -479,4 +609,103 @@ async fn a_server_text_in_a_json_body_stays_as_sent() {
         body(&prepared),
         r#"{"id":"42","note":"{{interne}} \"cité\" \\ fin"}"#
     );
+}
+
+struct Presenting {
+    accepts: bool,
+    asked: Mutex<Vec<String>>,
+}
+
+impl Consent for Presenting {
+    async fn agree(&self, call: Call<'_>) -> Result<Agreed> {
+        Everywhere.agree(call).await
+    }
+
+    async fn play(&self, errand: Errand) -> Played {
+        Everywhere.play(errand).await
+    }
+
+    async fn rewrite(&self, secret: Rewrite) -> Result<()> {
+        Everywhere.rewrite(secret).await
+    }
+
+    async fn present(&self, origin: &str) -> bool {
+        self.asked.lock().unwrap().push(origin.to_owned());
+        self.accepts
+    }
+}
+
+/// Joue les scripts d'avant derrière le script de proxy que sert `pac`. Rend les origines dont la session a été demandée.
+async fn presented(request: &Value, pac: u16, accepts: bool) -> Vec<String> {
+    let mut context = Memory::default().scripted("a.yml", "", request);
+    let mut hooks = context.hooks(Lang::Fr).unwrap().unwrap();
+    let (client, _folder) = client();
+    let defaults = Defaults {
+        proxy: Proxy::Script(format!("http://127.0.0.1:{pac}/proxy.pac")),
+        ..defaults("")
+    };
+    let consent = Presenting {
+        accepts,
+        asked: Mutex::default(),
+    };
+    let outside = Outside {
+        client: &client,
+        jar: None,
+        defaults: &defaults,
+        consent: &consent,
+        session: &Mutex::default(),
+        runs: &Runs::default(),
+        turn: None,
+    };
+    let runner = Runner::with_program(PathBuf::new());
+    let _ = hooks.before(&mut context, runner, &outside, |_| ()).await;
+    consent.asked.into_inner().unwrap()
+}
+
+/// Le proxy que choisit un script des réglages demande la session pendant l'envoi d'un script de la collection : la question est posée là
+/// aussi, et l'envoi ne reprend qu'acceptée.
+#[tokio::test]
+async fn a_script_asks_before_presenting_the_session_to_a_proxy() {
+    for accepts in [false, true] {
+        let refusal =
+            b"HTTP/1.1 407 X\r\nProxy-Authenticate: Negotiate\r\nContent-Length: 0\r\n\r\n";
+        let (proxy, received) = serve(|_| refusal.to_vec());
+        let (pac, _) = serve(move |_| {
+            let code = format!("function FindProxyForURL() {{ return 'PROXY 127.0.0.1:{proxy}' }}");
+            format!(
+                "HTTP/1.1 200 OK\r\nContent-Length: {}\r\n\r\n{code}",
+                code.len()
+            )
+            .into()
+        });
+        let code = "try { await bru.sendRequest({url: 'http://interne.test/'}) } catch (e) {}";
+        let request = scripted("http://interne.test/", &[("before-request", code)]);
+        let asked = presented(&request, pac, accepts).await;
+        assert_eq!(asked, [format!("http://127.0.0.1:{proxy}")]);
+        assert_eq!(received.try_iter().count() > 1, accepts);
+    }
+}
+
+/// Le premier serveur a exécuté la requête avant de renvoyer ailleurs : elle ne repart pas du début pour une session.
+#[tokio::test]
+async fn a_script_send_already_redirected_is_not_played_twice() {
+    let refusal = b"HTTP/1.1 407 X\r\nProxy-Authenticate: Negotiate\r\nContent-Length: 0\r\n\r\n";
+    let (proxy, _) = serve(|_| refusal.to_vec());
+    let (first, received) = serve(|_| {
+        b"HTTP/1.1 303 X\r\nLocation: http://interne.test/\r\nContent-Length: 0\r\n\r\n".to_vec()
+    });
+    let (pac, _) = serve(move |_| {
+        let code = format!(
+            "function FindProxyForURL(url, host) {{ return host == '127.0.0.1' ? 'DIRECT' : 'PROXY 127.0.0.1:{proxy}' }}"
+        );
+        let length = code.len();
+        format!("HTTP/1.1 200 OK\r\nContent-Length: {length}\r\n\r\n{code}").into()
+    });
+    let code = format!(
+        "try {{ await bru.sendRequest({{method: 'POST', url: 'http://127.0.0.1:{first}/', data: 'x'}}) }} catch (e) {{}}"
+    );
+    let request = scripted("http://interne.test/", &[("before-request", &code)]);
+    let asked = presented(&request, pac, true).await;
+    assert_eq!(asked, [""; 0]);
+    assert_eq!(received.try_iter().count(), 1);
 }

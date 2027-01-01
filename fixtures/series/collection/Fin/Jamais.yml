@@ -1,0 +1,9 @@
+info:
+  name: Jamais
+  type: http
+  seq: 2
+
+http:
+  method: GET
+  url: "{{serveur}}/interdit"
+  auth: inherit

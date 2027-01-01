@@ -20,7 +20,7 @@ fn a_token_kept_by_a_postman_script_serves_the_next_sends() {
 
     // Le jeton arrive, mais rien ne permet de le ranger : tout s'arrête, et la commande dit quoi écrire.
     let shown = run(&bench, port, &base);
-    assert_eq!(shown.code, 1, "{}", shown.errors);
+    assert_eq!(shown.code, 6, "{}", shown.errors);
     for told in [Code::ScriptSecretRefused, Code::CliSecretWrite].map(named) {
         assert!(shown.errors.contains(&told), "{told} : {}", shown.errors);
     }
@@ -42,7 +42,7 @@ fn a_token_kept_by_a_postman_script_serves_the_next_sends() {
     assert!(!shown.errors.contains("nouveau jeton"), "{}", shown.errors);
     assert_eq!(requests(&received).len(), 1);
     let shown = run(&bench, port, &["Comptes.yml", "--scripts"]);
-    assert_eq!(shown.code, 1, "{}", shown.errors);
+    assert_eq!(shown.code, 6, "{}", shown.errors);
     let refusal = text(Code::CliServer, [("name", TOKEN_NAME), ("server", API)]);
     assert!(shown.errors.contains(&refusal), "{}", shown.errors);
     assert!(shown.errors.contains(&told(Code::CliHost, API)));

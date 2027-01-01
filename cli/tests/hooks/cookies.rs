@@ -32,7 +32,7 @@ await jar.setCookie('http://api.test/', 'iPlanetDirectoryPro', value);";
     let base = ["r.yml", "--scripts", "--allow-host", OPENAM];
 
     let shown = run(&bench, port, &base);
-    assert_eq!(shown.code, 1, "{}", shown.errors);
+    assert_eq!(shown.code, 6, "{}", shown.errors);
     assert!(shown.errors.contains(&told(Code::ScriptServer, API)));
     assert!(shown.errors.contains(&told(Code::CliHost, API)));
     assert_eq!(requests(&received).len(), 1);

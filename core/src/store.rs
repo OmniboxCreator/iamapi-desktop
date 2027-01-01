@@ -17,6 +17,7 @@ mod copy;
 mod disk;
 mod gesture;
 mod identity;
+mod ignore;
 mod listing;
 mod name;
 mod order;
@@ -39,6 +40,7 @@ pub(crate) use name::Names;
 pub use name::file_stem;
 pub use path::RelPath;
 pub use save::Saved;
+pub(crate) use tree::describe;
 pub use tree::{Kind, Node, Tree};
 pub use watch::{Change, Watcher};
 
@@ -135,7 +137,7 @@ impl Collection {
     pub fn init(root: &Path, name: &str) -> Result<Self> {
         gesture::check_name(name)?;
         let manifest = RelPath::default().child(MANIFEST);
-        // Comme Bruno, sans son `.gitignore` : le projet a peut-être le sien.
+        // Comme Bruno, sauf son `.gitignore` : le projet a peut-être le sien, que `protect_dotenv` complète.
         let text = yaml::emit(&json!({
             "opencollection": "1.0.0",
             "info": { "name": name },
@@ -159,7 +161,20 @@ impl Collection {
         let collection = Self::open(root)?;
         // Impossible à créer, elle sera signalée à qui la demandera.
         let _ = collection.ensure_id();
+        // Refusé, ce sera refait, et dit, au premier secret.
+        let _ = collection.protect_dotenv();
         Ok(collection)
+    }
+
+    /// Tient `.env` hors de Git (F-SEC-03) : une ligne dans le `.gitignore` de la collection, sauf si une règle parle déjà de lui.
+    pub fn protect_dotenv(&self) -> Result<()> {
+        let path = RelPath::default().child(ignore::FILE);
+        if !self.root.still_holds(self.root.path()) {
+            return Err(path.refused(Code::StoreOutside));
+        }
+        let done = ignore::protect(self.root.path());
+        done.map(drop)
+            .map_err(|error| path.refused(Code::StoreWrite).caused_by(error))
     }
 
     /// Dossiers, requêtes et environnements, dans l'ordre de Bruno.

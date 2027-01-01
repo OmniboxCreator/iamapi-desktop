@@ -15,11 +15,10 @@ IamApi est une préversion. Cette page dit ce qui manque, pour que vous ne le d�
 
 ## Collections
 
-- Une requête à la fois : pas d’exécution de collection, ni de fichier de données, ni de programmation dans le temps.
+- Pas de programmation dans le temps : vous lancez chaque exécution d’un dossier ou d’une collection, [dans l’application](/fr/collections/run) ou avec [la commande](/fr/help/command-line). 10 000 itérations au plus, 20 en même temps.
 - Pas de serveur factice, de surveillance, ni de documentation générée. Les descriptions et les exemples enregistrés restent dans les fichiers mais ne sont pas montrés.
 - Git n’est pas intégré. Gardez votre outil habituel.
 - Import depuis Postman et curl seulement. Insomnia, OpenAPI et les anciens fichiers `.bru` de Bruno ne sont pas lus.
-- Pas encore de formulaire pour `extends`, le proxy et les certificats d’une collection, et quelques champs OAuth 2.0 : passez par le texte du fichier.
 
 ## Scripts
 
@@ -29,13 +28,12 @@ IamApi est une préversion. Cette page dit ce qui manque, pour que vous ne le d�
 
 ## Réseaux d’entreprise
 
-Les proxys Windows, les scripts PAC, NTLM, Kerberos et les certificats client sont faits et essayés contre des serveurs montés pour cela. Ils n’ont pas encore fait leurs preuves sur un vrai réseau d’entreprise. Les certificats du magasin de Windows et les cartes à puce ne sont pas pris en charge.
+Les proxys Windows, les scripts PAC, NTLM, Kerberos et les certificats client sont essayés sur un domaine Windows de test, où un contrôleur Samba tient lieu de contrôleur Windows. Ils ne sont pas encore essayés sur un vrai réseau d’entreprise. Les certificats du magasin de Windows et les cartes à puce ne sont pas pris en charge.
 
 ## Secrets
 
 - HashiCorp Vault, OpenBao et 1Password sont lus [par la ligne de commande seulement](/fr/help/command-line). Les autres coffres que nomme le format ne sont pas lus.
 - Le coffre ne se partage pas. Il ne s’ouvre sur un autre poste que si une phrase de passe le protège.
-- Un proxy de collection, une session ouverte ou un profil AWS, une fois accepté, le reste pour cette collection sur ce poste : il n’y a pas encore d’écran pour le retirer.
 
 ## Systèmes
 

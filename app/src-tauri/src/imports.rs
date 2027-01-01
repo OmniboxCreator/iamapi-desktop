@@ -452,10 +452,12 @@ impl Shell {
             let path = top.clone();
             Ok(Done { path, rewritten })
         })?;
-        if landing.has_secrets
-            && let Err(failure) = self.owner_to_read(space)
-        {
-            self.fail(failure);
+        if landing.has_secrets {
+            let owner = self.owner_to_read(space);
+            let done = owner.and_then(|owner| self.before_a_secret(space, &owner));
+            if let Err(failure) = done {
+                self.fail(failure);
+            }
         }
         let home = self.home(space, &space.lock());
         self.landed(landing, home);

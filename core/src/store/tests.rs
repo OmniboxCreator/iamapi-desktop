@@ -13,6 +13,7 @@ mod create;
 mod gesture;
 mod gesture_links;
 mod identity;
+mod ignore;
 mod kill;
 mod linked_neighbours;
 mod links;

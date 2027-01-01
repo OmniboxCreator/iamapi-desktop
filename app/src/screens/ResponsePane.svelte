@@ -1,16 +1,16 @@
 <script lang="ts">
-  import { untrack } from 'svelte'
+  import { type Snippet, untrack } from 'svelte'
   import Banner from '../components/Banner.svelte'
   import Button from '../components/Button.svelte'
   import Icon from '../components/Icon.svelte'
   import Keys from '../components/Keys.svelte'
   import PaneTabs from '../components/PaneTabs.svelte'
-  import type { Environment } from '../lib/api'
+  import type { Environment, Exchange } from '../lib/api'
   import { environmentLook, paint } from '../lib/color'
   import { headline, hostOf, isUnsent, laps, phaseName, remarks } from '../lib/exchange'
   import { clock, duration, number, size, t } from '../lib/i18n.svelte'
   import { keysOf } from '../lib/shortcuts'
-  import { send } from '../lib/state/actions'
+  import { clearResponse, send } from '../lib/state/actions'
   import { useWorkspace } from '../lib/state/context'
   import type { OpenDocument } from '../lib/state/documents.svelte'
   import { methodOf, type ResponseTab } from '../lib/state/workspace.svelte'
@@ -22,10 +22,13 @@
   import SendProgress from './SendProgress.svelte'
   import Timeline from './Timeline.svelte'
 
-  let { doc, isFinding = $bindable() }: { doc: OpenDocument; isFinding: boolean } = $props()
+  /** `exchange` : réponse à montrer à la place de la dernière de ce document, celle d'une requête d'une série. `head` : au-dessus. */
+  type Props = { doc: OpenDocument; isFinding: boolean; exchange?: Exchange | null; head?: Snippet }
+  let { doc, isFinding = $bindable(), exchange = null, head }: Props = $props()
   const ws = useWorkspace()
   const sends = $derived(ws.sends.of(doc.id))
-  const { shown, broken, current } = $derived(sends)
+  const { broken, current } = $derived(sends)
+  const shown = $derived(exchange ?? sends.shown)
   const isMissing = $derived(broken?.failure.code === 'request.missing_variables')
 
   // Une réponse rapide ne doit rien faire clignoter : le panneau d'attente tarde, davantage s'il cache une réponse.
@@ -71,6 +74,12 @@
     if (shown) ws.popups.show({ kind: 'timings', exchange: shown, anchor: (event.currentTarget as HTMLElement).getBoundingClientRect(), key: shown.response })
   }
   const hideTip = () => ws.popups.show(null)
+  let pane: HTMLElement
+  function clear() {
+    clearResponse(ws, doc.id)
+    // Le bouton part avec la réponse.
+    pane.focus()
+  }
 </script>
 
 {#snippet origin(environment: Environment | null, verb: string, title: string)}
@@ -82,7 +91,8 @@
   {/if}
 {/snippet}
 
-<section class="pane" aria-label={t('ui.response.label')} aria-busy={current !== null} data-zone="response" tabindex="-1">
+<section class="pane" aria-label={t('ui.response.label')} aria-busy={current !== null} data-zone="response" tabindex="-1" bind:this={pane}>
+  {@render head?.()}
   <div class="status">
     {#if current}
       <span class="code"><Icon name="clock" />{t('ui.response.pending')}</span>
@@ -119,6 +129,8 @@
     {:else}
       <span class="none">{t('ui.response.none')}</span>
     {/if}
+    <!-- Le détail d'une série s'efface avec elle. -->
+    {#if !current && !exchange && (shown || broken)}<span class={{ push: !shown }}><Button variant="icon" icon="close" label={t('ui.response.clear')} onclick={clear} /></span>{/if}
   </div>
 
   {#if current && isWaiting}

@@ -17,6 +17,7 @@ use crate::imports::{Imports, LANDINGS, Landing};
 use crate::kept::Responses;
 use crate::routes::{ROUTES, Route};
 use crate::safe::Safe;
+use crate::series::Past;
 use crate::values::Key;
 use iamapi_core::files;
 use iamapi_core::i18n::{self, Lang};
@@ -90,6 +91,41 @@ impl Ground {
     }
 }
 
+/// Réponse de la webview à une fermeture, et laquelle.
+#[derive(Clone, Copy, Default)]
+struct Confided {
+    rank: u32,
+    is_done: bool,
+}
+
+/// Fichiers que nomment ces réglages. L'adresse d'un script n'en est pas un.
+fn paths(settings: &Settings) -> Vec<String> {
+    let authority = settings.certificate_authority.iter().map(|one| &one.path);
+    let certificates = settings.client_certificates.iter();
+    let certificates = certificates.flat_map(|one| [&one.certificate_path, &one.key_path]);
+    let script = settings.proxy.script.trim();
+    let is_address = ["http://", "https://"].iter().any(|scheme| {
+        script
+            .get(..scheme.len())
+            .is_some_and(|start| start.eq_ignore_ascii_case(scheme))
+    });
+    let script = (!is_address).then(|| script.to_owned());
+    let paths = authority.chain(certificates).cloned().chain(script);
+    paths.filter(|path| !path.is_empty()).collect()
+}
+
+/// Même place, et même façon de s'y connecter : en clair ou non.
+fn is_same_proxy(one: &ProxySettings, other: &ProxySettings) -> bool {
+    let place = |proxy: &ProxySettings| {
+        (
+            proxy.protocol.clone(),
+            proxy.host.trim().to_lowercase(),
+            proxy.port,
+        )
+    };
+    place(one) == place(other)
+}
+
 pub struct Shell {
     pub(crate) data: DataDir,
     pub(crate) db: Db,
@@ -102,7 +138,9 @@ pub struct Shell {
     failures: Vec<Failure>,
     events: Mutex<Option<Events>>,
     /// La webview a confié ses dernières frappes.
-    has_confided: (Mutex<bool>, Condvar),
+    has_confided: (Mutex<Confided>, Condvar),
+    /// Fichiers choisis pour un réglage depuis le démarrage, par le dialogue du système ou en réponse à une question.
+    picked: Mutex<HashSet<String>>,
     /// Un fil refait ce que SQLite a refusé.
     is_retrying: AtomicBool,
     pub(crate) me: Weak<Self>,
@@ -131,6 +169,8 @@ pub struct Shell {
     pub(crate) distrusted: Mutex<HashMap<DocId, (String, u16)>>,
     pub(crate) client: Mutex<Option<Arc<Client>>>,
     pub(crate) held: Responses,
+    /// Données choisies et dernière série de chaque document.
+    pub(crate) series: Mutex<HashMap<DocId, Past>>,
 }
 
 impl Shell {
@@ -142,10 +182,7 @@ impl Shell {
             saved,
             mut failures,
         } = ground;
-        let print_key = print_key(&db).unwrap_or_else(|(key, failure)| {
-            failures.push(failure);
-            key
-        });
+        let print_key = print_key(&db, &mut failures);
         let (routes, landings) = (db.note(ROUTES), db.note(LANDINGS));
         if routes.is_err() || landings.is_err() {
             failures.push(Failure::ui("ui.storage_partial"));
@@ -168,6 +205,7 @@ impl Shell {
             failures,
             events: Mutex::new(None),
             has_confided: Default::default(),
+            picked: Mutex::default(),
             is_retrying: AtomicBool::new(false),
             me: Weak::clone(me),
             spaces: Mutex::new(spaces),
@@ -183,6 +221,7 @@ impl Shell {
             flights: Flights::default(),
             distrusted: Mutex::default(),
             client: Mutex::default(),
+            series: Mutex::default(),
         })
     }
 
@@ -270,9 +309,14 @@ impl Shell {
         Ok(())
     }
 
-    /// Répond à [`Shell::close`]. Venue trop tard, cette réponse ne ferme rien : l'utilisateur a pu préférer rester.
-    pub fn app_quit(&self) -> Result<(), Failure> {
-        *hold(&self.has_confided.0) = true;
+    /// Répond à [`Shell::close`]. Venue trop tard, cette réponse ne ferme rien : l'utilisateur a pu préférer rester. `rank` dit à quelle
+    /// fermeture : celle d'une fermeture abandonnée ne vaut pas pour la suivante, que des frappes ont pu précéder.
+    pub fn app_quit(&self, rank: u32) -> Result<(), Failure> {
+        let mut confided = hold(&self.has_confided.0);
+        if confided.rank == rank {
+            confided.is_done = true;
+        }
+        drop(confided);
         self.has_confided.1.notify_all();
         Ok(())
     }
@@ -292,11 +336,17 @@ impl Shell {
             return Err(Failure::ui("ui.settings.globals_invalid"));
         }
         settings.zoom = settings.zoom.clamp(*ZOOM.start(), *ZOOM.end());
+        let before = self.settings();
+        self.agree_paths(&before, &settings)?;
         // D'abord : un fichier fautif, ou une phrase de passe fausse, et rien n'est changé.
         self.certificates_save(&mut settings)?;
         settings.proxy.has_password = match proxy_password {
             Some(password) => self.set_proxy_password(password)?,
-            None => hold(&self.settings).proxy.has_password,
+            // Il a été tapé pour ce proxy-là : un autre ne l'obtient pas sans qu'on le retape.
+            None if before.proxy.has_password && !is_same_proxy(&before.proxy, &settings.proxy) => {
+                self.set_proxy_password(String::new())?
+            }
+            None => before.proxy.has_password,
         };
         let refused = || Failure::ui("ui.settings_write");
         let file = self.data.join(SETTINGS);
@@ -318,10 +368,31 @@ impl Shell {
     /// Fichier d'un script qui choisira le proxy. Il est à l'utilisateur, pas à une collection : aucun accord n'est à garder.
     pub fn proxy_script_pick(&self) -> Result<Option<String>, Failure> {
         let title = self.say("ui.settings.proxy_script_pick");
-        let mut picked = self.host.pick_files(&title, false).into_iter();
-        Ok(picked
-            .next()
-            .map(|file| file.to_string_lossy().into_owned()))
+        Ok(self.pick_setting(&title))
+    }
+
+    /// Fichier que l'utilisateur vient de choisir pour un réglage : [`Shell::agree_paths`] ne le redemandera pas.
+    pub(crate) fn pick_setting(&self, title: &str) -> Option<String> {
+        let picked = self.host.pick_files(title, false).into_iter().next()?;
+        let picked = picked.to_string_lossy().into_owned();
+        hold(&self.picked).insert(picked.clone());
+        Some(picked)
+    }
+
+    /// Un chemin que la fenêtre écrit sans passer par le dialogue du système se confirme, avant d'y toucher : ouvrir un partage réseau
+    /// donne déjà la session Windows à qui le tient, et une clé choisie ainsi servirait ailleurs.
+    fn agree_paths(&self, before: &Settings, after: &Settings) -> Result<(), Failure> {
+        let known = HashSet::<String>::from_iter(paths(before));
+        for path in paths(after) {
+            if known.contains(&path) || hold(&self.picked).contains(&path) {
+                continue;
+            }
+            if !self.confirm_for("", "ui.settings.path_question", &[("path", &path)]) {
+                return Err(Failure::ui("ui.settings.path_refused").with("path", path));
+            }
+            hold(&self.picked).insert(path);
+        }
+        Ok(())
     }
 
     pub(crate) fn settings(&self) -> Settings {
@@ -379,14 +450,21 @@ impl Shell {
     /// collection.
     pub fn close(&self, patience: Duration) -> bool {
         let (has_confided, said) = &self.has_confided;
-        *hold(has_confided) = false;
+        let rank = {
+            let mut confided = hold(has_confided);
+            *confided = Confided {
+                rank: confided.rank.wrapping_add(1),
+                is_done: false,
+            };
+            confided.rank
+        };
         if hold(&self.events).is_none() {
             // La page n'est pas encore chargée.
             return true;
         }
-        self.emit(AppEvent::Closing);
-        let waited = said.wait_timeout_while(hold(has_confided), patience, |said| !*said);
-        *waited.unwrap_or_else(PoisonError::into_inner).0
+        self.emit(AppEvent::Closing { rank });
+        let waited = said.wait_timeout_while(hold(has_confided), patience, |said| !said.is_done);
+        waited.unwrap_or_else(PoisonError::into_inner).0.is_done
     }
 
     /// Dernier contrôle, avec ce que [`Shell::close`] a rendu. Faux : des modifications ne sont pas gardées, et
@@ -461,6 +539,12 @@ impl Shell {
         i18n::text(self.lang(), key, params).unwrap_or_else(|| key.to_owned())
     }
 
+    /// Le texte d'un échec, tel que la webview l'écrirait.
+    pub(crate) fn text_of(&self, failure: &Failure) -> String {
+        let text = i18n::text(self.lang(), &failure.code, &failure.params);
+        text.unwrap_or_else(|| failure.code.clone())
+    }
+
     pub(crate) fn lang(&self) -> Lang {
         lang(hold(&self.settings).language)
     }
@@ -502,16 +586,17 @@ fn spaces(saved: Saved) -> (Vec<Arc<Space>>, Arc<Space>, Vec<CollectionRow>) {
 
 /// Clé des empreintes, créée au premier démarrage. Si elle ne peut pas être gardée, les valeurs masquées des brouillons
 /// seront à ressaisir au prochain.
-fn print_key(db: &Db) -> Result<Key, (Key, Failure)> {
+fn print_key(db: &Db, failures: &mut Vec<Failure>) -> Key {
     const NAME: &str = "empreintes";
     if let Ok(Some(key)) = db.note(NAME) {
-        return Ok(key);
+        return key;
     }
     let halves = [uuid::Uuid::new_v4(), uuid::Uuid::new_v4()];
     let key: Key = std::array::from_fn(|i| halves[i / 16].as_bytes()[i % 16]);
-    let kept = db.set_note(NAME, &key);
-    kept.map(|()| key)
-        .map_err(|_| (key, Failure::ui("ui.draft_storage")))
+    if db.set_note(NAME, &key).is_err() {
+        failures.push(Failure::ui("ui.draft_storage"));
+    }
+    key
 }
 
 fn tab(row: &DocumentRow, space: &Space) -> Tab {

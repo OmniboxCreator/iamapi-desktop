@@ -122,7 +122,7 @@
       </div>
     {/each}
   </div>
-  <button bind:this={all} type="button" class="all" hidden aria-haspopup="menu" aria-label={t('ui.tab.all')} title={t('ui.tab.all')} onclick={showAll}>{tabs.list.length}<Icon name="down" /></button>
+  <button bind:this={all} type="button" class="all" hidden aria-haspopup="menu" title={t('ui.tab.all')} onclick={showAll}><span class="sr">{t('ui.tab.all')}, </span>{tabs.list.length}<Icon name="down" /></button>
   {@render after()}
 </div>
 

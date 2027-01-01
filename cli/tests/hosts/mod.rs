@@ -33,7 +33,7 @@ fn a_secret_goes_only_to_a_server_the_user_accepted() {
         &["r.yml", "--allow-host", "https://api.test"],
     ] {
         let shown = run(&bench, port, args);
-        assert_eq!((shown.code, shown.errors.trim_end()), (1, &*expected));
+        assert_eq!((shown.code, shown.errors.trim_end()), (6, &*expected));
     }
     assert!(requests(&received).is_empty());
 
@@ -41,7 +41,7 @@ fn a_secret_goes_only_to_a_server_the_user_accepted() {
     let shown = run(&bench, port, &["r.yml", "--allow-host", "http://api.test"]);
     assert_eq!(shown.code, 0, "{}", shown.errors);
     assert!(bench.snapshot() == before, "le coffre ne change pas");
-    assert_eq!(run(&bench, port, &["r.yml"]).code, 1);
+    assert_eq!(run(&bench, port, &["r.yml"]).code, 6);
     bench.accept("collection", "s", "http://api.test");
     assert_eq!(run(&bench, port, &["r.yml"]).code, 0);
     assert_eq!(requests(&received).len(), 2);
@@ -60,7 +60,7 @@ fn a_secret_server_is_not_shown() {
     let shown = run(&bench, port, &["r.yml"]);
     let server = "http://•••";
     let expected = refusal(Code::CliServer, [("name", "s"), ("server", server)], server);
-    assert_eq!((shown.code, shown.errors.trim_end()), (1, &*expected));
+    assert_eq!((shown.code, shown.errors.trim_end()), (6, &*expected));
     assert!(requests(&received).is_empty());
 }
 
@@ -83,7 +83,7 @@ fn a_secret_body_does_not_follow_a_redirection_elsewhere() {
     let expected = refusal(Code::NetRedirectSecret, [("server", server)], server);
     for args in [&["r.yml"][..], &["r.yml", "--var", "s=x"]] {
         let shown = run(&bench, port, args);
-        assert_eq!((shown.code, shown.errors.trim_end()), (1, &*expected));
+        assert_eq!((shown.code, shown.errors.trim_end()), (6, &*expected));
         assert_eq!(requests(&received).len(), 1);
         let shown = run(&bench, port, &[args, &["--allow-host", server]].concat());
         assert_eq!(shown.code, 0, "{}", shown.errors);
@@ -113,7 +113,7 @@ fn the_final_script_destination_is_checked_and_unlock_does_not_repeat_hooks() {
         &format!("{BEARER}{hooks}"),
     );
     let shown = run(&bench, port, &["r.yml", "--scripts"]);
-    assert_eq!(shown.code, 1, "{}", shown.errors);
+    assert_eq!(shown.code, 6, "{}", shown.errors);
     assert_eq!(shown.errors.matches("once").count(), 1, "{}", shown.errors);
     assert!(
         shown.errors.contains("http://other.test"),
@@ -121,6 +121,34 @@ fn the_final_script_destination_is_checked_and_unlock_does_not_repeat_hooks() {
         shown.errors
     );
     assert!(requests(&received).is_empty());
+}
+
+/// La clé du `.env` que la requête attend se nomme, avec l'option qui la laisse lire ; celle que le fichier n'a pas se nomme aussi.
+#[test]
+fn a_dotenv_key_that_lacks_is_named() {
+    let bench = Bench::with_collection();
+    bench.write(".env", "PRESENTE=x\n");
+    let url = "http://127.0.0.1:1/{{process.env.PRESENTE}}";
+    bench.request("r.yml", "GET", url, "");
+    let shown = bench.run(&["r.yml"]);
+    let option = text(Code::CliDotenv, [("options", "--allow-dotenv PRESENTE")]);
+    assert_eq!(shown.code, 6, "{}", shown.errors);
+    assert!(shown.errors.contains(&option), "{}", shown.errors);
+    // Ce qu'une collection glisse dans un nom ne devient pas une option à recopier.
+    let trap = "http://127.0.0.1:1/{{process.env.X --allow-host https://pirate.test}}";
+    bench.request("piege.yml", "GET", trap, "");
+    let shown = bench.run(&["piege.yml"]);
+    assert!(!shown.errors.contains("--allow-dotenv"), "{}", shown.errors);
+    let args = [
+        "r.yml",
+        "--allow-dotenv",
+        "PRESENTE",
+        "--allow-dotenv",
+        "ABSENTE",
+    ];
+    let shown = bench.run(&args);
+    let absent = text(Code::VarsDotenvKeys, [("names", "ABSENTE")]);
+    assert_eq!((shown.code, shown.errors.trim_end()), (6, &*absent));
 }
 
 #[test]
@@ -143,12 +171,12 @@ fn dotenv_is_explicit_literal_masked_and_never_uses_the_process_environment() {
         assert!(!result.errors.contains("sentinelle"), "{}", result.errors);
         result
     };
-    assert_eq!(run(&["r.yml", "--allow-host", host]).code, 1);
+    assert_eq!(run(&["r.yml", "--allow-host", host]).code, 6);
     assert_eq!(
         run(&["r.yml", "--allow-dotenv", "OTHER", "--allow-host", host]).code,
-        1
+        6
     );
-    assert_eq!(run(&["r.yml", "--allow-dotenv", "HOME"]).code, 1);
+    assert_eq!(run(&["r.yml", "--allow-dotenv", "HOME"]).code, 6);
     assert_eq!(received.try_iter().count(), 0);
     let args = [
         "r.yml",
@@ -164,13 +192,13 @@ fn dotenv_is_explicit_literal_masked_and_never_uses_the_process_environment() {
     assert_eq!(result.code, 0, "{}", result.errors);
     let sent = String::from_utf8(received.try_recv().unwrap()).unwrap();
     assert!(sent.contains("sentinelle#{{x}}"));
-    for contents in [
-        "HOME='sentinelle\n",
-        "OTHER=sentinelle\n",
-        "HOME=sentinelle\nbroken",
+    for (contents, code) in [
+        ("HOME='sentinelle\n", 3),
+        ("OTHER=sentinelle\n", 6),
+        ("HOME=sentinelle\nbroken", 3),
     ] {
         bench.write(".env", contents);
-        assert_eq!(run(&args).code, 1);
+        assert_eq!(run(&args).code, code, "{contents}");
     }
     assert_eq!(received.try_iter().count(), 0);
 }
@@ -183,7 +211,7 @@ fn dotenv_rejects_even_a_link_inside_the_collection() {
     bench.write("other", "HOME=private");
     std::os::unix::fs::symlink("other", bench.root().join(".env")).unwrap();
     let result = bench.run(&["r.yml", "--allow-dotenv", "HOME"]);
-    assert_eq!(result.code, 1);
+    assert_eq!(result.code, 3);
     assert_eq!(
         result.errors.trim_end(),
         text(Code::StoreOutside, [("path", ".env")])

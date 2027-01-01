@@ -1,11 +1,11 @@
 <script lang="ts">
   import type { FileVariable, Variable } from '../lib/api'
-  import { hasText, type Key, t } from '../lib/i18n.svelte'
+  import { t } from '../lib/i18n.svelte'
   import { targetName } from '../lib/state/actions'
   import { useWorkspace } from '../lib/state/context'
   import type { OpenDocument } from '../lib/state/documents.svelte'
   import { storeClearValue, variantName } from '../lib/state/environments'
-  import { asSecret, chooseVariant, chosenVariant, maskOf, textOf, typeOf, variantsOf, withText } from '../lib/variables'
+  import { asSecret, chooseVariant, chosenVariant, maskOf, textOf, variantsOf, withText } from '../lib/variables'
   import Button from './Button.svelte'
   import ClearValue from './ClearValue.svelte'
   import Icon from './Icon.svelte'
@@ -27,8 +27,6 @@
   const variables = $derived(ws.contexts.of(doc.id).variables)
   const name = $derived(String(variable.name ?? ''))
   const mask = $derived(maskOf(variable.value))
-  const type = $derived(typeOf(variable))
-  const typeLabel = $derived(hasText(`ui.type.${type}`) ? t(`ui.type.${type}` as Key) : type)
   const variants = $derived(variantsOf(variable))
 
   /** Ce que Rust en dit. Une autre origine : un niveau plus fort la remplace, et c'est sa valeur à lui qui se lirait. */
@@ -67,7 +65,6 @@
       <span class="variant"><Button variant="quiet" aria-haspopup="menu" aria-label={t('ui.variables.variant', { name, title: variantName(variable, chosenVariant(variable)) })} onclick={showVariants}>{variantName(variable, chosenVariant(variable))}<Icon name="down" /></Button></span>
     {/if}
     <VariableField value={textOf(variable)} {label} {variables} isOff={variable.disabled === true} onchange={(text) => onchange(withText(variable, text))} />
-    {#if type && type !== 'string'}<span class="type">{typeLabel}</span>{/if}
   </span>
 {/if}
 
@@ -77,5 +74,4 @@
   .typed { display: flex; align-items: center; height: 29px }
   .variant { flex: none; padding-left: 4px }
   .variant :global(button) { height: 22px; padding: 0 4px 0 6px; background: var(--bg4); color: var(--text) }
-  .type { flex: none; padding: 0 10px; color: var(--text3); font-size: var(--t2) }
 </style>

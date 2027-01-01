@@ -28,7 +28,7 @@ Une longue **Attente du serveur** veut dire que le serveur est lent, pas votre r
 
 Chaque onglet garde sa dernière réponse. **Derniers envois**, sous l’arbre, montre les plus récents de cette session. Cliquez sur l’un d’eux pour le retrouver.
 
-IamApi garde les 20 dernières réponses, et celles des onglets ouverts. Elles sont effacées à la fermeture de l’application : enregistrez celles dont vous avez besoin.
+IamApi garde les 20 dernières réponses, et celles des onglets ouverts. Elles sont effacées à la fermeture de l’application : enregistrez celles dont vous avez besoin. La croix à droite du statut (**Effacer la réponse**) en efface une tout de suite, du disque et de la liste.
 
 ## Quand il n’y a pas de réponse
 

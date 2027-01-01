@@ -5,16 +5,17 @@ use crate::api::*;
 use crate::collections::{Space, still};
 use crate::documents::find;
 use crate::gestures::real;
+use crate::given;
 use crate::reading::{Cited, Outgoing, Part, Place, Reading};
 use crate::sending::refuse_proxy;
-use crate::shell::Shell;
+use crate::shell::{Shell, hold};
 use crate::shown::redactor;
 use iamapi_core::error::{Code, Result as CoreResult};
 use iamapi_core::model::{OpenCollection, Request};
 use iamapi_core::net::{covers, session_wanted};
-use iamapi_core::request::{self, Chain, Defaults, ManualProxy, Proxy, Signing};
+use iamapi_core::request::{self, Chain, Defaults, ManualProxy, Proxy, Resolved, Signing};
 use iamapi_core::request::{AllowedProfile, profile_wanted};
-use iamapi_core::run::{Delivery, SCRIPTS};
+use iamapi_core::run::{Delivery, SCRIPTS, TOKEN};
 use iamapi_core::vars::Scopes;
 use iamapi_core::vault::Owner;
 use serde_json::json;
@@ -23,16 +24,26 @@ use std::path::{Path, PathBuf};
 use url::Host;
 
 impl Shell {
-    /// Chaque fichier choisi est permis, lui seul : le choisir dans le dialogue du système est déjà un accord.
-    pub fn files_pick(&self, doc: DocId, many: bool) -> Result<Vec<String>, Failure> {
+    /// Chaque fichier choisi est permis, lui seul : le choisir dans le dialogue du système est déjà un accord. `certificate` : il ne
+    /// vaut que pour présenter un certificat ou sa clé, jamais pour les joindre.
+    pub fn files_pick(
+        &self,
+        doc: DocId,
+        many: bool,
+        certificate: bool,
+    ) -> Result<Vec<String>, Failure> {
         let space = self.place(&doc)?;
-        let picked = self.host.pick_files(&self.say("ui.files.pick"), many);
+        let title = match certificate {
+            true => "ui.settings.certificate_pick",
+            false => "ui.files.pick",
+        };
+        let picked = self.host.pick_files(&self.say(title), many);
         let root = space.root.clone().unwrap_or_default();
         let mut written = Vec::new();
         for file in picked {
             match check_file(&file, &root) {
                 Err(error) if error.code == Code::RequestFileOutside => {
-                    self.allow_file(&space, &doc, real(&file), false)?;
+                    self.allow_file(&space, &doc, real(&file), certificate)?;
                 }
                 checked => checked?,
             }
@@ -101,7 +112,7 @@ impl Shell {
         Ok(true)
     }
 
-    /// Accords de cette collection, serveur par serveur : ceux de ses scripts, puis ceux de chaque secret. Un serveur tiré d'un secret
+    /// Accords de cette collection, serveur par serveur : ceux de [`given`], puis ceux de chaque secret. Un serveur tiré d'un secret
     /// se montre masqué, comme partout.
     pub fn secret_servers(&self, collection: CollectionId) -> Result<Vec<AllowedServer>, Failure> {
         let rows = self.allowed_servers(&*self.space(&collection)?)?;
@@ -120,13 +131,11 @@ impl Shell {
         let found = rows.nth(rank as usize).filter(|(_, own)| *own == shown);
         let (server, AllowedServer { scope, name, .. }) =
             found.ok_or_else(|| Failure::ui("ui.doc_stale"))?;
-        if scope == SCRIPTS {
-            let mut inside = self.ready(&space)?;
-            let servers = &mut inside.choices.allowed_script_servers;
-            servers.retain(|one| *one != server);
-            self.keep_collection(&space, &inside);
+        let row = (scope, name, server);
+        if self.withdraw(&space, &row)? {
             return Ok(());
         }
+        let (scope, name, server) = row;
         if let Some(owner) = self.reader(&space)? {
             self.vault(|vault| vault.revoke(&owner, &(scope, name), &server))?;
         }
@@ -135,13 +144,15 @@ impl Shell {
 
     /// Chaque serveur en clair, et sa ligne.
     fn allowed_servers(&self, space: &Space) -> Result<Vec<(String, AllowedServer)>, Failure> {
-        let for_scripts = self.ready(space)?.choices.allowed_script_servers.clone();
-        let mut rows: Vec<_> = for_scripts
-            .into_iter()
-            .map(|server| (SCRIPTS.to_owned(), String::new(), server))
-            .collect();
+        let mut rows = given::rows(&self.ready(space)?.choices);
+        let first = rows.len();
         let mut secrets = Vec::new();
-        if let Some(owner) = self.reader(space)? {
+        // Sans coffre, aucun secret : inutile d'en demander un pour montrer le reste.
+        let owner = match self.vault_file().exists() {
+            true => self.reader(space)?,
+            false => None,
+        };
+        if let Some(owner) = owner {
             for ((scope, name), servers) in self.vault(|vault| vault.servers(&owner))? {
                 let own = servers.into_iter();
                 rows.extend(own.map(|server| (scope.clone(), name.clone(), server)));
@@ -149,10 +160,6 @@ impl Shell {
             let kept = self.vault(|vault| vault.all(&owner))?;
             secrets.extend(kept.into_iter().map(|(_, _, value)| value));
         }
-        let first = rows
-            .iter()
-            .take_while(|(scope, ..)| scope == SCRIPTS)
-            .count();
         rows[first..].sort();
         let redactor = redactor(secrets);
         let shown = rows.into_iter().map(|(scope, name, server)| {
@@ -290,8 +297,7 @@ impl Shell {
             return Ok(());
         }
         self.agree_prepared(space, outgoing)?;
-        deliveries.retain(|one| one.scope != SCRIPTS);
-        let for_scripts = self.ready(space)?.choices.allowed_script_servers.clone();
+        deliveries.retain(|one| one.scope != SCRIPTS && one.scope != TOKEN);
         // Sans identité, elle n'a aucun secret au coffre : il reste ce que ses scripts ont préparé.
         let owner = self.reader(space)?;
         let mut rules = self.server_rules(owner.as_ref())?;
@@ -302,31 +308,32 @@ impl Shell {
         let placed = deliveries.iter();
         let placed = placed.filter_map(|one| Some((place(one, &rules.known)?, one.server.clone())));
         let placed: Vec<_> = placed.collect();
-        let mut agreed = self.agree_rewritten(space, outgoing, &placed, &mut rules)?;
+        let is_rewritten = |one: &&Delivery| {
+            let place = place(one, &rules.known);
+            place.is_some_and(|place| rules.scripted.contains(&place))
+        };
+        let rewritten = deliveries.iter().filter(is_rewritten);
+        let rewritten = rewritten.map(|one| (one.scope.clone(), one.name.clone()));
+        let rewritten: HashSet<_> = rewritten.collect();
+        let mut agreed =
+            self.agree_rewritten(space, (outgoing, &rewritten), &placed, &mut rules)?;
         let Rules {
             mut known, revoked, ..
         } = rules;
         let (new, asked) = unaccepted(placed, &known, &revoked);
         agreed.extend(new.iter().cloned());
-        for (server, names) in asked {
-            let shown = outgoing.prepared.redactor().redact(&server).into_owned();
-            let about = [("server", &*shown), ("secrets", &*names)];
-            if !self.agree(space, doc, "ui.server.question", &about)? {
-                return Err(Failure::ui("ui.server_refused").with("server", shown));
-            }
-        }
+        self.agree_asked(space, doc, (outgoing, &rewritten), &asked)?;
+        self.agree_token(space, (outgoing, &rewritten), &asked)?;
         if let Some(owner) = owner.filter(|_| !agreed.is_empty()) {
             self.vault(|vault| vault.accept(&owner, &agreed))?;
         }
         for (place, server) in new {
             known.entry(place).or_default().push(server);
         }
+        let unnamed = self.ready(space)?.choices.unnamed_servers();
         let accepted = |one: Option<&Delivery>| {
-            if one.is_some_and(|one| one.scope == SCRIPTS) {
-                return Some(for_scripts.clone());
-            }
-            let place = place(one?, &known)?;
-            known.get(&place).cloned()
+            let servers = unnamed.get(&*one?.scope).cloned();
+            servers.or_else(|| known.get(&place(one?, &known)?).cloned())
         };
         let Outgoing {
             context, prepared, ..
@@ -335,21 +342,86 @@ impl Shell {
         Ok(())
     }
 
+    /// Une question par serveur, qui nomme les secrets, et le jeton OAuth 2.0 s'il y va aussi.
+    fn agree_asked(
+        &self,
+        space: &Space,
+        doc: &DocId,
+        (outgoing, rewritten): (&Outgoing, &HashSet<Place>),
+        asked: &[(String, String)],
+    ) -> Result<(), Failure> {
+        let tokens = token_servers(outgoing);
+        for (server, names) in asked {
+            let shown = shown_server(outgoing, rewritten, server)?;
+            let names = match tokens.contains(server) {
+                true => format!("{names}, {}", self.say("ui.server.token")),
+                false => names.clone(),
+            };
+            let place = self.explained(&shown, server);
+            let about = [("server", &*place), ("secrets", &*names)];
+            if !self.agree(space, doc, "ui.server.question", &about)? {
+                return Err(Failure::ui("ui.server_refused").with("server", shown));
+            }
+        }
+        Ok(())
+    }
+
+    /// Le jeton OAuth 2.0 n'a pas de place au coffre : ses serveurs se retiennent avec la collection. Même le premier se demande : le
+    /// navigateur a pu l'obtenir sans rien montrer, et la collection choisit quel secret figure à côté. `asked` : ceux que l'utilisateur
+    /// vient d'accepter, jeton nommé.
+    fn agree_token(
+        &self,
+        space: &Space,
+        (outgoing, rewritten): (&Outgoing, &HashSet<Place>),
+        asked: &[(String, String)],
+    ) -> Result<(), Failure> {
+        for server in token_servers(outgoing) {
+            // Deux envois à la fois posent la question une seule fois.
+            let _turn = hold(&space.asking);
+            let is_listed = accepted(&self.ready(space)?.choices.allowed_token_servers, &server);
+            if is_listed || accepted(&space.trust().token_servers, &server) {
+                continue;
+            }
+            let shown = shown_server(outgoing, rewritten, &server)?;
+            let is_told = asked.iter().any(|(one, _)| *one == server);
+            let place = self.explained(&shown, &server);
+            if !is_told && !self.agree_in(space, "ui.token.question", &[("server", &place)])? {
+                return Err(Failure::ui("ui.token.server_refused").with("server", shown));
+            }
+            // Tiré d'un secret, il ne s'écrit pas en clair sur le disque : l'accord dure jusqu'à la fermeture.
+            if shown == server {
+                let mut inside = self.ready(space)?;
+                inside.choices.allowed_token_servers.push(server);
+                self.keep_collection(space, &inside);
+            } else {
+                space.trust().token_servers.push(server);
+            }
+        }
+        Ok(())
+    }
+
+    /// Masquée, une adresse dit d'où elle vient : un import a pu apporter ce secret, que personne n'a alors tapé.
+    fn explained(&self, shown: &str, server: &str) -> String {
+        match shown == server {
+            true => shown.to_owned(),
+            false => format!("{shown} {}", self.say("ui.server.hidden")),
+        }
+    }
+
     /// Secrets dont un script a écrit la valeur, prise peut-être dans un autre : leur serveur s'accepte pour tous les scripts, et sa
-    /// question le dit. Tiré d'un secret, il ne se montre pas : la question ordinaire reste, à chaque nouvelle valeur.
+    /// question le dit. Tiré d'un autre secret, il se montre masqué : la question ordinaire reste, à chaque nouvelle valeur.
     fn agree_rewritten(
         &self,
         space: &Space,
-        outgoing: &Outgoing,
+        (outgoing, rewritten): (&Outgoing, &HashSet<Place>),
         placed: &[Agreed],
         rules: &mut Rules,
     ) -> Result<Vec<Agreed>, Failure> {
-        let redactor = outgoing.prepared.redactor();
         let mut agreed = Vec::new();
         for (place, server) in placed {
             let servers = rules.known.entry(place.clone()).or_default();
             let is_asked = rules.scripted.contains(place) && !accepted(servers, server);
-            if !is_asked || redactor.redact(server) != **server {
+            if !is_asked || shown_server(outgoing, rewritten, server)? != *server {
                 continue;
             }
             let question = "ui.scripts.request_question";
@@ -394,18 +466,28 @@ impl Shell {
             if outgoing.prepared.redactor().redact(&origin) != origin {
                 break;
             }
-            if !self.agree(space, doc, "ui.session.question", &[("origin", &origin)])? {
-                return Err(Failure::ui("ui.session_refused").with("origin", origin));
-            }
-            self.allow_session(space, doc, &origin)?;
-            let resolved = &mut outgoing.prepared.resolved;
-            // La demande de jeton garde sa propre copie des réglages.
-            if let Some(grant) = &mut resolved.grant {
-                grant.settings.allowed_sessions.push(origin.clone());
-            }
-            resolved.settings.allowed_sessions.push(origin);
+            self.agree_origin(space, doc, &origin)?;
+            allow_origin(&mut outgoing.prepared.resolved, origin);
         }
         Ok(())
+    }
+
+    /// Aussi pour le proxy que choisit un script des réglages : lui n'est connu qu'une fois l'envoi parti.
+    pub(crate) fn agree_origin(
+        &self,
+        space: &Space,
+        doc: &DocId,
+        origin: &str,
+    ) -> Result<(), Failure> {
+        // Acceptée par une autre requête depuis que celle-ci a été lue.
+        let choices = self.ready(space)?.choices.allowed_sessions.clone();
+        let about = [("origin", origin)];
+        if !choices.iter().any(|one| one == origin)
+            && !self.agree(space, doc, "ui.session.question", &about)?
+        {
+            return Err(Failure::ui("ui.session_refused").with("origin", origin));
+        }
+        self.allow_session(space, doc, origin)
     }
 
     /// Les clés d'un profil AWS du poste ne signent que pour les serveurs acceptés : la collection choisit l'adresse.
@@ -421,7 +503,9 @@ impl Shell {
                 break;
             }
             let about = [("profile", &*wanted.name), ("host", &*wanted.host)];
-            if !self.agree(space, doc, "ui.profile.question", &about)? {
+            let one = (wanted.name.clone(), wanted.host.clone());
+            let is_known = self.ready(space)?.choices.allowed_profiles.contains(&one);
+            if !is_known && !self.agree(space, doc, "ui.profile.question", &about)? {
                 return Err(Failure::ui("ui.profile_refused")
                     .with("profile", wanted.name)
                     .with("host", wanted.host));
@@ -498,10 +582,27 @@ impl Shell {
         Ok(self.confirm_for(&name, question, about))
     }
 
-    fn confirm_for(&self, name: &str, question: &str, about: &[(&'static str, &str)]) -> bool {
+    pub(crate) fn confirm_for(
+        &self,
+        name: &str,
+        question: &str,
+        about: &[(&'static str, &str)],
+    ) -> bool {
         let name = ("name", name);
-        let about = about.iter().chain([&name]);
-        let params: BTreeMap<_, _> = about.map(|(key, text)| (*key, legible(text))).collect();
+        let about = about.iter().map(|(key, text)| {
+            // Plusieurs lignes, rendues sûres une à une par qui les réunit : voir `listed`.
+            let is_list = matches!(*key, "files" | "write" | "requests");
+            (
+                *key,
+                if is_list {
+                    (*text).to_owned()
+                } else {
+                    legible(text)
+                },
+            )
+        });
+        let name = (name.0, legible(name.1));
+        let params: BTreeMap<_, _> = about.chain([name]).collect();
         let question = self.say_with(question, &params);
         let [yes, no] = ["ui.agree", "ui.action.cancel"].map(|key| self.say(key));
         self.host.confirm(&question, &yes, &no)
@@ -568,6 +669,36 @@ struct Rules {
 
 /// Un secret, et un serveur où il peut partir.
 type Agreed = (Place, String);
+
+/// La session peut aller à cette origine, pour cet envoi.
+pub fn allow_origin(resolved: &mut Resolved, origin: String) {
+    // La demande de jeton garde sa propre copie des réglages.
+    if let Some(grant) = &mut resolved.grant {
+        grant.settings.allowed_sessions.push(origin.clone());
+    }
+    resolved.settings.allowed_sessions.push(origin);
+}
+
+/// Un serveur tel que sa question le montre. Composé d'un secret qu'un script a récrit, il ne se demande pas.
+fn shown_server(
+    outgoing: &Outgoing,
+    rewritten: &HashSet<Place>,
+    server: &str,
+) -> Result<String, Failure> {
+    let (context, prepared) = (&outgoing.context, &outgoing.prepared);
+    context
+        .shown_server(prepared, server, rewritten)
+        .ok_or_else(|| {
+            let masked = prepared.redactor().redact(server).into_owned();
+            Failure::ui("ui.scripts.server_refused").with("server", masked)
+        })
+}
+
+fn token_servers(outgoing: &Outgoing) -> Vec<String> {
+    let deliveries = outgoing.context.deliveries(&outgoing.prepared).into_iter();
+    let tokens = deliveries.filter(|one| one.scope == TOKEN);
+    tokens.map(|one| one.server).collect()
+}
 
 /// Ce que le coffre retiendra une fois l'accord donné, et chaque question à poser : un serveur, et les noms de secrets. Tous y sont, en
 /// plusieurs questions s'il le faut : une liste coupée en cacherait un derrière dix autres.
@@ -656,6 +787,12 @@ fn relative(file: &Path, root: &Path) -> String {
         }
         None => file.to_string_lossy().into_owned(),
     }
+}
+
+/// Une question qui cite plusieurs choses, une par ligne.
+pub(crate) fn listed(lines: impl IntoIterator<Item = String>) -> String {
+    let lines = lines.into_iter().map(|line| legible(&line));
+    lines.collect::<Vec<_>>().join("\n")
 }
 
 /// Un nom écrit par n'importe qui ne doit ni couper la question, ni y retourner le sens de lecture.

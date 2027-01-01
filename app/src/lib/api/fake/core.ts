@@ -8,24 +8,26 @@ import { World } from './documents'
 import { Tokens } from './oauth'
 import { faulty, inherited, STATES, VAULTS } from './organise'
 import type { Answer, View } from './server'
+import { seriesCollections } from './series-data'
 import { failure } from './text'
 
 export type Scenario =
   | 'main' | 'first' | 'certificate' | 'network' | 'missing' | 'conflict' | 'unreadable' | 'misshapen' | 'slow' | 'tree' | 'failing'
-  | 'inherited' | 'faulty' | 'unreachable' | 'absent' | 'copied' | 'cloned' | 'renewed' | 'files' | 'oauth' | 'variables'
+  | 'inherited' | 'faulty' | 'unreachable' | 'absent' | 'copied' | 'cloned' | 'renewed' | 'files' | 'oauth' | 'variables' | 'series'
 
-const OTHERS: Partial<Record<Scenario, () => Array<FakeCollection>>> = { inherited, faulty, files: joining, oauth: authorized, variables: crowded }
+const OTHERS: Partial<Record<Scenario, (options: URLSearchParams) => Array<FakeCollection>>> = { inherited, faulty, files: joining, oauth: authorized, variables: crowded, series: seriesCollections }
 
 /** Commande que personne n'appelle encore : un refus visible, jamais un succès muet. */
 export const unavailable = () => Promise.reject(failure('fake.unavailable'))
 
 const BROKEN = 'info:\n  name: Exporter les clients\n  type: http\nhttp:\n  method: GET\n  url: "{{host}}/clients/export\n  auth: inherit\n'
 
-function openedCollections(scenario: Scenario, proxy: string | null): Array<FakeCollection> {
+function openedCollections(scenario: Scenario, options: URLSearchParams): Array<FakeCollection> {
+  const proxy = options.get('proxy')
   if (scenario === 'first') return []
   if (scenario === 'tree') return [hugeCollection()]
-  const list = (OTHERS[scenario] ?? collections)()
-  if (proxy) throughProxy(list, proxy)
+  const list = (OTHERS[scenario] ?? collections)(options)
+  if (proxy) throughProxy(list, proxy, options.get('account'))
   list[0]!.state = STATES[scenario] ?? list[0]!.state
   // Du YAML correct, mais pas la forme attendue : `headers: oops`.
   if (scenario === 'misshapen') {
@@ -45,6 +47,8 @@ export class Core {
   readonly world: World
   readonly sending = new Map<SendId, () => void>()
   readonly cancelled = new Set<SendId>()
+  /** Envois et séries qui attendent des valeurs `{{?…}}`. */
+  readonly asked = new Map<SendId, (values: Array<string> | null) => void>()
   readonly responses = new Map<string, Answer>()
   readonly views = new Map<string, View>()
   readonly tokens = new Tokens(this)
@@ -57,7 +61,7 @@ export class Core {
     this.speed = Number(options.get('speed') ?? 1)
     const values = vault()
     if (['missing', 'renewed'].includes(this.scenario)) values.delete(secretKey('boutique', 'environments/Recette.yml', 'jeton'))
-    this.world = new World(openedCollections(this.scenario, options.get('proxy')), values)
+    this.world = new World(openedCollections(this.scenario, options), values)
     const [manual, script] = [options.get('manual'), options.get('script')]
     this.settings = {
       language: 'system',

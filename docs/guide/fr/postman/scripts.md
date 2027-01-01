@@ -38,7 +38,7 @@ Un script reste aussi en commentaire quand son JavaScript ne se lit pas, ou quan
 | `pm.collectionVariables.get(name)`, `.set`, `.unset`, `.has`, `.clear`, `.toObject`, `.toJSON`, `.replaceIn` | `bru.getCollectionVar` et semblables |
 | `pm.globals.get(name)`, `.set`, `.unset`, `.has`, `.clear`, `.toObject`, `.toJSON`, `.replaceIn` | `bru.getGlobalEnvVar` et semblables |
 | `pm.variables.get(name)`, `.set`, `.unset`, `.has`, `.clear`, `.toObject`, `.toJSON`, `.replaceIn` | La valeur la plus proche ; `.set` écrit `bru.setVar` |
-| `pm.iterationData.get(name)`, `.has`, `.unset`, `.toObject`, `.toJSON` | `bru.runner.iterationData`, vide sans exécution de collection |
+| `pm.iterationData.get(name)`, `.has`, `.unset`, `.toObject`, `.toJSON` | `bru.runner.iterationData`, vide quand vous envoyez une seule requête |
 | `pm.request.url`, `pm.request.method`, `pm.request.body.raw` | `req`. On peut aussi leur donner une valeur avant la requête |
 | `pm.request.url.toString()`, `.getHost`, `.getPath`, `.getQueryString` | `req.getUrl`, `req.getHost` et semblables |
 | `pm.request.url.query`, `pm.request.url.query.add(item)`, `.append`, `.prepend`, `.insert`, `.insertAfter`, `.upsert`, `.remove`, `.clear`, `.populate`, `.repopulate`, `.assimilate`, `.get`, `.has`, `.one`, `.all`, `.count`, `.idx`, `.indexOf`, `.each`, `.map`, `.filter`, `.find`, `.reduce`, `.toObject`, `.toJSON`, `.toString` | Une petite fonction ajoutée au script, qui lit et récrit l’adresse |
@@ -50,7 +50,7 @@ Un script reste aussi en commentaire quand son JavaScript ne se lit pas, ou quan
 | `pm.sendRequest(request, callback)` | `bru.sendRequest`. Comme dans Postman, 4xx et 5xx ne sont pas des erreurs. Les champs de fichier ne sont pas pris en charge |
 | `pm.test(name, fn)`, `pm.expect(value)` | `test`, `expect`. Un test avec `done` l’attend |
 | `pm.info.requestName`, `.requestId`, `.eventName`, `.iteration`, `.iterationCount` | `req.getName`, ou la valeur elle-même |
-| `pm.execution.skipRequest()`, `.setNextRequest(name)` | `bru.runner`. `.setNextRequest` n’a pas encore d’effet |
+| `pm.execution.skipRequest()`, `.setNextRequest(name)` | `bru.runner`. `.setNextRequest` attend un nom, pas un identifiant |
 | `pm.execution.runRequest(id)` | `bru.runRequest`, mais il faut remplacer l’identifiant : voir plus bas |
 | `pm.vault.get(name)`, `.set`, `.unset` | `bru.getSecretVar('vault_…')` et semblables |
 | `pm.visualizer.set(template, data)`, `.clear()` | `bru.visualize`. **Ouvrir la page** la montre |
@@ -82,7 +82,7 @@ Elles marchent aussi avec `.not`, et écrites `pm.expect(pm.response).to…`.
 | `postman.setEnvironmentVariable(name, value)`, `.getEnvironmentVariable`, `.clearEnvironmentVariable`, `.clearEnvironmentVariables` | Variables de l’environnement |
 | `postman.setGlobalVariable(name, value)`, `.getGlobalVariable`, `.clearGlobalVariable`, `.clearGlobalVariables` | Variables globales |
 | `postman.getResponseHeader(name)`, `.getResponseCookie(name)` | En-tête ou cookie reçu |
-| `postman.setNextRequest(name)` | Pas encore d’effet |
+| `postman.setNextRequest(name)` | La requête suivante d’une exécution, par son nom |
 
 <!-- names: postman-older -->
 

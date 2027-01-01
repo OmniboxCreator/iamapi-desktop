@@ -67,6 +67,7 @@ impl Context {
             execution_mode: mode,
             raw_response: false,
             assertion_results: Vec::new(),
+            iteration: None,
             iteration_data: None,
             name: self
                 .request
@@ -193,7 +194,6 @@ pub(super) fn modify(
     authored: &Authored,
 ) -> Result<()> {
     request.raw_response |= changes.raw_response;
-    request.iteration_data = changes.iteration_data;
     let is_moved = changes.url.is_some() || changes.method.is_some();
     context
         .touched

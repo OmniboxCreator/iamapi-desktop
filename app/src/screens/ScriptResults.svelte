@@ -6,13 +6,16 @@
   import { t } from '../lib/i18n.svelte'
   import { useWorkspace } from '../lib/state/context'
 
-  let { exchange }: { exchange: Exchange } = $props()
+  /** `isAlone` : hors des onglets d'une réponse. */
+  type Props = { exchange: Pick<Exchange, 'checks' | 'journal' | 'page' | 'response'>; isAlone?: boolean }
+  let { exchange, isAlone = false }: Props = $props()
   const ws = useWorkspace()
   const { checks, journal } = $derived(exchange)
   const open = () => ws.attempt(ws.api.responseOpenPage({ response: exchange.response }))
 </script>
 
-<div class="scroll" id="response-panel" role="tabpanel" aria-labelledby="response-checks" tabindex="0">
+<!-- svelte-ignore a11y_no_noninteractive_tabindex (défile au clavier) -->
+<div class="scroll" id={isAlone ? undefined : 'response-panel'} role={isAlone ? 'region' : 'tabpanel'} aria-label={isAlone ? t('ui.scripts.results') : undefined} aria-labelledby={isAlone ? undefined : 'response-checks'} tabindex="0">
   {#if exchange.page}
     <Banner icon="none">
       {t('ui.scripts.page')}

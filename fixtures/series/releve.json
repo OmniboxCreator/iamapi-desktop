@@ -1,0 +1,116 @@
+{
+"tout": { "success": false, "entries": [
+  ["Connexion/Se connecter.yml",0,"passed",200,{"répond 200":true}],
+  ["Articles/Détail/Lire.yml",0,"passed",200,{"res.body.titre eq":true,"répond 200":true}],
+  ["Articles/Lister.yml",0,"passed",200,{"répond 200":true}],
+  ["Articles/Créer.yml",0,"passed",201,{"répond 201":true}],
+  ["Sauts/Sauter.yml",0,"skipped",null,{}],
+  ["Sauts/Enjambée.yml",0,"passed",500,{}],
+  ["Sauts/Par le nom.yml",0,"passed",200,{}],
+  ["Sauts/Recommencer.yml",0,"passed",200,{}],
+  ["Sauts/Recommencer.yml",0,"passed",200,{}],
+  ["Sauts/Recommencer.yml",0,"passed",200,{}],
+  ["Homonymes/Un/Arrivée.yml",0,"passed",200,{}],
+  ["Homonymes/Deux/Par le nom suivant.yml",0,"passed",200,{}],
+  ["Homonymes/Un/Arrivée.yml",0,"passed",200,{}],
+  ["Homonymes/Deux/Par le nom suivant.yml",0,"passed",200,{}],
+  ["Homonymes/Deux/Entre les deux.yml",0,"passed",200,{}],
+  ["Homonymes/Deux/Arrivée.yml",0,"passed",200,{}],
+  ["Homonymes/Trois/Par le chemin.yml",0,"passed",200,{}],
+  ["Homonymes/Trois/Arrivée.yml",0,"passed",200,{}],
+  ["Homonymes/Quatre/Arrivée.yml",0,"passed",200,{}],
+  ["Échecs/Test.yml",0,"failed",200,{"répond 201":false,"répond 200":true}],
+  ["Échecs/Vérification.yml",0,"failed",200,{"res.status eq":false}],
+  ["Échecs/Script.yml",0,"failed",null,{}],
+  ["Échecs/Introuvable.yml",0,"passed",404,{}],
+  ["Échecs/Injoignable.yml",0,"failed",null,{}],
+  ["Appels/Appeler.yml",0,"passed",200,{"l’appelée répond":true}],
+  ["Appels/Continuer.yml",0,"passed",200,{}],
+  ["Compteur/Compter.yml",0,"passed",200,{"variables de l’itération d’avant":true,"cookies de l’itération d’avant":true}],
+  ["Fin/Finir.yml",0,"passed",200,{}]
+] },
+"dossier": { "success": true, "entries": [
+  ["Connexion/Se connecter.yml",0,"passed",200,{"répond 200":true}],
+  ["Articles/Lister.yml",0,"passed",200,{"répond 200":true}],
+  ["Articles/Créer.yml",0,"passed",201,{"répond 201":true}]
+] },
+"dossier-seul": { "success": true, "entries": [
+  ["Connexion/Se connecter.yml",0,"passed",200,{"répond 200":true}],
+  ["Articles/Lister.yml",0,"passed",200,{"répond 200":true}],
+  ["Articles/Créer.yml",0,"passed",201,{"répond 201":true}]
+] },
+"requete": { "success": true, "entries": [
+  ["Échecs/Introuvable.yml",0,"passed",404,{}]
+] },
+"statut-en-echec": { "success": true, "entries": [
+  ["Échecs/Introuvable.yml",0,"passed",404,{}]
+] },
+"etiquettes": { "success": true, "entries": [
+  ["Connexion/Se connecter.yml",0,"passed",200,{"répond 200":true}],
+  ["Articles/Lister.yml",0,"passed",200,{"répond 200":true}]
+] },
+"etiquette-inconnue": { "success": true, "entries": [
+] },
+"avec-tests": { "success": false, "entries": [
+  ["Échecs/Test.yml",0,"failed",200,{"répond 201":false,"répond 200":true}],
+  ["Échecs/Vérification.yml",0,"failed",200,{"res.status eq":false}]
+] },
+"premier-echec": { "success": false, "entries": [
+  ["Échecs/Test.yml",0,"failed",200,{"répond 201":false,"répond 200":true}],
+  ["Échecs/Vérification.yml",0,"notRun",null,{}],
+  ["Échecs/Script.yml",0,"notRun",null,{}],
+  ["Échecs/Introuvable.yml",0,"notRun",null,{}],
+  ["Échecs/Injoignable.yml",0,"notRun",null,{}],
+  ["Échecs/Test.yml",1,"notRun",null,{}],
+  ["Échecs/Vérification.yml",1,"notRun",null,{}],
+  ["Échecs/Script.yml",1,"notRun",null,{}],
+  ["Échecs/Introuvable.yml",1,"notRun",null,{}],
+  ["Échecs/Injoignable.yml",1,"notRun",null,{}]
+] },
+"csv": { "success": false, "entries": [
+  ["Compteur/Compter.yml",0,"passed",200,{"variables de l’itération d’avant":true,"cookies de l’itération d’avant":true}],
+  ["Données/Chercher.yml",0,"passed",200,{"statut de la ligne":true,"type de la valeur":true,"nombre d’itérations":true}],
+  ["Données/Enregistrer.yml",0,"passed",201,{"répond 201":true}],
+  ["Compteur/Compter.yml",1,"passed",200,{"variables de l’itération d’avant":true,"cookies de l’itération d’avant":true}],
+  ["Données/Chercher.yml",1,"passed",200,{"statut de la ligne":true,"type de la valeur":true,"nombre d’itérations":true}],
+  ["Données/Enregistrer.yml",1,"failed",404,{"répond 201":false}],
+  ["Compteur/Compter.yml",2,"passed",200,{"variables de l’itération d’avant":true,"cookies de l’itération d’avant":true}],
+  ["Données/Chercher.yml",2,"passed",404,{"statut de la ligne":true,"type de la valeur":true,"nombre d’itérations":true}],
+  ["Données/Enregistrer.yml",2,"passed",201,{"répond 201":true}]
+] },
+"json": { "success": false, "entries": [
+  ["Compteur/Compter.yml",0,"passed",200,{"variables de l’itération d’avant":true,"cookies de l’itération d’avant":true}],
+  ["Données/Chercher.yml",0,"passed",200,{"statut de la ligne":true,"type de la valeur":true,"nombre d’itérations":true}],
+  ["Données/Enregistrer.yml",0,"passed",201,{"répond 201":true}],
+  ["Compteur/Compter.yml",1,"passed",200,{"variables de l’itération d’avant":true,"cookies de l’itération d’avant":true}],
+  ["Données/Chercher.yml",1,"passed",200,{"statut de la ligne":true,"type de la valeur":true,"nombre d’itérations":true}],
+  ["Données/Enregistrer.yml",1,"failed",404,{"répond 201":false}],
+  ["Compteur/Compter.yml",2,"passed",200,{"variables de l’itération d’avant":true,"cookies de l’itération d’avant":true}],
+  ["Données/Chercher.yml",2,"passed",404,{"statut de la ligne":true,"type de la valeur":true,"nombre d’itérations":true}],
+  ["Données/Enregistrer.yml",2,"passed",201,{"répond 201":true}]
+] },
+"de-front": { "success": false, "entries": [
+  ["Compteur/Compter.yml",0,"passed",200,{"variables de l’itération d’avant":true,"cookies de l’itération d’avant":true}],
+  ["Compteur/Compter.yml",1,"failed",200,{"variables de l’itération d’avant":false,"cookies de l’itération d’avant":true}],
+  ["Compteur/Compter.yml",2,"failed",200,{"variables de l’itération d’avant":false,"cookies de l’itération d’avant":true}]
+] },
+"iterations": { "success": true, "entries": [
+  ["Compteur/Compter.yml",0,"passed",200,{"variables de l’itération d’avant":true,"cookies de l’itération d’avant":true}],
+  ["Fin/Finir.yml",0,"passed",200,{}],
+  ["Compteur/Compter.yml",1,"passed",200,{"variables de l’itération d’avant":true,"cookies de l’itération d’avant":true}],
+  ["Fin/Finir.yml",1,"passed",200,{}],
+  ["Compteur/Compter.yml",2,"passed",200,{"variables de l’itération d’avant":true,"cookies de l’itération d’avant":true}],
+  ["Fin/Finir.yml",2,"passed",200,{}]
+] },
+"etape-inconnue": { "success": true, "entries": [
+  ["Perdu/Égarer.yml",0,"passed",200,{}],
+  ["Perdu/Ensuite.yml",0,"passed",200,{}],
+  ["Perdu/Égarer.yml",1,"passed",200,{}],
+  ["Perdu/Ensuite.yml",1,"passed",200,{}]
+] },
+"arret": { "success": true, "entries": [
+  ["Arrêt/Avant.yml",0,"passed",200,{}],
+  ["Arrêt/Arrêter.yml",0,"passed",200,{}],
+  ["Arrêt/Ensuite.yml",0,"notRun",null,{}]
+] }
+}
