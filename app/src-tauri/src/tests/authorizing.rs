@@ -427,10 +427,10 @@ fn the_browser_gives_its_agreement_and_the_request_leaves() {
     let mut sent = exchange.sent.iter();
     let hidden = sent.find(|header| header.name == "Authorization");
     assert_eq!(hidden.unwrap().value, "Bearer •••");
-    use Phase::{Authorize, Connect, Download, Send, Wait};
+    use Phase::{Authorize, Connect, Download, Send, Token, Wait};
     assert_eq!(
         phases(&bench, &send),
-        [Authorize, Connect, Send, Wait, Download]
+        [Authorize, Token, Connect, Send, Wait, Download]
     );
     // Gardé : le navigateur ne se rouvre pas.
     bench.send(&doc).unwrap();
@@ -522,4 +522,50 @@ fn a_faulty_configuration_is_told_at_its_field() {
     let other = bench.doc(&collection, "autre.yml");
     assert_eq!(bench.token(&other).state, TokenState::None);
     assert!(bench.fetch_token(&other, None, id()).is_err());
+}
+
+/// Ce que le formulaire écrit : l'`id_token` part, et l'expiration se règle par un renouvellement, à sa propre adresse, avec les
+/// paramètres ajoutés de chaque demande.
+#[test]
+fn the_settings_of_the_form_are_followed() {
+    let count = AtomicUsize::new(0);
+    let server = Server::new(move |request| match request.split(' ').nth(1).unwrap() {
+        "/api" => ok("", ""),
+        _ => {
+            let number = count.fetch_add(1, Ordering::SeqCst);
+            json(&format!(
+                "{{\"access_token\":\"acces-{number}\",\"id_token\":\"identite-{number}\",\"refresh_token\":\"suite-{number}\",\"expires_in\":0}}"
+            ))
+        }
+    });
+    let bench = Bench::new();
+    let collection = bench.open_with(&[("r.yml", &request("GET", &server.at("/api"), ""))]);
+    let doc = bench.doc(&collection, "r.yml");
+    bench.edit(&doc, |value| {
+        value["http"]["auth"] = serde_json::json!({
+            "type": "oauth2",
+            "flow": "client_credentials",
+            "accessTokenUrl": server.at("/jeton"),
+            "refreshTokenUrl": server.at("/suite"),
+            "credentials": { "clientId": "essais", "placement": "body" },
+            "tokenConfig": { "source": "id_token" },
+            "settings": { "autoFetchToken": true, "autoRefreshToken": true },
+            "additionalParameters": {
+                "accessTokenRequest": [{ "name": "audience", "value": "api", "placement": "body" }],
+                "refreshTokenRequest": [{ "name": "X-Suite", "value": "oui", "placement": "header" }],
+            },
+        });
+    });
+    bench.send(&doc).unwrap();
+    let asked = server.next();
+    assert!(asked.starts_with("POST /jeton "), "{asked}");
+    assert!(asked.contains("audience=api"), "{asked}");
+    assert_eq!(bearer(&server.next()), "identite-0");
+    bench.send(&doc).unwrap();
+    let renewed = server.next();
+    assert!(renewed.starts_with("POST /suite "), "{renewed}");
+    assert!(renewed.to_lowercase().contains("x-suite: oui"), "{renewed}");
+    assert!(renewed.contains("refresh_token=suite-0"), "{renewed}");
+    assert!(!renewed.contains("audience"), "{renewed}");
+    assert_eq!(bearer(&server.next()), "identite-1");
 }

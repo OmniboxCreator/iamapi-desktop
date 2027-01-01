@@ -1,0 +1,33 @@
+// In the repository of the collection. Needs the JUnit plugin, a Linux x64 agent with curl,
+// and a "Secret text" credential whose ID is api-key.
+pipeline {
+  agent any
+  environment {
+    VERSION = "0.5.0"
+    RELEASES = 'https://github.com/OmniboxCreator/iamapi-desktop/releases/download'
+    API_KEY = credentials('api-key')
+  }
+  stages {
+    stage('API') {
+      steps {
+        // Single quotes: the shell reads the secret, Groovy never does
+        sh '''
+          mkdir -p "$WORKSPACE_TMP"
+          cd "$WORKSPACE_TMP"
+          curl -fsSL --remote-name-all "$RELEASES/v$VERSION/iamapi-cli-$VERSION-linux-x64.tar.gz" "$RELEASES/v$VERSION/SHA256SUMS.txt"
+          sha256sum --check --ignore-missing SHA256SUMS.txt
+          tar -xzf "iamapi-cli-$VERSION-linux-x64.tar.gz"
+          PATH="$WORKSPACE_TMP:$PATH"
+          cd "$WORKSPACE"
+          iamapi-cli run . --env Staging --scripts --var apiKey="$API_KEY" \
+            --allow-host https://staging.shop.example --reporter-junit report.xml
+        '''
+      }
+    }
+  }
+  post {
+    always { // a failed run has a report too
+      junit 'report.xml'
+    }
+  }
+}

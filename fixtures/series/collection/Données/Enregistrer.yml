@@ -1,0 +1,19 @@
+info:
+  name: Enregistrer
+  type: http
+  seq: 2
+
+http:
+  method: POST
+  url: "{{serveur}}/personnes"
+  body:
+    type: json
+    data: |-
+      { "nom": "{{nom}}", "adresse": {{adresse}}, "note": "{{note}}" }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test('répond 201', () => expect(res.getStatus()).to.equal(201));

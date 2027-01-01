@@ -1,0 +1,20 @@
+# .github/workflows/api.yml, in the repository of the collection
+name: API
+on: push
+jobs:
+  api:
+    runs-on: ubuntu-24.04 # or windows-2025, with shell: bash below
+    steps:
+      - uses: actions/checkout@v5
+      # Downloads iamapi-cli, of the version after the @, checks its SHA-256 and adds it to the PATH
+      - uses: "OmniboxCreator/iamapi-desktop@v0.5.0"
+      - run: |
+          iamapi-cli run . --env Staging --scripts --var apiKey="$API_KEY" \
+            --allow-host https://staging.shop.example --reporter-junit report.xml
+        env:
+          API_KEY: ${{ secrets.API_KEY }}
+      - uses: actions/upload-artifact@v4
+        if: always() # a failed run has a report too
+        with:
+          name: api-report
+          path: report.xml

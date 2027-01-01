@@ -15,6 +15,7 @@ mod documents;
 mod fields;
 mod flights;
 mod gestures;
+mod given;
 mod host;
 mod identity;
 mod imports;
@@ -34,6 +35,7 @@ mod safe;
 mod sandbox;
 mod secrets;
 mod sending;
+mod series;
 mod shell;
 mod shown;
 #[cfg(test)]

@@ -164,9 +164,9 @@ fn an_unusable_file_is_named() {
     let absent = text(Code::StoreRead, [("path", "absent.js")]);
     let unusable = text(Code::CliOptionValue, [("name", "--with")]);
     let with = ["a.js", "--with", "mal.json"];
-    for (args, expected) in [(&["absent.js"][..], absent), (&with, unusable)] {
+    for (code, args, expected) in [(3, &["absent.js"][..], absent), (2, &with, unusable)] {
         let done = shown(&bench, args);
-        assert_eq!((done.code, done.errors), (2, expected + "\n"));
+        assert_eq!((done.code, done.errors), (code, expected + "\n"));
     }
 }
 

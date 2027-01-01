@@ -1,6 +1,6 @@
 // Gestes de l'utilisateur, appelés par les boutons, les menus et les raccourcis.
 
-import type { FileVariable, Missing, Origin, RelPath, Variable, VariableTarget } from '../api'
+import type { DocId, FileVariable, Missing, Origin, RelPath, Variable, VariableTarget } from '../api'
 import { failureOf } from '../api/failure'
 import { remarks } from '../exchange'
 import { focusAddress } from '../focus'
@@ -12,6 +12,7 @@ import { authKind } from './contexts.svelte'
 import { requestFile, type Workspace } from './workspace.svelte'
 import type { OpenDocument } from './documents.svelte'
 import type { Stored } from './held.svelte'
+import { launch, leaveEntry } from './series.svelte'
 import type { Recent } from './sends.svelte'
 
 // ---- Envoyer
@@ -22,6 +23,7 @@ export type SendOptions = { insecure?: boolean; allowMissing?: boolean }
 export async function send(ws: Workspace, { insecure = false, allowMissing = false }: SendOptions = {}, given?: OpenDocument) {
   // Juste après un changement d'onglet, le document se lit encore.
   const doc = given ?? (await ws.loadActive())
+  if (doc && (doc.kind === 'folder' || doc.kind === 'collection')) return launch(ws, doc)
   if (doc && doc.kind !== 'request') return ws.say('ui.send.not_request')
   const lost = doc && !ws.sends.of(doc.id).current ? await ws.settle(doc.id) : null
   if (!doc || !lost) return
@@ -98,7 +100,13 @@ export function sendLabel(ws: Workspace): string {
   return ws.look.icon === 'production' ? t('ui.send.to_production') : t('ui.send.to', { environment: ws.environmentName })
 }
 
-export const cancelSend = (ws: Workspace) => (ws.doc ? ws.cancel(ws.doc.id) : Promise.resolve())
+/** Le détail d'une requête de la série se referme d'abord : un second appui arrête la série. */
+export async function cancelSend(ws: Workspace) {
+  if (!ws.doc) return
+  const { run } = ws.series.of(ws.doc.id)
+  if (run?.viewed && ws.requestTab === 'run') await leaveEntry(run)
+  else await ws.cancel(ws.doc.id)
+}
 
 // ---- Environnement et variables
 
@@ -259,6 +267,12 @@ export async function reopen(ws: Workspace, { doc, collection, path, exchange }:
   if (!opened) return
   ws.sends.view(opened.id, exchange)
   void ws.attempt(ws.api.responseReopen({ response: exchange.response, doc: opened.id }))
+}
+
+export function clearResponse(ws: Workspace, doc: DocId) {
+  const response = ws.sends.clear(doc)
+  if (response) void ws.attempt(ws.api.responseClear({ response }))
+  ws.say('ui.response.cleared')
 }
 
 export async function clearRecent(ws: Workspace) {

@@ -1,0 +1,9 @@
+info:
+  name: Articles
+  type: folder
+  seq: 2
+  tags:
+    - catalogue
+
+request:
+  auth: inherit

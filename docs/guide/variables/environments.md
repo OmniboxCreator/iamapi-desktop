@@ -31,11 +31,11 @@ Each environment is a file in the `environments` folder of the collection. Its n
 
 ## Inherit from another environment
 
-With `extends`, an environment takes the variables of another one and changes only some of them. There is no form for it yet: use **Open the text** in the settings of the environment.
+An environment can take the variables of another one and change only some of them. Open it with **Edit**, and choose **Add a parent** under **Inherits from**. In the file, this is `extends`:
 
 <<< @/examples/shop/environments/Staging.yml
 
-Here, `currency` and `apiKey` come from `Local`. An inherited secret is the one of the parent: `apiKey` has here the value entered for `Local`. Declare it in `Staging` too to give it its own. Several parents can be listed: the last one wins over the others.
+Here, `currency` and `apiKey` come from `Local`. An inherited secret is the one of the parent: `apiKey` has here the value entered for `Local`. Declare it in `Staging` too to give it its own. There can be several parents: the last one wins over the others. The arrow moves one up.
 
 If the parent does not exist, or if two environments extend each other, IamApi says so and sends nothing.
 

@@ -35,11 +35,22 @@ pub struct Desk {
     pub copied: Mutex<Vec<(String, bool)>>,
     pub questions: Mutex<Vec<String>>,
     pub accepts: Mutex<bool>,
-    /// Ce qui change sur le disque pendant que l'utilisateur lit la prochaine question.
+    /// Ce qui change pendant que l'utilisateur lit la prochaine question, ou choisit où enregistrer.
     pub meanwhile: Mutex<Option<Box<dyn FnOnce() + Send>>>,
     pub dressed: Mutex<Vec<Settings>>,
     /// Corbeille d'essai, dans le dossier temporaire. `None` : ce disque n'en a pas.
     pub bin: Mutex<Option<PathBuf>>,
+}
+
+impl Desk {
+    /// Un dialogue est ouvert.
+    fn wait(&self) {
+        // Rendu avant de jouer : ce changement peut en préparer un autre pour la question suivante.
+        let change = self.meanwhile.lock().unwrap().take();
+        if let Some(change) = change {
+            change();
+        }
+    }
 }
 
 impl Host for Arc<Desk> {
@@ -51,6 +62,7 @@ impl Host for Arc<Desk> {
     }
     fn save_as(&self, _: &str, name: &str) -> Option<PathBuf> {
         self.names.lock().unwrap().push(name.to_owned());
+        self.wait();
         self.saves.lock().unwrap().pop_front()
     }
     fn preview(&self, response: &ResponseId, _: &str, _: bool) -> bool {
@@ -70,9 +82,7 @@ impl Host for Arc<Desk> {
     }
     fn confirm(&self, question: &str, _: &str, _: &str) -> bool {
         self.questions.lock().unwrap().push(question.to_owned());
-        if let Some(change) = self.meanwhile.lock().unwrap().take() {
-            change();
-        }
+        self.wait();
         *self.accepts.lock().unwrap()
     }
     fn trash(&self, place: &Path) -> io::Result<()> {

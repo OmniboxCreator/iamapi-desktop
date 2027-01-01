@@ -100,8 +100,13 @@ async fn a_proxy_that_answered_then_closed_is_never_replaced() {
         let first = answering_once(answer).await;
         let list = format!("PROXY proxy.test:{first}; PROXY proxy.test:{second}; DIRECT");
         let (address, _seen) = serving(&always(&list)).await;
-        let proxy = Proxy::Script(address);
-        let error = bench.failure(&Resolved { proxy, ..request }).await;
+        let mut request = Resolved {
+            proxy: Proxy::Script(address),
+            ..request
+        };
+        let accepted = format!("http://proxy.test:{first}");
+        request.settings.allowed_sessions.push(accepted);
+        let error = bench.failure(&request).await;
         let expected = format!("net.proxy_unreachable host=proxy.test port={first}");
         assert_eq!(error.to_string(), expected);
         assert!(asked.try_recv().is_err());

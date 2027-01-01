@@ -2,15 +2,16 @@
 //! `require` cherche dans le dossier de ce fichier, si c'est celui d'une collection.
 
 use crate::args::ScriptOptions;
-use crate::command::{FAILED, MAX_REDIRECTS, RECEIVED, TIMEOUT};
+use crate::command::{MAX_REDIRECTS, TIMEOUT};
 use crate::console::Console;
+use crate::exit::{self, FAILED, PASSED};
 use crate::signals::stopped;
 use iamapi_core::error::{Code, Error, Result};
 use iamapi_core::net::{Client, ClientOptions};
 use iamapi_core::request::{Defaults, Proxy};
 use iamapi_core::script::{
-    Change, Content, DEFAULT_TIMEOUT, Failure, Host, Incoming, Job, Origin, Outcome, Outgoing, Ran,
-    Request, Response, Runner, Scope, Script, Variable,
+    Change, Content, DEFAULT_TIMEOUT, Failure, Frame, Host, Incoming, Job, Origin, Outcome,
+    Outgoing, Ran, Request, Response, Runner, Scope, Script, Variable,
 };
 use iamapi_core::store::RelPath;
 use iamapi_core::vault::Secret;
@@ -40,14 +41,14 @@ pub fn run(options: &ScriptOptions, console: &Console) -> u8 {
         Ok(job) => job,
         Err(error) => {
             console.tell(&error);
-            return crate::MISUSED;
+            return exit::of(error.code);
         }
     };
     match play(&job) {
         Ok(outcome) => report(&outcome, console),
         Err(error) => {
             console.tell(&error);
-            FAILED
+            exit::of(error.code)
         }
     }
 }
@@ -198,10 +199,17 @@ fn report(outcome: &Outcome, console: &Console) -> u8 {
             let _ = writeln!(output, "{}", console.clean(line));
         }
     }
+    notices(outcome, console);
     results(outcome, console)
 }
 
 pub fn trace(outcome: &Outcome, console: &Console) {
+    journal(outcome, console);
+    results(outcome, console);
+}
+
+/// Ce que le script écrit, et ce qu'il faut savoir de lui, tests et erreurs exceptés.
+pub fn journal(outcome: &Outcome, console: &Console) {
     for line in &outcome.journal {
         if line.level == iamapi_core::script::Level::Table {
             for row in console.masked(&line.text).lines() {
@@ -211,10 +219,10 @@ pub fn trace(outcome: &Outcome, console: &Console) {
             console.say(&line.text);
         }
     }
-    results(outcome, console);
+    notices(outcome, console);
 }
 
-fn results(outcome: &Outcome, console: &Console) -> u8 {
+fn notices(outcome: &Outcome, console: &Console) {
     if outcome
         .page
         .as_ref()
@@ -225,6 +233,9 @@ fn results(outcome: &Outcome, console: &Console) -> u8 {
     for notice in &outcome.notices {
         console.tell(notice);
     }
+}
+
+fn results(outcome: &Outcome, console: &Console) -> u8 {
     for test in &outcome.tests {
         match &test.failure {
             None => console.say(&format!("✓ {}", test.name)),
@@ -236,10 +247,18 @@ fn results(outcome: &Outcome, console: &Console) -> u8 {
     }
     let failures = outcome.rejections.iter().chain(&outcome.failure);
     failures.for_each(|failure| explain(failure, console));
-    if outcome.has_failed() {
-        FAILED
-    } else {
-        RECEIVED
+    if outcome.has_failed() { FAILED } else { PASSED }
+}
+
+/// Un échec sur une ligne, pour un bilan : ce que dit l'exception, et où.
+pub fn reason(failure: &Failure, console: &Console) -> String {
+    let text = match failure.message.is_empty() {
+        true => console.text(&failure.error),
+        false => failure.message.clone(),
+    };
+    match failure.trace.first() {
+        Some(Frame { file, line, column }) => format!("{text} ({file}:{line}:{column})"),
+        None => text,
     }
 }
 

@@ -1,0 +1,5 @@
+nom,age,type,statut,adresse,note
+Ada,036,string,200,"{""ville"":""Lyon""}","un, deux"
+
+Linus,55,string,200,"{""ville"":""Nantes""}",{{serveur}}
+Personne,1,string,404,{},

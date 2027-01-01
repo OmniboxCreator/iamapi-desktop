@@ -7,6 +7,7 @@ import re
 import subprocess
 import sys
 import urllib.request
+from checksums import release_files
 from manifests import manifests
 
 root = Path(__file__).resolve().parents[1]
@@ -26,15 +27,15 @@ with urllib.request.urlopen(f"https://api.github.com/repos/{repo}/releases/tags/
 if release["draft"] or release["tag_name"] != tag:
     parser.error("Publish the matching release first")
 assets = {asset["name"]: asset for asset in release["assets"]}
-names = [name, *(f"IamApi-{version}-linux-x64.{ext}" for ext in ["deb", "tar.gz"])]
+names = release_files(version)
 if args.tested_exe.name != name:
-    parser.error(f"Expected {name} alongside both tested Linux packages")
+    parser.error(f"Expected {name} alongside the other tested files: {', '.join(names[1:])}")
 with urllib.request.urlopen(f"{base}/download/{tag}/SHA256SUMS.txt", timeout=30) as response:
     raw = response.read(4096)
     if assets["SHA256SUMS.txt"]["digest"] != "sha256:" + hashlib.sha256(raw).hexdigest():
         parser.error("GitHub checksum file digest mismatch")
     lines = [line.split() for line in raw.decode().splitlines()]
-    if len(lines) != len(names) or any(len(row) != 2 for row in lines):
+    if b"\r" in raw or len(lines) != len(names) or any(len(row) != 2 for row in lines):
         parser.error("Unexpected checksum format")
     sums = {file: sha for sha, file in lines}
 for file in names:

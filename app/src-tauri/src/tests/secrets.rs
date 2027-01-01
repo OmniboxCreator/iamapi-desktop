@@ -742,3 +742,29 @@ fn a_copied_secret_stays_out_of_the_history() {
         .collect();
     assert_eq!(hidden, [false, true, true, true, true, false]);
 }
+
+/// Tapé pour un proxy, son mot de passe ne part pas chez un autre : une fenêtre compromise changerait l'hôte sans le connaître.
+#[test]
+fn the_proxy_password_does_not_follow_a_new_address() {
+    let at = |host: &str, username: &str| Settings {
+        proxy: ProxySettings {
+            mode: ProxyMode::Manual,
+            host: host.to_owned(),
+            username: username.to_owned(),
+            ..ProxySettings::default()
+        },
+        ..Settings::default()
+    };
+    let bench = Bench::new();
+    let save = |settings, password: Option<&str>| {
+        let saved = bench
+            .shell
+            .settings_save(settings, password.map(str::to_owned));
+        saved.unwrap().proxy.has_password
+    };
+    assert!(save(at("proxy.test", "ada"), Some("sentinelle-proxy")));
+    assert!(save(at("PROXY.test ", "bob"), None), "le même proxy");
+    assert!(!save(at("pirate.test", "bob"), None));
+    assert!(!bench.shell.holds_secret("sentinelle-proxy"));
+    assert!(!save(at("proxy.test", "ada"), None), "revenu, il se retape");
+}

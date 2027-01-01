@@ -33,11 +33,11 @@ Some servers ask you to present a certificate. Under **Settings → Certificates
 
 **Server** accepts a name, `*` and a port: `api.example.com`, `*.internal:8443`. The passphrase goes to [the vault](/vault/vault).
 
-A collection or an environment can also declare certificates, in its file. They come before those of the settings:
+A collection or an environment can have its own, shared by the whole team. Open the collection or the environment with **Edit**, then **Settings**, and choose **Add a client certificate**. They come before those of the IamApi settings, and are written in the file:
 
 <<< @/examples/network/certificates.yml
 
-A certificate outside the collection folder needs your agreement once.
+Keep the key out of Git, or protected by a passphrase. A certificate outside the folder of the collection asks for your agreement once. Choosing it with **Choose…** gives it.
 
 ## Limits
 

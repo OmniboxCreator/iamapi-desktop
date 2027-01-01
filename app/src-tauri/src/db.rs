@@ -15,10 +15,11 @@
 use crate::api::{CollectionId, Content, DocId, DocKind, Failure};
 use crate::gestures::Begun;
 use crate::shell::hold;
+use iamapi_core::run::{SCRIPTS, TOKEN};
 use rusqlite::types::Value;
 use rusqlite::{Connection, ErrorCode, OptionalExtension, Row, params_from_iter};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -110,6 +111,8 @@ pub struct Choices {
     pub allowed_proxies: Vec<String>,
     /// `schéma://hôte` auxquels la session ouverte sur ce poste peut s'authentifier.
     pub allowed_sessions: Vec<String>,
+    /// Serveurs où peut aller le jeton OAuth 2.0.
+    pub allowed_token_servers: Vec<String>,
     /// Serveurs où les scripts de la collection peuvent parler : ils lisent ses secrets, et les envoient où ils veulent parmi ceux-là.
     pub allowed_script_servers: Vec<String>,
     /// Profils AWS de ce poste, et `schéma://hôte:port` pour lequel chacun peut signer.
@@ -131,10 +134,23 @@ pub struct Choices {
 }
 
 impl Choices {
-    /// La session ouverte, les profils, les certificats et ce que lisent les scripts sont à la personne : un dossier reconnu à son seul identifiant les redemande.
+    /// Serveurs acceptés pour ce qui n'a pas de nom au coffre, par portée de [`iamapi_core::run::Delivery`].
+    pub fn unnamed_servers(&self) -> HashMap<&'static str, Vec<String>> {
+        HashMap::from([
+            (SCRIPTS, self.allowed_script_servers.clone()),
+            (TOKEN, self.allowed_token_servers.clone()),
+        ])
+    }
+
+    /// Ce qui est à la personne, et que le premier dossier venu obtiendrait avec l'identifiant écrit dans le dépôt : un dossier reconnu à
+    /// lui seul redemande tout.
     pub fn forget_personal(&mut self) {
         self.allowed_sessions.clear();
         self.allowed_script_servers.clear();
+        self.allowed_token_servers.clear();
+        self.allowed_files.clear();
+        self.allowed_proxies.clear();
+        self.unchecked.clear();
         self.allowed_profiles.clear();
         self.allowed_certificates.clear();
     }

@@ -4,7 +4,7 @@ import type { Commands, EnvironmentFile, FileVariable, ParentFile } from '../ind
 import { placeOf, readAt } from '../../places'
 import { MASK } from '../../template'
 import { asSecret, employedAt, secretsNamed, withText } from '../../variables'
-import type { DocId, Exchange, Failure, Header, Phase, SendId, Write } from '../types'
+import type { AllowedServer, DocId, Exchange, Failure, Header, Phase, SendId, Write } from '../types'
 import { type Core, unavailable } from './core'
 import { type FakeCollection, type Item, secretKey } from './data'
 import { nameOf } from './documents'
@@ -19,9 +19,9 @@ import { jsonFault } from './json'
 import { failure, indentJson } from './text'
 
 const PHASES: Array<Phase> = ['dns', 'connect', 'tls', 'send', 'wait', 'download']
-const SAFE = ['GET', 'HEAD', 'OPTIONS']
-const HAS_HOST = /^https?:\/\/[^/]/
-const NO_HOST = failure('request.url_host', {}, '/http/url')
+export const SAFE = ['GET', 'HEAD', 'OPTIONS']
+export const HAS_HOST = /^https?:\/\/[^/]/
+export const NO_HOST = failure('request.url_host', {}, '/http/url')
 const sleep = (ms: number) => new Promise<void>((done) => setTimeout(done, ms))
 
 export const writeClipboard = async (text: string) => navigator.clipboard.writeText(text).catch(() => Promise.reject(failure('ui.clipboard')))
@@ -109,7 +109,7 @@ export const variableCommands = (core: Core) =>
 
 const ownerOf = ({ collection, id }: Open) => collection?.id ?? id
 /** Ce que la résolution doit savoir hors des fichiers de la collection. */
-const factsOf = ({ world, options, settings }: Core, open: Open): Facts => ({
+export const factsOf = ({ world, options, settings }: Core, open: Open): Facts => ({
   sizeOf: (path, field) => world.disk.size(open.collection?.root ?? '', ownerOf(open), path, options.has('vague') ? null : field),
   isAllowed: (proxy) => open.collection?.proxies.has(proxy) ?? false,
   isByScript: settings.proxy.mode === 'script',
@@ -184,11 +184,18 @@ export const previewCommands = (core: Core) =>
       core.world.emit({ type: 'collectionChanged', collection: core.world.describe(core.world.collection(collection)) })
       core.world.emit({ type: 'variablesChanged', collection })
     },
-    async secretServers({ collection }) { return serversOf(core, collection) },
+    async secretServers({ collection }) {
+      core.world.needVault(core.world.collection(collection))
+      return serversOf(core, collection)
+    },
     async serverRevoke({ collection, rank, shown }) {
-      const rows = serversOf(core, collection)
-      if (JSON.stringify(rows[rank]) !== JSON.stringify(shown)) throw failure('ui.doc_stale')
-      core.world.servers.set(collection, rows.filter((_, at) => at !== rank))
+      const row = serversOf(core, collection)[rank]
+      if (JSON.stringify(row) !== JSON.stringify(shown)) throw failure('ui.doc_stale')
+      const { scope, name, server } = shown
+      if (scope === 'proxy') core.world.collection(collection).proxies.delete(server)
+      else if (scope === 'unchecked') uncheckedIn(core, collection, name).forEach((open) => open.unchecked.delete(server))
+      else core.world.servers.set(collection, keptOf(core, collection).filter((one) => JSON.stringify(one) !== JSON.stringify(shown)))
+      core.world.emit({ type: 'variablesChanged', collection })
     },
     async filesForget({ collection, file }) {
       core.world.disk.forget(collection, file)
@@ -249,9 +256,19 @@ async function phases(core: Core, send: SendId, durations: Array<number>, addres
   }
 }
 
-const serversOf = (core: Core, collection: string) => core.world.servers.get(collection) ?? [
+const keptOf = (core: Core, collection: string) => core.world.servers.get(collection) ?? [
   { scope: 'scripts', name: '', server: 'https://connexion.boutique.example' },
+  { scope: 'session', name: '', server: 'https://intranet.boutique.example' },
+  { scope: 'profile', name: 'facturation', server: 'https://s3.eu-west-3.amazonaws.com' },
   { scope: 'collection', name: 'jeton', server: 'https://api.boutique.example' },
+]
+/** Documents ouverts de ce fichier : le faux cœur ne garde ce choix qu'avec eux. */
+const uncheckedIn = (core: Core, collection: string, path: string | null = null) =>
+  [...core.world.open.values()].filter((open) => open.collection?.id === collection && open.unchecked.size && (path === null || core.world.pathOf(open) === path))
+const serversOf = (core: Core, collection: string): Array<AllowedServer> => [
+  ...[...core.world.collection(collection).proxies].map((server) => ({ scope: 'proxy', name: '', server })),
+  ...uncheckedIn(core, collection).flatMap((open) => [...open.unchecked].map((server) => ({ scope: 'unchecked', name: core.world.pathOf(open) ?? '', server }))),
+  ...keptOf(core, collection),
 ]
 
 export const sendCommands = (core: Core) =>
@@ -282,35 +299,33 @@ export const sendCommands = (core: Core) =>
       const work = core.tokens.need(open, send, sentAt).then(() => phases(core, send, given.phases, masked.address, isInsecure))
       await core.cancellable(send, work)
       core.jars.receive(open.collection?.id ?? null, masked.address.replace(/^\w+:\/\//, '').split(/[/?#]/)[0]!)
-      const id = core.nextId('reponse')
-      core.responses.set(id, given)
       if (collection && scripts && core.options.has('checks')) {
         core.world.session.set(collection.id, [{ name: 'ticket', value: 'AQIC5w' }, { name: 'accessToken', secret: true }])
         core.world.emit({ type: 'variablesChanged', collection: collection.id })
       }
-      return {
-        ...exchange(id, masked, given, active, sentAt, isInsecure && core.scenario === 'certificate'),
-        ...route(core, masked),
-        page: scripts && core.options.has('checks'),
-        journal: scripts && core.options.has('checks') ? [
+      const hasResults = scripts && core.options.has('checks')
+      return answered(core, { sent: masked, given, environment: active, sentAt, isInsecure: isInsecure && core.scenario === 'certificate' }, {
+        page: hasResults,
+        journal: hasResults ? [
           { level: 'log', text: 'jeton demandé' },
           { level: 'warn', text: 'il expire bientôt' },
           { level: 'table', text: 'Clients\nid | nom\n1 | <img src=x>' },
         ] : [],
-        checks: scripts && core.options.has('checks') ? [
+        checks: hasResults ? [
           { name: 'res.status', failure: null },
-          { name: 'res.body.id', failure: 'AssertionError: expected 42 to equal 7\nclient.yml:2:4' },
+          { name: 'res.body.id', failure: 'AssertionError: expected 42 to equal 7\nScript du dossier\n    Clients/folder.yml:2:10\n    Clients/folder.yml:6:3\n     1 | function controler(client) {\n     2 |   expect(client.id).to.equal(7)\n     3 | }' },
         ] : [],
-        proxySetAside: core.settings.proxy.mode === 'manual' && isThisMachine(masked.address),
-      }
+      })
     },
     async sendCancel({ send }) {
       const stop = core.sending.get(send)
       if (stop) stop()
       else core.cancelled.add(send)
     },
-    // Ici, aucun script n'en appelle une autre.
-    async sendAnswer() {},
+    async sendAnswer({ send, values }) {
+      core.asked.get(send)?.(values)
+      core.asked.delete(send)
+    },
   }) satisfies Partial<Commands>
 
 // ---- Lire une réponse
@@ -366,6 +381,14 @@ function route({ options }: Core, { proxy, proxyByScript }: ReturnType<typeof pr
   if (!proxyByScript) return { proxy: proxy?.address ?? null, proxySource: proxy && 'chosen', scriptSkipped: null }
   if (options.has('skipped')) return { proxy: null, proxySource: null, scriptSkipped: failure('net.proxy_script_unread', { place: 'pac.interne.example' }) }
   return { proxy: 'proxy.interne.example:3128', proxySource: 'script', scriptSkipped: null }
+}
+
+type Answered = { sent: ReturnType<typeof preview>; given: Answer; environment: Exchange['environment']; sentAt: number; isInsecure?: boolean }
+/** Range cette réponse, et rend ce que l'écran en montre. */
+export function answered(core: Core, { sent, given, environment, sentAt, isInsecure = false }: Answered, results: Pick<Exchange, 'checks' | 'journal' | 'page'>): Exchange {
+  const id = core.nextId('reponse')
+  core.responses.set(id, given)
+  return { ...exchange(id, sent, given, environment, sentAt, isInsecure), ...route(core, sent), ...results, proxySetAside: core.settings.proxy.mode === 'manual' && isThisMachine(sent.address) }
 }
 
 function exchange(id: string, sent: ReturnType<typeof preview>, given: Answer, environment: Exchange['environment'], sentAt: number, isInsecure: boolean): Omit<Exchange, 'proxy' | 'proxySource' | 'scriptSkipped' | 'proxySetAside' | 'checks' | 'journal' | 'page'> {

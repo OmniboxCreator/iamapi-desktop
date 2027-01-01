@@ -20,7 +20,7 @@ Une seconde case, **Autoriser aussi la lecture des fichiers JS, CJS et JSON de c
 
 ## Accepter chaque serveur
 
-La première fois qu’un script contacte un serveur, IamApi montre l’adresse et demande. La même question vient pour la requête elle-même quand un script l’a préparée après avoir lu un secret. Un seul refus arrête tout l’envoi.
+La première fois qu’un script contacte un serveur, IamApi montre l’adresse et demande. La même question vient pour la requête elle-même quand un script l’a préparée après avoir lu un secret, la réponse à une requête qu’il a envoyée, ou ce que répond votre poste ou votre réseau. Un seul refus arrête tout l’envoi.
 
 Ces accords sont gardés avec la collection, sur votre poste. [Les revoir ou les retirer](/fr/vault/servers#revoir-et-retirer).
 
@@ -32,15 +32,19 @@ Dans tout environnement, un script qui change un secret du coffre demande d’ab
 
 1. **Avant la requête** : la collection, puis les dossiers, puis la requête.
 2. La requête part.
-3. **Après la réponse** : la requête, puis les dossiers, puis la collection.
+3. **Après la réponse** : la requête, puis les dossiers, puis la collection. À chacun de ces niveaux, les [valeurs à garder](/fr/scripts/assertions#garder-une-valeur-sans-code) viennent juste après les scripts.
 4. Les [vérifications sans code](/fr/scripts/assertions).
 5. Les tests : la requête, puis les dossiers, puis la collection.
 
 Chaque script commence avec un moteur neuf : une `const` de l’un est inconnue du suivant. Pour passer une valeur, employez `bru.setVar`.
 
-Un projet peut garder partout l’ordre collection, dossiers, requête, comme dans Bruno, avec ceci dans `opencollection.yml` :
+Une collection peut garder partout l’ordre collection, dossiers, requête : dans son volet **Scripts**, mettez **Scripts d’après et tests** sur **De la collection à la requête**. Bruno lit le même réglage, dans `opencollection.yml` :
 
 <<< @/examples/sequential.yml
+
+## Jouer plusieurs requêtes
+
+Pour jouer un dossier ou une collection entière avec ses tests, voyez [Exécuter un dossier ou une collection](/fr/collections/run).
 
 ## Ce qui reste d’un envoi au suivant
 
@@ -48,7 +52,7 @@ Les valeurs écrites avec `bru.setVar`, `bru.setEnvVar` et semblables restent en
 
 ## Lire les résultats
 
-**Résultats** montre chaque test, réussi ou échoué, puis le **Journal des scripts** avec `console.log`. Une erreur donne le fichier, la ligne et le texte de cette ligne.
+**Résultats** montre chaque test, réussi ou échoué, puis le **Journal des scripts** avec `console.log`. Une erreur dit si le script est celui de la collection, d’un dossier ou de la requête, puis donne le fichier et la ligne de chaque appel, et le texte autour de la ligne fautive.
 
 Un script qui échoue avant la requête, ou un `test()` en échec à ce moment, arrête l’envoi. Un échec après la réponse marque seulement le résultat.
 

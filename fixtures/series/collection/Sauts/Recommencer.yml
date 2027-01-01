@@ -1,0 +1,17 @@
+info:
+  name: Recommencer
+  type: http
+  seq: 5
+
+http:
+  method: GET
+  url: "{{serveur}}/ok"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        const fois = (bru.getVar('fois') ?? 0) + 1;
+        bru.setVar('fois', fois);
+        if (fois < 3) bru.runner.setNextRequest('Recommencer');

@@ -488,7 +488,7 @@ proptest! {
 mod init {
     use super::*;
 
-    /// Relevé dans Bruno 4.4.0, à part son `.gitignore`.
+    /// Relevé dans Bruno 4.4.0, à part son `.gitignore`, qui écarte aussi ce qu'IamApi ne lit pas.
     #[test]
     fn a_new_collection_is_written_as_bruno_does() {
         let dir = tempfile::tempdir().unwrap();
@@ -505,7 +505,11 @@ mod init {
                 .map(|entry| entry.unwrap().file_name())
                 .collect();
             files.sort();
-            assert_eq!(files, ["iamapi.json", "opencollection.yml"]);
+            assert_eq!(files, [".gitignore", "iamapi.json", "opencollection.yml"]);
+            assert_eq!(
+                fs::read_to_string(root.join(".gitignore")).unwrap(),
+                ".env\n"
+            );
         }
         let text = fs::read_to_string(dir.path().join("vide/opencollection.yml")).unwrap();
         assert_eq!(
@@ -514,12 +518,13 @@ mod init {
         );
     }
 
-    /// Le dépôt d'un projet, par exemple. Rien de ce qui s'y trouve ne change, identité comprise.
+    /// Le dépôt d'un projet, par exemple. Rien de ce qui s'y trouve ne change, identité comprise : `.env` y est déjà hors de Git.
     #[test]
     fn an_existing_folder_keeps_what_it_contains() {
         let bench = Bench::with(&[
             ("README.md", "lu"),
             (".git/config", "x"),
+            (".gitignore", ".env\n"),
             (
                 "iamapi.json",
                 r#"{"id":"b7a0f3c4-52d1-4c7e-8f7b-9e21c4a7d655"}"#,

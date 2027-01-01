@@ -4,8 +4,10 @@
 use iamapi_core::error::{Code, Error, Result};
 use iamapi_core::net::origin_of;
 use iamapi_core::request::AllowedProfile;
-use std::ffi::OsString;
-use std::path::PathBuf;
+use iamapi_core::series::{Filter, MAX_ITERATIONS, MAX_LANES};
+use std::env::consts::EXE_SUFFIX;
+use std::ffi::{OsStr, OsString};
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 pub enum Command {
@@ -23,10 +25,30 @@ pub struct ScriptOptions {
     pub timeout: Option<Duration>,
 }
 
+/// Options de `iamapi run` qui n'attendent pas de valeur.
+const FLAGS: [&str; 12] = [
+    "-h",
+    "--help",
+    "--",
+    "--insecure",
+    "--scripts",
+    "--script-modules",
+    "--fail",
+    "-v",
+    "--tests-only",
+    "--no-subfolders",
+    "--bail",
+    "--reporter-details",
+];
+
+/// Entre deux requêtes d'une série, en millisecondes : une heure au plus, comme à l'écran.
+const MAX_DELAY: usize = 3_600_000;
+
 /// Pas de `Debug` : une variable donnée à la main peut être un secret.
 #[derive(Default)]
 pub struct Options {
-    pub file: PathBuf,
+    /// Une requête, ou ce qu'une série doit jouer.
+    pub files: Vec<PathBuf>,
     pub environment: Option<String>,
     pub globals: serde_json::Map<String, serde_json::Value>,
     pub dotenv: Vec<String>,
@@ -49,6 +71,111 @@ pub struct Options {
     pub output: Option<PathBuf>,
     pub fails_on_status: bool,
     pub is_verbose: bool,
+    pub series: Series,
+}
+
+/// Ce qui ne vaut que pour une série. Les noms sont ceux de Bruno 4.4.0 là où le sens est le même.
+#[derive(Default)]
+pub struct Series {
+    pub filter: Filter,
+    /// Sans les sous-dossiers.
+    pub is_flat: bool,
+    pub iterations: Option<usize>,
+    pub data: Option<PathBuf>,
+    pub delay: Duration,
+    pub lanes: Option<usize>,
+    pub bail: bool,
+    pub reports: Vec<(Format, PathBuf)>,
+    /// En-têtes et corps dans les rapports.
+    pub has_details: bool,
+    /// Celles de ces options qui sont écrites, pour les citer.
+    given: Vec<String>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Format {
+    Json,
+    Junit,
+    Html,
+}
+
+impl Series {
+    /// `value` : voir [`Options::set`].
+    fn set(&mut self, name: &str, value: impl FnOnce() -> Result<OsString>) -> Result<()> {
+        match name {
+            "--tags" => self.filter.tags.extend(tags(value()?, name)?),
+            "--exclude-tags" => self.filter.without.extend(tags(value()?, name)?),
+            "--tests-only" => self.filter.tested_only = true,
+            "--no-subfolders" => self.is_flat = true,
+            "--iteration-count" => {
+                self.iterations = Some(number(value()?, name, 1, MAX_ITERATIONS)?);
+            }
+            "--data" => self.data = Some(path(value()?, name)?),
+            "--delay" => {
+                let delay = number(value()?, name, 0, MAX_DELAY)?;
+                self.delay = Duration::from_millis(delay as u64);
+            }
+            "--parallel" => self.lanes = Some(number(value()?, name, 1, MAX_LANES)?),
+            "--bail" => self.bail = true,
+            "--reporter-json" => self.reports.push((Format::Json, path(value()?, name)?)),
+            "--reporter-junit" => self.reports.push((Format::Junit, path(value()?, name)?)),
+            "--reporter-html" => self.reports.push((Format::Html, path(value()?, name)?)),
+            "--reporter-details" => self.has_details = true,
+            _ => return Err(refused(Code::CliOption, name)),
+        }
+        self.given.push(name.to_owned());
+        Ok(())
+    }
+
+    /// Ce qui se contredit, ou n'a aucun effet : le dire vaut mieux que de jouer autre chose que ce qui est demandé.
+    fn check(&self, scripts: bool) -> Result<()> {
+        let needs = |name: &str, others: &str| {
+            let params = [("name", name.to_owned()), ("others", others.to_owned())];
+            Err(Error::new(Code::CliOptionNeeds, params))
+        };
+        if self.iterations.is_some() && self.data.is_some() {
+            let [name, other] = ["--data", "--iteration-count"].map(str::to_owned);
+            let params = [("name", name), ("other", other)];
+            return Err(Error::new(Code::CliOptionConflict, params));
+        }
+        if self.lanes.is_some() && !self.repeats() {
+            return needs("--parallel", "--iteration-count, --data");
+        }
+        if self.filter.tested_only && !scripts {
+            return needs("--tests-only", "--scripts");
+        }
+        if self.has_details && self.reports.is_empty() {
+            let reports = "--reporter-json, --reporter-junit, --reporter-html";
+            return needs("--reporter-details", reports);
+        }
+        Ok(())
+    }
+
+    /// Même une requête seule devient une série.
+    pub fn is_asked(&self) -> bool {
+        !self.given.is_empty()
+    }
+
+    fn repeats(&self) -> bool {
+        self.iterations.is_some() || self.data.is_some()
+    }
+
+    /// Première option sans effet sur une requête seule : elle choisit parmi plusieurs, ou attend une suite qui ne viendra pas.
+    pub fn idle(&self) -> Option<&str> {
+        let count = match self.data {
+            // Le nombre de lignes ne se sait pas encore.
+            Some(_) => usize::MAX,
+            None => self.iterations.unwrap_or(1),
+        };
+        let is_idle = |name: &&String| match name.as_str() {
+            "--tags" | "--exclude-tags" | "--tests-only" | "--no-subfolders" => true,
+            "--bail" => count == 1,
+            // Une itération par file : aucune n'attend la suivante.
+            "--delay" => count <= self.lanes.unwrap_or(1),
+            _ => false,
+        };
+        self.given.iter().find(is_idle).map(String::as_str)
+    }
 }
 
 impl Options {
@@ -63,11 +190,7 @@ impl Options {
             "--allow-dotenv" => self.dotenv.push(text(value()?, name)?),
             "--env" => self.environment = Some(text(value()?, name)?),
             "--var" => self.variables.push(variable(text(value()?, name)?)?),
-            "--output" => {
-                let output = Some(value()?).filter(|output| !output.is_empty());
-                let output = output.ok_or_else(|| refused(Code::CliOptionValue, name))?;
-                self.output = Some(output.into());
-            }
+            "--output" => self.output = Some(path(value()?, name)?),
             "--allow-proxy" => self.allowed_proxy = Some(text(value()?, name)?),
             "--allow-aws-profile" => {
                 let profile = profile(&text(value()?, name)?);
@@ -92,10 +215,19 @@ impl Options {
             "--insecure" => self.is_insecure = true,
             "--fail" => self.fails_on_status = true,
             "-v" => self.is_verbose = true,
-            _ => return Err(refused(Code::CliOption, name)),
+            _ => return self.series.set(name, value),
         }
         Ok(())
     }
+}
+
+/// Mode d'emploi, au nom sous lequel la commande est lancée : `iamapi-cli` dans l'archive d'une version, `iamapi` depuis les sources.
+pub fn usage() -> Error {
+    let program = std::env::args_os().next().map(PathBuf::from);
+    let name = program.as_deref().and_then(Path::file_name);
+    let name = name.and_then(OsStr::to_str).unwrap_or("iamapi");
+    let name = name.strip_suffix(EXE_SUFFIX).unwrap_or(name);
+    Error::new(Code::CliUsage, [("program", name.to_owned())])
 }
 
 /// Une option s'écrit `--env nom` ou `--env=nom`. Après `--`, tout est un fichier.
@@ -106,7 +238,7 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Command> {
         Some("run") => {}
         Some("script") => return script(args),
         Some("-h" | "--help") => return Ok(Command::Help),
-        _ => return Err(Error::new(Code::CliUsage, [])),
+        _ => return Err(usage()),
     }
     let mut options = Options::default();
     let mut files = Vec::new();
@@ -122,17 +254,7 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Command> {
             Some((name, value)) => (name, Some(OsString::from(value))),
             None => (written, None),
         };
-        let is_alone = [
-            "-h",
-            "--help",
-            "--",
-            "--insecure",
-            "--scripts",
-            "--script-modules",
-            "--fail",
-            "-v",
-        ]
-        .contains(&name);
+        let is_alone = FLAGS.contains(&name);
         if is_alone && value.is_some() {
             // `--insecure=false` ne doit pas couper le contrôle du certificat.
             return Err(refused(Code::CliOptionAlone, name));
@@ -143,7 +265,11 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Command> {
             _ => options.set(name, || value.or_else(|| args.next()))?,
         }
     }
-    options.file = single(files)?;
+    if files.is_empty() {
+        return Err(Error::new(Code::CliNoFile, []));
+    }
+    options.files = files.into_iter().map(PathBuf::from).collect();
+    options.series.check(options.scripts)?;
     Ok(Command::Run(Box::new(options)))
 }
 
@@ -192,6 +318,34 @@ fn text(value: OsString, option: &str) -> Result<String> {
     text.map_err(|_| refused(Code::CliOptionValue, option))
 }
 
+fn path(value: OsString, option: &str) -> Result<PathBuf> {
+    match value.is_empty() {
+        true => Err(refused(Code::CliOptionValue, option)),
+        false => Ok(value.into()),
+    }
+}
+
+fn number(value: OsString, option: &str, min: usize, max: usize) -> Result<usize> {
+    let written = value.to_str().and_then(|text| text.parse().ok());
+    let number = written.filter(|number| (min..=max).contains(number));
+    number.ok_or_else(|| {
+        let [min, max] = [min, max].map(|bound| bound.to_string());
+        let params = [("name", option.to_owned()), ("min", min), ("max", max)];
+        Error::new(Code::CliOptionNumber, params)
+    })
+}
+
+/// `a,b`, comme dans Bruno.
+fn tags(value: OsString, option: &str) -> Result<Vec<String>> {
+    let text = text(value, option)?;
+    let tags = text.split(',').map(str::trim).filter(|tag| !tag.is_empty());
+    let tags: Vec<_> = tags.map(str::to_owned).collect();
+    match tags.is_empty() {
+        true => Err(refused(Code::CliOptionValue, option)),
+        false => Ok(tags),
+    }
+}
+
 /// `https://hôte:port`, ou le royaume Kerberos que cite un refus : `kerberos://ROYAUME`.
 fn host(written: &str) -> Option<String> {
     let realm = written.strip_prefix("kerberos://");
@@ -217,203 +371,4 @@ fn variable(written: String) -> Result<(String, String)> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn parsed(args: &[&str]) -> Result<Command> {
-        parse(args.iter().map(OsString::from))
-    }
-
-    fn options(args: &[&str]) -> Options {
-        match parsed(args) {
-            Ok(Command::Run(options)) => *options,
-            Ok(_) => panic!("autre commande : {args:?}"),
-            Err(error) => panic!("{args:?} : {error}"),
-        }
-    }
-
-    #[test]
-    fn every_option_is_read_in_any_order() {
-        let separate = [
-            "run", "-v", "--env", "Recette", "r.yml", "--var", "a=1", "--output", "o",
-        ];
-        let joined = [
-            "run",
-            "--var=a=1",
-            "--output=o",
-            "r.yml",
-            "--env=Recette",
-            "-v",
-        ];
-        for args in [&separate[..], &joined] {
-            let found = options(args);
-            assert_eq!(found.file, PathBuf::from("r.yml"));
-            assert_eq!(found.environment.as_deref(), Some("Recette"));
-            assert_eq!(found.variables, [("a".to_owned(), "1".to_owned())]);
-            assert_eq!(found.output, Some("o".into()));
-            assert!(found.is_verbose && !found.is_insecure && !found.fails_on_status);
-        }
-        let found = options(&["run", "--insecure", "--fail", "--", "-v"]);
-        assert!(found.is_insecure && found.fails_on_status && !found.is_verbose);
-        assert_eq!(found.file, PathBuf::from("-v"));
-    }
-
-    #[test]
-    fn a_variable_keeps_its_value_whole() {
-        let args = [
-            "run",
-            "r.yml",
-            "--var",
-            "url=http://h/?a=b",
-            "--var",
-            "vide=",
-            "--var=a=--x",
-        ];
-        let found = options(&args).variables;
-        let pairs = [("url", "http://h/?a=b"), ("vide", ""), ("a", "--x")];
-        assert_eq!(
-            found,
-            pairs.map(|(name, value)| (name.to_owned(), value.to_owned()))
-        );
-    }
-
-    #[test]
-    fn each_allowed_profile_has_its_server() {
-        let args = [
-            "run",
-            "r.yml",
-            "--allow-aws-profile",
-            "default@https://s3.amazonaws.com:443",
-            "--allow-aws-profile=ada@atelier@http://[::1]:4566",
-        ];
-        let found = options(&args).allowed_profiles;
-        let found: Vec<_> = found.iter().map(|one| (&*one.name, &*one.host)).collect();
-        let expected = [
-            ("default", "https://s3.amazonaws.com:443"),
-            ("ada@atelier", "http://[::1]:4566"),
-        ];
-        assert_eq!(found, expected);
-    }
-
-    #[test]
-    fn an_allowed_host_is_read_as_it_is_joined() {
-        let args = [
-            "run",
-            "r.yml",
-            "--allow-host",
-            "https://API.test:443/a",
-            "--allow-host=kerberos://ATELIER",
-        ];
-        let expected = ["https://api.test", "kerberos://ATELIER"];
-        assert_eq!(options(&args).allowed_hosts, expected);
-    }
-
-    #[test]
-    fn an_allowed_vault_counts_once() {
-        let args = [
-            "run",
-            "r.yml",
-            "--allow-vault",
-            "a b",
-            "--allow-vault=c",
-            "--allow-vault",
-            "c",
-        ];
-        assert_eq!(options(&args).allowed_vaults, ["a b", "c"]);
-    }
-
-    #[test]
-    fn a_script_has_its_own_options() {
-        let args = ["script", "--with", "r.json", "a.js", "--timeout", "0.5"];
-        let Ok(Command::Script(options)) = parsed(&args) else {
-            panic!("autre commande");
-        };
-        assert_eq!(options.file, PathBuf::from("a.js"));
-        assert_eq!(options.setting, Some("r.json".into()));
-        assert_eq!(options.timeout, Some(Duration::from_millis(500)));
-        for (args, expected) in [
-            (&["script"][..], "cli.no_file"),
-            (&["script", "a.js", "b.js"], "cli.many_files"),
-            (&["script", "a.js", "--env"], "cli.option name=--env"),
-            (
-                &["script", "a.js", "--with"],
-                "cli.option_value name=--with",
-            ),
-            (
-                &["script", "a.js", "--timeout", "0"],
-                "cli.option_value name=--timeout",
-            ),
-        ] {
-            let error = parsed(args).err();
-            let error = error.unwrap_or_else(|| panic!("{args:?} accepté"));
-            assert_eq!(error.to_string(), expected);
-        }
-    }
-
-    #[test]
-    fn a_misused_command_says_why_without_citing_a_value() {
-        for (args, expected) in [
-            (&[][..], "cli.usage"),
-            (&["envoyer"], "cli.usage"),
-            (&["run"], "cli.no_file"),
-            (&["run", "a.yml", "b.yml"], "cli.many_files"),
-            (
-                &["run", "a.yml", "--jeton=s3cr3t"],
-                "cli.option name=--jeton",
-            ),
-            (&["run", "a.yml", "-x"], "cli.option name=-x"),
-            (&["run", "a.yml", "--env"], "cli.option_value name=--env"),
-            (
-                &["run", "a.yml", "--output="],
-                "cli.option_value name=--output",
-            ),
-            (
-                &["run", "a.yml", "--insecure=false"],
-                "cli.option_alone name=--insecure",
-            ),
-            (
-                &["run", "a.yml", "--fail=0"],
-                "cli.option_alone name=--fail",
-            ),
-            (&["run", "a.yml", "-v=1"], "cli.option_alone name=-v"),
-            (
-                &["run", "a.yml", "--help=1"],
-                "cli.option_alone name=--help",
-            ),
-            (&["run", "--=a.yml"], "cli.option_alone name=--"),
-            (
-                &["run", "a.yml", "--allow-aws-profile", "s3cr3t"],
-                "cli.option_value name=--allow-aws-profile",
-            ),
-            (
-                &["run", "a.yml", "--allow-aws-profile", "@s3cr3t:443"],
-                "cli.option_value name=--allow-aws-profile",
-            ),
-            // Sans schéma, rien ne dit si l'accord vaut en clair.
-            (
-                &["run", "a.yml", "--allow-host", "s3cr3t:443"],
-                "cli.option_value name=--allow-host",
-            ),
-            (&["run", "a.yml", "--var", "s3cr3t"], "cli.option_variable"),
-            (&["run", "a.yml", "--var", "=s3cr3t"], "cli.option_variable"),
-        ] {
-            let error = parsed(args)
-                .err()
-                .unwrap_or_else(|| panic!("{args:?} accepté"));
-            assert_eq!(error.to_string(), expected);
-        }
-    }
-
-    #[test]
-    fn help_can_be_asked_anywhere() {
-        for args in [
-            &["--help"][..],
-            &["-h"],
-            &["run", "--help"],
-            &["run", "a", "b", "-h"],
-            &["script", "a.js", "-h"],
-        ] {
-            assert!(matches!(parsed(args), Ok(Command::Help)), "{args:?}");
-        }
-    }
-}
+mod tests;

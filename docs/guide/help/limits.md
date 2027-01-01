@@ -15,11 +15,10 @@ IamApi is a preview. This page lists what is missing, so that you do not discove
 
 ## Collections
 
-- One request at a time: no collection run, no data file, no schedule.
+- No schedule: you start each run of a folder or a collection, [in the application](/collections/run) or with [the command](/help/command-line). 10,000 iterations at most, 20 at the same time.
 - No mock server, no monitoring, no generated documentation. Descriptions and saved examples stay in the files but are not shown.
 - Git is not built in. Use your usual tool.
 - Import from Postman and curl only. Insomnia, OpenAPI and the older `.bru` files of Bruno are not read.
-- No form yet for `extends`, the proxy and the certificates of a collection, and some OAuth 2.0 fields: use the text of the file.
 
 ## Scripts
 
@@ -29,13 +28,12 @@ IamApi is a preview. This page lists what is missing, so that you do not discove
 
 ## Company networks
 
-Windows proxies, PAC scripts, NTLM, Kerberos and client certificates are built and tested against servers made for this purpose. They have not been proven on a real company network yet. Certificates of the Windows store and smart cards are not supported.
+Windows proxies, PAC scripts, NTLM, Kerberos and client certificates are tested on a Windows test domain, where a Samba controller stands in for a Windows one. They are not tested on a real company network yet. Certificates of the Windows store and smart cards are not supported.
 
 ## Secrets
 
 - HashiCorp Vault, OpenBao and 1Password are read [by the command line only](/help/command-line). Other vaults named in the file format are not read.
 - The vault cannot be shared. It opens on another computer only if a passphrase protects it.
-- A proxy of a collection, an open session or an AWS profile, once accepted, stays accepted for this collection on this computer: there is no screen yet to withdraw it.
 
 ## Systems
 

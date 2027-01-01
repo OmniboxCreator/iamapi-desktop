@@ -52,7 +52,6 @@ const SCREENS: Record<string, { query?: string; prepare: (page: Page) => Promise
     prepare: async (page) => {
       await palette(page, 'modifier environnement recette')
       await page.getByLabel('Nom, ligne 2').fill('jeton_api')
-      await page.getByText('Sa valeur est au coffre').waitFor()
     },
   },
   'environnement-homonyme': {

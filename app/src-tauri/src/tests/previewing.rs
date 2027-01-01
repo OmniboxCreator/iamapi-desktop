@@ -731,3 +731,38 @@ fn globals_apply_to_all_collections_below_their_own_variables() {
         "https://api.test/1/42/false"
     );
 }
+
+/// Un parent choisi à l'écran sert avant d'être enregistré, seul ou en liste ; une boucle se dit sans rien envoyer.
+#[test]
+fn a_parent_just_chosen_gives_its_variables() {
+    let environment = |name: &str, host: &str| {
+        format!("name: {name}\nvariables:\n  - name: {host}\n    value: {name}.test\n")
+    };
+    let [own, first, last] = [
+        "environments/r.yml",
+        "environments/a.yml",
+        "environments/b.yml",
+    ];
+    let bench = Bench::new();
+    let collection = bench.open_with(&[
+        ("opencollection.yml", "info:\n  name: Essai\n"),
+        ("r.yml", &request("GET", "http://{{hote}}/", "")),
+        (own, &environment("r", "autre")),
+        (first, &environment("a", "hote")),
+        (last, &environment("b", "hote")),
+    ]);
+    bench.choose(&collection, own);
+    let doc = bench.doc(&collection, "r.yml");
+    let set = |path: &str, parents: serde_json::Value| {
+        let now = bench.doc(&collection, path);
+        bench.edit(&now, |value| value["extends"] = parents.clone());
+    };
+    let preview = || bench.preview(&doc, Some(own));
+    assert_eq!(preview().unwrap().missing.len(), 1);
+    set(own, "a".into());
+    assert_eq!(preview().unwrap().address, "http://a.test/");
+    set(own, serde_json::json!(["a", "b"]));
+    assert_eq!(preview().unwrap().address, "http://b.test/");
+    set(first, "r".into());
+    assert_eq!(preview().unwrap_err().code, "run.environment_cycle");
+}

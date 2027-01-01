@@ -10,13 +10,13 @@ const repository = 'https://github.com/OmniboxCreator/iamapi-desktop'
 const menu = [
   ['Get started', 'Démarrer', ['start/install', 'start/first-request', 'start/from-postman', 'start/from-bruno']],
   ['Requests', 'Requêtes', ['requests/build', 'requests/bodies', 'requests/responses', 'requests/curl', 'requests/shortcuts']],
-  ['Collections', 'Collections', ['collections/files', 'collections/git']],
+  ['Collections', 'Collections', ['collections/files', 'collections/run', 'collections/git']],
   ['Variables and secrets', 'Variables et secrets', ['variables/variables', 'variables/environments', 'variables/dotenv', 'vault/vault', 'vault/servers']],
   ['Authentication', 'Authentification', ['auth/overview', 'auth/simple', 'auth/oauth2', 'auth/digest-ntlm-kerberos', 'auth/signatures']],
   ['Network', 'Réseau', ['network/cookies', 'network/proxy', 'network/certificates']],
   ['Tests and scripts', 'Tests et scripts', ['scripts/assertions', 'scripts/running', 'scripts/recipes', 'scripts/reference', 'scripts/libraries']],
   ['Postman import', 'Import Postman', ['postman/import', 'postman/scripts']],
-  ['Help', 'Aide', ['help/data', 'help/update', 'help/troubleshooting', 'help/faq', 'help/limits', 'help/command-line', 'help/contribute']],
+  ['Help', 'Aide', ['help/data', 'help/update', 'help/troubleshooting', 'help/faq', 'help/limits', 'help/command-line', 'help/continuous-integration', 'help/contribute']],
 ]
 
 function sidebar(prefix, column) {

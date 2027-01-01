@@ -87,7 +87,7 @@ test('la fermeture confie les frappes et range les secrets, sans attendre un cof
   setUrl(ws, '/dernier')
   let isAsked = false
   hold(ws, { doc: 'a', spot: '/jeton', label: 'Jeton', save: () => new Promise(() => (isAsked = true)) }).set('x')
-  emit({ type: 'closing' })
+  emit({ type: 'closing', rank: 1 })
   await vi.advanceTimersByTimeAsync(100)
   expect(names()).toContain('docDraft')
   expect(isAsked).toBe(true)
@@ -103,28 +103,43 @@ test('une valeur que le coffre refuse retient la fermeture ; rangée, plus rien 
   const save = () => (isRefused ? Promise.reject(failure('secrets.no_key')) : Promise.resolve())
   const held = hold(ws, { doc: 'a', spot: '/jeton', label: 'Jeton', save })
   held.set('x')
-  emit({ type: 'closing' })
+  emit({ type: 'closing', rank: 1 })
   await vi.waitFor(() => expect(names()).toContain('sessionSave'))
   await settled()
   expect(names()).not.toContain('appQuit')
   expect(held.value).toBe('x')
   expect(ws.dialogs.message).toMatchObject({ isFailure: true, text: expect.stringContaining('Jeton') })
   isRefused = false
-  emit({ type: 'closing' })
+  emit({ type: 'closing', rank: 1 })
   await vi.waitFor(() => expect(names().at(-1)).toBe('appQuit'))
 })
 
 test('déjà dans le document, elle ne retient rien : Rust, qui la compte, pose sa question', async () => {
   const { ws, names, emit } = await openWith([request('a')])
   hold(ws, { doc: 'a', spot: '/jeton', label: 'Jeton', save: () => Promise.reject(failure('secrets.no_key')), isInDocument: () => true }).set('x')
-  emit({ type: 'closing' })
+  emit({ type: 'closing', rank: 1 })
   await vi.waitFor(() => expect(names().at(-1)).toBe('appQuit'))
+})
+
+test('une fermeture abandonnée qui finit tard répond pour elle, pas pour la suivante', async () => {
+  let release = () => {}
+  const slow = new Promise<void>((done) => (release = done))
+  let isSlow = true
+  const { ws, calls, emit } = await openWith([request('a')], { sessionSave: () => (isSlow ? ((isSlow = false), slow) : undefined) })
+  emit({ type: 'closing', rank: 1 })
+  await settled()
+  emit({ type: 'closing', rank: 2 })
+  const ranks = () => calls.filter(([name]) => name === 'appQuit').map(([, args]) => (args as { rank: number }).rank)
+  await vi.waitFor(() => expect(ranks()).toEqual([2]))
+  release()
+  await vi.waitFor(() => expect(ranks()).toEqual([2, 1]))
+  expect(ws.dialogs.message).toBeNull()
 })
 
 test('fermeture refusée par l’utilisateur : le coffre se redemande comme avant', async () => {
   let isLocked = false
   const { ws, names, emit } = await openWith([request('a')], { secretReveal: () => (isLocked ? Promise.reject(failure('secrets.passphrase_required')) : 'x') })
-  emit({ type: 'closing' })
+  emit({ type: 'closing', rank: 1 })
   await vi.waitFor(() => expect(names()).toContain('appQuit'))
   isLocked = true
   emit({ type: 'vaultChanged', vault: { type: 'locked' } })

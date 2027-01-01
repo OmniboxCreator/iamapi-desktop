@@ -102,7 +102,7 @@ fn a_new_collection_is_written_at_once_with_its_identity() {
     assert!(collection.id().unwrap().is_some());
     assert_eq!(
         names(&root),
-        ["Achats", "iamapi.json", "opencollection.yml"]
+        [".gitignore", "Achats", "iamapi.json", "opencollection.yml"]
     );
     assert_eq!(
         names(root.parent().unwrap()),
@@ -121,7 +121,7 @@ fn a_new_collection_is_written_at_once_with_its_identity() {
     );
     // De quoi reconnaître un fichier que personne n'a touché, et tous y sont : rien d'autre n'est sur le disque.
     let paths = files.iter().map(|file| file.path.as_str());
-    let expected: Vec<_> = paths.chain(["iamapi.json"]).collect();
+    let expected: Vec<_> = paths.chain([".gitignore", "iamapi.json"]).collect();
     let found: Vec<_> = created.iter().map(|one| one.path.as_str()).collect();
     assert_eq!(found, expected);
     for one in &created {

@@ -179,7 +179,7 @@ fn nothing_is_read_without_need_nor_consent() {
     ];
     assert_eq!(
         (shown.code, shown.errors.lines().collect::<Vec<_>>()),
-        (1, expected.iter().map(|line| &**line).collect())
+        (6, expected.iter().map(|line| &**line).collect())
     );
 
     let unknown = bench.run(&["r.yml", "--env", "Production", "--allow-vault", "absent"]);
@@ -241,7 +241,7 @@ fn a_secret_that_cannot_be_read_stops_the_command_by_its_name() {
     let lines: Vec<_> = shown.errors.lines().skip(1).collect();
     assert_eq!(
         (shown.code, lines),
-        (1, expected.iter().map(|line| &**line).collect())
+        (6, expected.iter().map(|line| &**line).collect())
     );
     for secret in [VALUE, TOKEN, SERVICE, "S3nt"] {
         shown.hides(secret);
@@ -284,7 +284,7 @@ fn the_usual_variables_serve_when_the_option_names_their_server() {
     );
 
     let refused = bench.run_with(&ARGS, &variables);
-    assert_eq!(refused.code, 1, "{}", refused.errors);
+    assert_eq!(refused.code, 6, "{}", refused.errors);
     let expected = text(Code::ExternalNone, [("provider", "HashiCorp Vault")]);
     assert!(refused.errors.contains(&expected), "{}", refused.errors);
     for other in [

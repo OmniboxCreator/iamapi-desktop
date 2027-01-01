@@ -1,8 +1,9 @@
 //! Signaux et terminal, que Windows ne permet pas d'imiter ainsi.
 
 mod called;
+mod series;
 
-use crate::bench::{self, Bench, Shown, free_port, ok, reply, serve};
+use crate::bench::{self, Bench, Shown, free_port, ok, read_until, reply, serve};
 use crate::text;
 use crate::token::{oauth2, protected, requests};
 use iamapi_core::error::Code;
@@ -31,7 +32,11 @@ fn an_interruption_closes_the_connection_and_leaves_no_file() {
         let mut errors = String::new();
         let mut output = child.stderr.take().unwrap();
         output.read_to_string(&mut errors).unwrap();
-        assert_eq!(child.wait().unwrap().code(), Some(1), "{signal} : {errors}");
+        assert_eq!(
+            child.wait().unwrap().code(),
+            Some(130),
+            "{signal} : {errors}"
+        );
         assert_eq!(errors.trim_end(), text(Code::CliCancelled, []));
         // Fermée par la commande : une fin ou une coupure, jamais une attente.
         let _ = stream.read_to_end(&mut Vec::new());
@@ -84,7 +89,7 @@ fn blocked(bench: &Bench, mut command: Command) -> (Child, TcpStream) {
     (child, stream)
 }
 
-fn send(signal: &str, child: &Child) {
+pub fn send(signal: &str, child: &Child) {
     let pid = child.id().to_string();
     let sent = Command::new("kill").args([signal, &pid]).status();
     assert!(sent.unwrap().success());
@@ -113,18 +118,7 @@ fn an_interruption_stops_a_blocked_output() {
             }
         }
     };
-    assert_eq!(ended.code(), Some(1));
-}
-
-/// Affiche jusqu'à `text` compris.
-fn read_until(output: &mut impl Read, text: &str) -> String {
-    let mut screen = Vec::new();
-    let mut byte = [0];
-    while !screen.ends_with(text.as_bytes()) {
-        output.read_exact(&mut byte).unwrap();
-        screen.extend(byte);
-    }
-    String::from_utf8(screen).unwrap()
+    assert_eq!(ended.code(), Some(130));
 }
 
 fn echoes(terminal: &str) -> bool {
@@ -189,7 +183,7 @@ fn without_a_terminal_the_passphrase_is_asked_through_a_variable() {
     detached.arg("--wait").arg(program).args(["run", "r.yml"]);
     let done = Shown::of(detached.current_dir(bench.root()).output().unwrap());
     let expected = text(Code::CliNoTerminal, [("variable", "IAMAPI_PASSPHRASE")]);
-    assert_eq!((done.code, done.errors.trim_end()), (1, &*expected));
+    assert_eq!((done.code, done.errors.trim_end()), (6, &*expected));
 }
 
 /// Faux navigateur. Note la phrase de passe si elle lui parvient, s'il est à l'abri d'un Ctrl+C tapé dans le terminal (son
@@ -353,7 +347,7 @@ fn interrupted(mut child: Child, output: ChildStdout) -> String {
     let mut keyboard = child.stdin.take().unwrap();
     keyboard.write_all(b"\x03").unwrap();
     let (code, rest) = ended(child, output);
-    assert_eq!(code, Some(1), "{rest}");
+    assert_eq!(code, Some(130), "{rest}");
     rest
 }
 
@@ -416,7 +410,7 @@ fn a_masked_address_is_not_given_to_copy() {
         let (child, output) = in_a_terminal(&bench, &[]);
         let (code, mut screen) = ended(child, output);
 
-        assert_eq!(code, Some(1), "{screen}");
+        assert_eq!(code, Some(6), "{screen}");
         let failed = text(Code::CliBrowserFailed, []);
         assert_eq!(screen.lines().last(), Some(&*failed));
 
@@ -466,7 +460,7 @@ fn a_program_that_fails_late_has_opened_nothing() {
             continue;
         }
         let (code, rest) = ended(child, output);
-        assert_eq!(code, Some(1), "{rest}");
+        assert_eq!(code, Some(6), "{rest}");
         let failed = text(Code::CliBrowserFailed, []);
         assert_eq!(rest.lines().last(), Some(&*failed));
     }

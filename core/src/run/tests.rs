@@ -12,6 +12,7 @@ mod load;
 mod scripts;
 mod send;
 mod sentinel;
+mod series;
 mod signed;
 mod token;
 mod unreadable;

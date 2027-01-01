@@ -28,7 +28,7 @@ test('barre pleine : la méthode reste entière, et un menu montre tous les ongl
   const all = page.getByRole('button', { name: 'Tous les onglets' })
   await expect(all).toBeHidden()
   for (let i = 0; i < 9; i++) await app.press('Control+n')
-  await expect(all).toHaveText('12')
+  await expect(all).toHaveAccessibleName('Tous les onglets, 12')
   const methods = page.locator('[data-zone=tabs] .pick > span:first-child')
   expect(await methods.evaluateAll((list) => list.every((method) => method.scrollWidth <= method.clientWidth + 1))).toBe(true)
   await all.click()

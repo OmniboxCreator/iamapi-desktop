@@ -79,8 +79,8 @@ export function crowded(): Array<FakeCollection> {
 }
 
 /** `hôte:port`, `{{…}}` compris : proxy écrit par la première collection. */
-export function throughProxy(list: Array<FakeCollection>, written: string) {
+export function throughProxy(list: Array<FakeCollection>, written: string, account: string | null) {
   const [, hostname, port] = written.match(/^(.*?)(?::(\d+))?$/)!
   const { item } = list[0]!
-  item.value = { ...item.value, config: { proxy: { inherit: false, config: { protocol: 'http', hostname, ...(port && { port: Number(port) }) } } } }
+  item.value = { ...item.value, config: { proxy: { inherit: false, config: { protocol: 'http', hostname, ...(port && { port: Number(port) }), ...(account && { auth: { username: account, disabled: true } }) } } } }
 }

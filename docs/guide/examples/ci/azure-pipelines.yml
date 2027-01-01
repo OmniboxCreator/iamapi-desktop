@@ -1,0 +1,25 @@
+# azure-pipelines.yml, in the repository of the collection
+# API_KEY is a secret variable of the pipeline
+pool:
+  vmImage: ubuntu-24.04
+variables:
+  VERSION: "0.5.0"
+  RELEASES: https://github.com/OmniboxCreator/iamapi-desktop/releases/download
+steps:
+  - script: |
+      set -e # otherwise, only the last command counts
+      cd "$AGENT_TEMPDIRECTORY"
+      curl -fsSL --remote-name-all "$RELEASES/v$VERSION/iamapi-cli-$VERSION-linux-x64.tar.gz" "$RELEASES/v$VERSION/SHA256SUMS.txt"
+      sha256sum --check --ignore-missing SHA256SUMS.txt
+      tar -xzf "iamapi-cli-$VERSION-linux-x64.tar.gz"
+      PATH="$AGENT_TEMPDIRECTORY:$PATH"
+      cd "$BUILD_SOURCESDIRECTORY"
+      iamapi-cli run . --env Staging --scripts --var apiKey="$API_KEY" \
+        --allow-host https://staging.shop.example --reporter-junit report.xml
+    env:
+      API_KEY: $(API_KEY) # a secret variable is not passed unless asked
+  - task: PublishTestResults@2
+    condition: always() # a failed run has a report too
+    inputs:
+      testResultsFormat: JUnit
+      testResultsFiles: report.xml

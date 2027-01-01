@@ -1,0 +1,6 @@
+name: Essai
+variables:
+  - name: serveur
+    value: http://serveur
+  - name: injoignable
+    value: http://127.0.0.1:1

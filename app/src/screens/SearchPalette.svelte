@@ -13,7 +13,7 @@
   import { newRequest, openText, selectEnvironment, toggleLayout } from '../lib/state/actions'
   import { useWorkspace } from '../lib/state/context'
   import { lastImport, showLastImport, startImport } from '../lib/state/importing.svelte'
-  import { createItem } from '../lib/state/items'
+  import { createCollection, createItem } from '../lib/state/items'
   import { showCookies, showSettings } from '../lib/state/sheets'
   import { plain } from '../lib/tree'
 
@@ -72,6 +72,7 @@
       ...(ws.collection ? [{ group: 'ui.palette.actions', verb: 'ui.action.create', label: t('ui.item.new_environment'), where: ws.collection.name, icon: 'server', search: '', run: () => createItem(ws, ws.collection!.id, '', 'environment') } satisfies Found] : []),
       ...(ws.doc?.path != null && ws.doc.content.type === 'value' ? [{ group: 'ui.palette.actions', verb: 'ui.palette.open_do', label: t('ui.text.open'), where: ws.doc.name, icon: 'edit', search: '', run: () => openText(ws, ws.doc!) } satisfies Found] : []),
       { group: 'ui.palette.actions', verb: 'ui.action.create', label: t('ui.request.new'), where: labels(keysOf('new')).join(' '), icon: 'plus', search: '', run: () => newRequest(ws) },
+      { group: 'ui.palette.actions', verb: 'ui.action.create', label: t('ui.collection.create'), where: t('ui.home.create_text'), icon: 'collection', search: '', run: () => createCollection(ws) },
       { group: 'ui.palette.actions', verb: 'ui.palette.toggle', label: t('ui.help.layout_long'), where: labels(keysOf('layout')).join(' '), icon: 'responseBottom', search: '', run: () => toggleLayout(ws) },
       { group: 'ui.palette.actions', verb: 'ui.palette.open_do', label: t('ui.settings.title'), where: labels(keysOf('settings')).join(' '), icon: 'settings', search: '', run: () => showSettings(ws) },
       { group: 'ui.palette.actions', verb: 'ui.palette.open_do', label: t('ui.advice.proxy_settings_do'), where: t('ui.settings.title'), icon: 'server', search: '', run: () => showSettings(ws, 'proxy') },

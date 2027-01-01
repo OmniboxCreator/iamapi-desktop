@@ -2,7 +2,8 @@
 // situations que montrent les écrans.
 
 import { hasPlainText } from '../../template'
-import { placeOf, readAt } from '../../places'
+import { certificatesPlace } from '../../network'
+import { placeOf, readAt, TAGS } from '../../places'
 import { maskOf } from '../../variables'
 import type { DocKind, Failure } from '../types'
 import { failure } from './text'
@@ -22,7 +23,12 @@ function sensitive(kind: DocKind, value: Fields): Array<{ owner: Fields; name: s
     rows.flatMap((row, i) => (row && isSecret(row) && row.value !== undefined ? [{ owner: row, name: 'value', pointer: `${pointer}/${i}/value` }] : []))
   const own = auth ? readAt(value, auth) : null
   const names = own && typeof own === 'object' ? (SECRET_FIELDS[String((own as Fields).type)] ?? []) : []
+  const PROXY = '/config/proxy/config/auth'
+  const proxy = readAt(value, PROXY) as Fields | undefined
+  const certificates = certificatesPlace(kind)
   return [
+    ...rowsAt(value, certificates).flatMap((row, i) => (row?.passphrase === undefined ? [] : [{ owner: row, name: 'passphrase', pointer: `${certificates}/${i}/passphrase` }])),
+    ...(proxy?.password === undefined ? [] : [{ owner: proxy, name: 'password', pointer: `${PROXY}/password` }]),
     ...found(rowsAt(value, headers!), headers!, (row) => isSensitiveHeader(row.name)),
     ...found(rowsAt(value, variables!), variables!, (row) => Boolean(row.secret)),
     ...names.flatMap((path) => {
@@ -61,11 +67,12 @@ export function issuesOf(kind: DocKind, value: Fields): Array<Failure> {
   const lists = [...(['params', 'headers', 'variables'] as const).map((part) => placeOf(kind, part)), '/http/body/data']
   const lines = lists.flatMap((list) => rowsAt(value, list).map((row, i): [Fields, string] => [row ?? {}, `${list}/${i}`]))
   const timeout = readAt(value, `${placeOf(kind, 'settings')}/timeout`)
-  const seq = readAt(value, '/info/seq')
+  const [seq, tags] = [readAt(value, '/info/seq'), readAt(value, TAGS)]
   return [
     ...lines.flatMap(([row, path]) => (row.disabled !== undefined && typeof row.disabled !== 'boolean' ? [at('model.boolean', `${path}/disabled`)] : [])),
     ...clearIn(kind, value).filter(({ owner }) => owner.secret).map(({ pointer }) => at('model.secret_value', pointer)),
     ...(typeof timeout === 'string' && timeout !== 'inherit' ? [at('model.integer', `${placeOf(kind, 'settings')}/timeout`, { max: '4294967295' })] : []),
+    ...(tags !== undefined && !Array.isArray(tags) ? [at('model.list', TAGS)] : []),
     ...(seq !== undefined && typeof seq !== 'number' ? [at('model.integer', '/info/seq', { max: '4294967295' })] : []),
   ]
 }

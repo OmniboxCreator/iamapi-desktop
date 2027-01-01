@@ -1,0 +1,15 @@
+info:
+  name: Finir
+  type: http
+  seq: 1
+
+http:
+  method: GET
+  url: "{{serveur}}/ok"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        bru.runner.setNextRequest(null);

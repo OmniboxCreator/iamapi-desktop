@@ -61,6 +61,17 @@ Les opérateurs qui commencent par `is` n’ont pas de valeur attendue. `equals`
 
 Si la réponse porte un texte comme `"007"`, la valeur attendue `007` se lit aussi comme un texte.
 
+## Garder une valeur sans code
+
+Une connexion rend un jeton dont la requête suivante a besoin ? Ouvrez **Scripts**, choisissez **Valeurs à garder** dans le menu, puis **Garder une valeur** :
+
+| Expression | Variable | Portée |
+|---|---|---|
+| `res.body.token` | `token` | **Toutes les requêtes** |
+| `res.headers.location` | `createdUrl` | **Environnement** |
+
+La requête suivante emploie `{{token}}`. La valeur reste en mémoire jusqu’à la fermeture d’IamApi, et n’est jamais écrite dans les fichiers. Comme les vérifications, cela demande votre accord pour exécuter les scripts de la collection. Un dossier ou une collection peut garder une valeur pour toutes ses requêtes.
+
 ## Dans le fichier
 
 <<< @/examples/operators.yml

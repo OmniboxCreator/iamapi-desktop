@@ -4,6 +4,7 @@ import { t } from '../i18n.svelte'
 import { neighborMove, type TreeRow } from '../tree'
 import { lastImport, showLastImport, startImport } from './importing.svelte'
 import { closeCollection, createItem, cutItem, pastePlace } from './items'
+import { prepareSeries } from './series.svelte'
 import type { MenuItem } from './popups.svelte'
 import type { Workspace } from './workspace.svelte'
 
@@ -31,6 +32,7 @@ export function treeMenu(ws: Workspace, row: TreeRow, gestures: RowGestures): Ar
           ...(row.path ? [] : [{ id: 'environment', label: t('ui.item.new_environment'), icon: 'server' as const, run: () => createItem(ws, row.collection, '', 'environment') }]),
           { id: 'import', label: t('ui.import.here'), icon: 'download' as const, run: () => startImport(ws, { collection: row.collection, parent: row.path }) },
           ...(isImported ? [{ id: 'imported', label: t('ui.import.last'), icon: 'note' as const, run: () => showLastImport(ws) }] : []),
+          { id: 'run', label: t('ui.series.menu'), icon: 'play' as const, run: () => prepareSeries(ws, row.collection, row.path) },
           { id: 'edit', label: t('ui.item.edit'), icon: 'edit' as const, keys: ['Alt', 'Enter'], run: gestures.edit },
         ]
       : [{ id: 'open', label: t('ui.item.open'), keys: ['Enter'], run: gestures.open }]),

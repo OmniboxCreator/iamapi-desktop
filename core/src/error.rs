@@ -117,6 +117,7 @@ codes! {
     VarsCycle = "vars.cycle" ("names"),
     /// Clé absente ou fichier .env ambigu. Aucune valeur ni ligne dans le diagnostic.
     VarsDotenv = "vars.dotenv" (),
+    VarsDotenvKeys = "vars.dotenv_keys" ("names"),
     /// Source aléatoire du système indisponible.
     VarsRandom = "vars.random" (),
     /// Substitution démesurée : `mib` Mio de texte lu ou ajouté, ou `depth` variables imbriquées.
@@ -364,6 +365,8 @@ codes! {
     /// `host` : nom absent du royaume Kerberos, sans port ; `•••` s'il vient d'un secret.
     LoginServerUnknown = "login.server_unknown" ("host"),
     LoginClock = "login.clock" (),
+    /// Le serveur a lu le ticket et l'a refusé, sans que l'horloge ni l'expiration soient en cause.
+    LoginTicketRefused = "login.ticket_refused" ("host"),
     /// Le contrôleur de domaine refuse le nom ou le mot de passe. Un serveur, lui, répond 401.
     LoginAccount = "login.account" (),
     /// Compte verrouillé ou désactivé, ou mot de passe à changer.
@@ -575,6 +578,28 @@ codes! {
     ViewFile = "view.file" (),
     ViewCancelled = "view.cancelled" (),
 
+    // -- series -- Fichier de données : `line` part de 1, une colonne ou un objet se cite par son rang, jamais par son contenu.
+    SeriesDataRead = "series.data_read" (),
+    /// Ni `.csv`, ni `.json`.
+    SeriesDataKind = "series.data_kind" (),
+    SeriesDataTooLarge = "series.data_too_large" ("mib"),
+    SeriesDataTooMany = "series.data_too_many" ("max"),
+    /// Aucune ligne, ou l'en-tête seul.
+    SeriesDataEmpty = "series.data_empty" (),
+    SeriesDataEncoding = "series.data_encoding" ("line"),
+    /// Guillemet jamais fermé, suivi de texte, ou au milieu d'une valeur qui n'est pas entre guillemets.
+    SeriesDataQuote = "series.data_quote" ("line"),
+    SeriesDataBlank = "series.data_blank" ("line"),
+    SeriesDataColumns = "series.data_columns" ("line", "found", "expected"),
+    SeriesDataUnnamed = "series.data_unnamed" ("line", "column"),
+    SeriesDataTwice = "series.data_twice" ("line", "column"),
+    SeriesDataSyntax = "series.data_syntax" ("line", "column"),
+    /// JSON qui n'est pas une liste, puis élément de cette liste qui n'est pas un objet.
+    SeriesDataList = "series.data_list" (),
+    SeriesDataItem = "series.data_item" ("rank"),
+    /// Bilan qui n'a pas pu être écrit.
+    SeriesReport = "series.report" (),
+
     // -- external -- Coffres d'entreprise. Le coffre et l'emplacement sont dans `external::Failure`, qui accompagne ces erreurs.
     /// L'appelant n'a pas de lecteur pour ce secret. Le coffre local ne peut pas le fournir.
     ExternalUnavailable = "external.unavailable" ("name"),
@@ -617,16 +642,48 @@ codes! {
     /// Valeur qui n'est pas du texte, ou de plus de `max` Mio.
     ExternalValue = "external.value" ("max"),
 
+    // -- series --
+    /// Suite demandée par un script. Déjà masquée, voir `run::Runs`.
+    SeriesStep = "series.step" ("name"),
+    SeriesJumps = "series.jumps" ("max"),
+    /// Statut de 400 ou plus, quand on a demandé qu'il soit un échec.
+    SeriesStatus = "series.status" ("status"),
+    /// En vol quand la série s'est arrêtée.
+    SeriesCut = "series.cut" (),
+    /// Ni requête, ni dossier.
+    SeriesAbsent = "series.absent" ("path"),
+
     // -- cli -- Textes de la commande `iamapi`, avertissements compris.
-    CliUsage = "cli.usage" (),
+    /// `program` : le nom sous lequel la commande est lancée.
+    CliUsage = "cli.usage" ("program"),
     CliOption = "cli.option" ("name"),
     CliOptionValue = "cli.option_value" ("name"),
     CliOptionGlobals = "cli.option_globals" (),
     CliOptionVariable = "cli.option_variable" (),
     /// Valeur donnée à une option qui n'en attend pas : `--insecure=false`.
     CliOptionAlone = "cli.option_alone" ("name"),
+    /// Entier hors de ces bornes, ou autre chose qu'un entier.
+    CliOptionNumber = "cli.option_number" ("name", "min", "max"),
+    /// Deux options qui se contredisent.
+    CliOptionConflict = "cli.option_conflict" ("name", "other"),
+    /// Option sans effet sans l'une de celles-ci.
+    CliOptionNeeds = "cli.option_needs" ("name", "others"),
+    /// Option de série sans effet sur une requête seule ; à l'inverse, `--output` pour une série.
+    CliOptionSeries = "cli.option_series" ("name"),
+    CliOptionSingle = "cli.option_single" ("name"),
+    /// Ce qu'il faut écrire pour que la requête lise ces clés du `.env`.
+    CliDotenv = "cli.dotenv" ("options"),
+    /// Deux rapports dans un seul fichier.
+    CliOptionSameFile = "cli.option_same_file" ("path"),
     CliNoFile = "cli.no_file" (),
     CliManyFiles = "cli.many_files" (),
+    /// Chemins d'une série, hors de toute collection ou de deux collections.
+    CliNoCollection = "cli.no_collection" ("path"),
+    CliCollections = "cli.collections" ("path", "other"),
+    /// Comment faire échouer les réponses 400 ou plus que rien ne vérifie.
+    CliUnchecked = "cli.unchecked" (),
+    /// Sous-dossiers, pages et scripts seuls qu'une série ne joue pas.
+    CliAside = "cli.aside" ("count", "paths"),
     /// Lien posé hors de toute collection vers `target`, un fichier d'une collection.
     CliLink = "cli.link" ("path", "target"),
     /// Collection employée. `path` : son fichier principal.
@@ -640,6 +697,7 @@ codes! {
     /// Aucun accord de ce poste ne laisse le secret `name` partir vers `server`, `•••` s'il vient lui-même d'un secret.
     CliServer = "cli.server" ("name", "server"),
     CliScriptServer = "cli.script_server" ("server"),
+    CliTokenServer = "cli.token_server" ("server"),
     /// Suite de `cli.server` et de `net.redirect_secret` : l'option à ajouter.
     CliHost = "cli.host" ("server"),
     /// Suite de `script.secret_refused` : l'option à ajouter.

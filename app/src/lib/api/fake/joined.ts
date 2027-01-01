@@ -13,6 +13,7 @@ export class Disk {
     [`${HOME}/projets/boutique/pieces/devis-118.pdf`, 48_213],
     [`${HOME}/projets/boutique/pieces/photo façade.jpg`, 1_284_050],
     [`${HOME}/projets/boutique/pieces/notice.txt`, 1_902],
+    [`${HOME}/projets/boutique/certs/client.crt`, 1_204],
     [`${HOME}/projets/boutique/.git/config`, 412],
     [`${HOME}/Images/enseigne.png`, 96_400],
     [`${DATA}coffre.bin`, 2_048],

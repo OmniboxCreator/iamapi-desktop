@@ -5,13 +5,13 @@
 //! route ne laisse donc rien dans l'arbre : ni fichier, ni dossier à moitié rempli.
 
 use super::gesture::set_info;
-use super::identity;
 use super::name::fold;
 use super::place::{split_extension, take_name};
 use super::rank;
 use super::save::refused;
 use super::tree;
 use super::{Collection, ENVIRONMENTS, Hash, MANIFEST, RelPath, Rewritten, Writes, path};
+use super::{identity, ignore};
 use crate::error::{Code, Error, Result};
 use crate::{files, yaml};
 use serde_json::Value;
@@ -79,7 +79,15 @@ impl Collection {
         let parent = files::parent(root);
         fs::create_dir_all(parent).map_err(unwritten)?;
         let hidden = Hidden::new(parent).map_err(unwritten)?;
-        let created = hidden.fill(&RelPath::default(), files, progress)?;
+        let mut created = hidden.fill(&RelPath::default(), files, progress)?;
+        // À côté de sa place définitive : les mêmes règles valent pour les deux. Refusé, ce sera refait, et dit, au premier secret.
+        if let Ok(Some(rules)) = ignore::protect(&hidden.folder()) {
+            created.push(Rewritten {
+                path: RelPath::default().child(ignore::FILE),
+                before: None,
+                after: Hash::of(rules),
+            });
+        }
         Ok(StagedFolder { hidden, created })
     }
 

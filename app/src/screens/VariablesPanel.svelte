@@ -6,15 +6,15 @@
   import VariableCell from '../components/VariableCell.svelte'
   import type { Entry, FileVariable } from '../lib/api'
   import { descriptionOf } from '../lib/entries'
-  import { failureText, plural, t } from '../lib/i18n.svelte'
-  import { declaredCertificates, placeOf, readAt, writeAt } from '../lib/places'
+  import { failureText, hasText, type Key, plural, t } from '../lib/i18n.svelte'
+  import { placeOf, readAt, writeAt } from '../lib/places'
   import { keepScroll } from '../lib/scroll'
   import { targetName } from '../lib/state/actions'
   import { useWorkspace } from '../lib/state/context'
   import type { OpenDocument } from '../lib/state/documents.svelte'
   import { makePlain, makeSecret } from '../lib/state/environments'
   import { followLines, lineSpots } from '../lib/state/held.svelte'
-  import { isPlain } from '../lib/variables'
+  import { isPlain, typeOf, TYPES, withType } from '../lib/variables'
 
   let { doc }: { doc: OpenDocument } = $props()
   const ws = useWorkspace()
@@ -28,7 +28,6 @@
   const others = $derived([...(variables?.values() ?? [])].filter((variable) => ['global', 'session'].includes(variable.origin.level) || variable.origin.path !== null || (doc.kind === 'request' && !variable.secret)))
   const title = $derived(doc.kind === 'request' ? t('ui.variables.all') : doc.kind === 'collection' ? t('ui.variables.stronger') : t('ui.variables.inherited'))
   let table: ReturnType<typeof KeyValueTable> | undefined = $state()
-  const certificates = $derived(doc.kind === 'environment' ? declaredCertificates(doc.kind, doc.value) : 0)
   let wantsDescriptions = $state<boolean | null>(null)
   const showDescriptions = $derived(wantsDescriptions ?? own.some((variable) => descriptionOf(variable as Entry) !== ''))
 
@@ -41,6 +40,18 @@
     // Rust reconnaît chaque ligne d'un brouillon à l'autre : deux noms changés dans le même passeraient pour deux lignes déplacées.
     if (isRenaming) void ws.documents.flush(doc.id).catch(() => {})
   }
+  /** Une valeur de chaque type : plus courte que son nom, elle laisse la place à la valeur. */
+  const SAMPLES: Record<string, string> = { '': 'abc', string: 'abc', number: '123', boolean: 'true', object: '{ }', null: 'null' }
+  const typeName = (type: string) => (!type || hasText(`ui.type.${type}`) ? t(`ui.type.${type || 'string'}` as Key) : type)
+  function showTypes(event: MouseEvent, variable: FileVariable, i: number) {
+    const type = typeOf(variable)
+    ws.popups.open({
+      anchor: event.currentTarget as HTMLElement,
+      label: t('ui.variables.type'),
+      items: TYPES.map((id) => ({ id, label: typeName(id), checked: id === type || (!id && type === 'string') })),
+      pick: (id) => table?.replace(i, withType(variable, id) as Entry),
+    })
+  }
   const toggle = (variable: FileVariable) => (variable.secret ? makePlain(ws, doc, variable) : makeSecret(ws, doc, variable))
 </script>
 
@@ -49,6 +60,9 @@
 {/snippet}
 {#snippet secret(row: Entry, i: number)}
   {const isSecret = $derived(Boolean((row as FileVariable).secret))}
+  {const type = $derived(typeOf(row as FileVariable))}
+  {const typeLabel = $derived(t('ui.variables.type_of', { name: String(row.name ?? '') || t('ui.table.row', { position: i + 1 }), type: typeName(type) }))}
+  <span class="type mono"><Button variant="quiet" aria-haspopup="menu" title={typeLabel} onclick={(event) => showTypes(event, row as FileVariable, i)}><span class="sr">{typeLabel}</span>{SAMPLES[type] ?? type}</Button></span>
   <span class={['lock', { on: isSecret }]}>
     <Button variant="icon" icon={isSecret ? 'lock' : 'unlock'} label={t('ui.variables.secret_of', { name: String(row.name ?? '') || t('ui.table.row', { position: i + 1 }) })} aria-pressed={isSecret} onclick={() => toggle(row as FileVariable)} />
   </span>
@@ -61,7 +75,6 @@
   <Button variant="quiet" icon="plus" data-add onclick={() => table?.add()}>{t('ui.variables.add')}</Button>
 </div>
 <div class="scroll" {@attach keepScroll(ws, `${doc.id} variables`)}>
-  {#if certificates}<p class="declared">{t('ui.certificates.declared', { count: certificates, file: doc.path ?? '' })}</p>{/if}
   <!-- Toujours monté : « Ajouter » passe par lui. -->
   <div class={{ sr: !own.length }} inert={!own.length}>
     <KeyValueTable
@@ -74,7 +87,7 @@
       suggest={{ name: 'none' }}
       {showDescriptions}
       cell={{ isFor: (row) => !isPlain(row as FileVariable), content: value }}
-      column={{ title: t('ui.variables.secret'), content: secret }}
+      column={{ title: t('ui.variables.type'), content: secret }}
       onchange={change}
     />
   </div>
@@ -103,10 +116,11 @@
 </div>
 
 <style>
-  .declared { padding: var(--s3) 14px 0; color: var(--text2) }
   h3 { padding: var(--s5) 14px 4px; font-size: var(--t3) }
   .unread { display: flex; gap: 6px; padding: 10px 14px; line-height: 1.4 }
   .unread :global(svg) { margin-top: 1px }
+  .type { display: inline-block; vertical-align: middle }
+  .type :global(button) { display: block; width: 38px; height: 22px; padding: 0 2px; color: var(--text3); font-size: 10px; text-align: center; overflow: hidden; text-overflow: ellipsis }
   .lock { display: inline-flex; vertical-align: middle; color: var(--text3) }
   .lock:not(.on) :global(button) { color: inherit }
   .lock.on :global(button) { color: var(--text) }

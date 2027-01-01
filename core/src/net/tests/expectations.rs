@@ -10,12 +10,12 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 /// Un serveur qui réclame le corps avant de refuser, ou qui ignore `Expect`, le reçoit avec la requête refusée, puis avec la vraie. Il
-/// ne l'exécute qu'une fois.
+/// ne l'exécute qu'une fois. La suite, l'échange NTLM entier compris, prend une connexion neuve : ce corps refusé peut bloquer l'autre.
 #[tokio::test]
 async fn a_server_that_reads_before_refusing_executes_the_request_once() {
     let bench = Bench::new();
-    let digest = [(401, 9, 0), (200, 9, 0)];
-    let ntlm = [(401, 9, 0), (401, 0, 0), (200, 9, 0)];
+    let digest = [(401, 9, 0), (200, 9, 1)];
+    let ntlm = [(401, 9, 0), (401, 0, 1), (200, 9, 1)];
     for expected in [Expected::Eager, Expected::Ignored] {
         for (method, judge, wanted) in [
             (

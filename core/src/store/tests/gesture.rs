@@ -2,7 +2,7 @@
 
 use super::create::{new_item, numbered, shown};
 use super::*;
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 
 fn folder(name: &str, seq: &str) -> String {
     format!(
@@ -681,6 +681,15 @@ fn an_element_goes_to_the_trash_or_stays() {
         assert_eq!(error.unwrap_err().to_string(), "store.no_trash path=Deux");
     }
     assert_eq!(bench.files(), before);
+
+    // Lu par un autre programme, il part dès que celui-ci a fini.
+    let readings = Cell::new(3);
+    let held = |place: &Path| match readings.replace(readings.get() - 1) {
+        1 => to_bin(place),
+        _ => Err(io::ErrorKind::WouldBlock.into()),
+    };
+    collection.trash_with(&rel("Deux"), held).unwrap();
+    assert_eq!(shown(&collection), ["b.yml", "c.yml"]);
 }
 
 /// Bibliothèque réelle, corbeille du test : elle suit `XDG_DATA_HOME`, donné à un processus enfant. Sous Windows, la

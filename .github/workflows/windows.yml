@@ -47,11 +47,9 @@ jobs:
       - name: Package and checksum
         run: |
           $version = python scripts/version.py
-          $file = "IamApi-$version-windows-x64.exe"
           mkdir release
-          Copy-Item app/src-tauri/target/release/iamapi.exe "release/$file"
-          $hash = (Get-FileHash "release/$file" -Algorithm SHA256).Hash.ToLowerInvariant()
-          "$hash  $file" | Set-Content release/SHA256SUMS.txt -Encoding ascii
+          Copy-Item app/src-tauri/target/release/iamapi.exe "release/IamApi-$version-windows-x64.exe"
+          python scripts/checksums.py release
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: windows-x64
@@ -85,11 +83,51 @@ jobs:
       - name: Package Ubuntu and Linux archives
         run: |
           bash scripts/package-linux.sh
-          cd release
-          sha256sum IamApi-* > linux.sha256
+          python3 scripts/checksums.py release
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: linux-x64
+          path: release/
+          if-no-files-found: error
+  cli:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-24.04, python: python3 }
+          - { os: windows-2022, python: python }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      # Git for Windows would otherwise give CRLF line endings to the shell scripts and the examples.
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.99.0 --profile minimal
+      - run: rustup override set 1.99.0
+      - name: Build, check and pack the command
+        run: ${{ matrix.python }} scripts/package-cli.py
+      - run: ${{ matrix.python }} scripts/checksums.py release
+      - name: Serve the archive as GitHub does, and once with a false checksum
+        shell: bash
+        run: scripts/try-cli.sh serve
+      - name: Install it with the action
+        uses: ./
+        with:
+          base-url: http://127.0.0.1:8765/good
+      - name: Play the installed command
+        shell: bash
+        run: scripts/try-cli.sh play
+      - name: Check what the action must refuse
+        shell: bash
+        run: scripts/try-cli.sh refuse
+      - name: Build and play the image
+        if: runner.os == 'Linux'
+        run: scripts/try-cli.sh image
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: cli-${{ runner.os }}
           path: release/
           if-no-files-found: error
   docs:
@@ -114,9 +152,34 @@ jobs:
         run: npm ci && npm run build
       - name: Check the sitemap, the page heads and the links of the website and the documentation
         run: python3 scripts/docs.py --pages
+  files:
+    needs: [windows, linux, cli]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
+        with:
+          path: release
+          merge-multiple: true
+      - name: Check what the scripts must refuse
+        run: python3 scripts/test_release.py
+      - name: Require every file of a release, and join their checksums
+        run: |
+          python3 scripts/checksums.py --join release
+          rm release/*.sha256
+          cd release
+          sha256sum --check SHA256SUMS.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: release
+          path: release/
+          if-no-files-found: error
   draft:
     if: github.ref_type == 'tag' && github.event_name == 'push'
-    needs: [windows, linux, docs]
+    needs: [files, docs]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -124,13 +187,8 @@ jobs:
     steps:
       - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
         with:
-          name: windows-x64
-      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
-        with:
-          name: linux-x64
-      - run: |
-          cat linux.sha256 >> SHA256SUMS.txt
-          sha256sum --check SHA256SUMS.txt
+          name: release
+      - run: sha256sum --check SHA256SUMS.txt
       - name: Prepare a draft for manual verification
         env:
           GH_TOKEN: ${{ github.token }}
@@ -139,6 +197,7 @@ jobs:
             echo "Release already prepared. Keeping existing assets."
             exit 0
           fi
+          mapfile -t files < <(cut --characters=67- SHA256SUMS.txt)
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
             --verify-tag --draft --prerelease --generate-notes --title "IamApi $GITHUB_REF_NAME" \
-            IamApi-* SHA256SUMS.txt
+            "${files[@]}" SHA256SUMS.txt

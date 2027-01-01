@@ -55,7 +55,7 @@ fn an_aws_profile_needs_consent_for_each_server() {
         let params = [("name", "atelier"), ("host", refused)];
         let codes = [Code::SignaturesAwsUnconfirmed, Code::CliAwsProfile];
         let expected = codes.map(|code| text(code, params)).join("\n");
-        assert_eq!((shown.code, shown.errors.trim_end()), (1, &*expected));
+        assert_eq!((shown.code, shown.errors.trim_end()), (6, &*expected));
     }
     assert!(requests(&received).is_empty());
 

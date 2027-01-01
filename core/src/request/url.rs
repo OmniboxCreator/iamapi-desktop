@@ -15,15 +15,17 @@
 //! sont pas lus à l'envoi : un paramètre désactivé est absent de `url`, un doublon y figure deux
 //! fois, une ligne présente seulement dans `params` ne part pas.
 
+use super::login::realm;
 use super::values::Values;
 use super::{Header, HeaderOrigin};
 use crate::error::{Code, Error, Result};
 use crate::model::{Http, Param, ParamKind};
 use crate::vars::{Missing, keys, next_placeholder};
+use crate::vault::Secret;
 use std::collections::{HashMap, HashSet};
 use std::fmt::Write;
 use std::ops::Range;
-use url::{Host, form_urlencoded};
+use url::{Host, form_urlencoded, quirks};
 
 pub(super) struct Address {
     /// `schéma://hôte:port`, comme écrits. Vide : rien n'est encore écrit.
@@ -312,6 +314,32 @@ fn host_header(authority: &str, is_tls: bool) -> Option<(String, String)> {
         None => name.clone(),
     };
     Some((name, header))
+}
+
+/// Ce que ce secret devient dans l'adresse d'un serveur : tel quel, en minuscules, réduit à l'hôte s'il porte une adresse entière, ou au
+/// royaume s'il est un compte ; et, accentué, chaque nom en punycode de `server` où un de ses morceaux est joint à du texte.
+pub(crate) fn host_forms(secret: &str, server: &str) -> Vec<Secret> {
+    let (_, authority, _) = split(secret);
+    let written = [false, true].map(|is_tls| host_header(authority, is_tls));
+    let mut forms: Vec<_> = written
+        .into_iter()
+        .flatten()
+        .flat_map(|(name, header)| [name, header])
+        .collect();
+    if !authority.is_ascii() {
+        let labels = split(server).1.split(['.', ':']);
+        let labels = labels.filter(|label| label.starts_with("xn--"));
+        for piece in authority.split(['.', ':']).map(quirks::domain_to_unicode) {
+            let joined = labels.clone();
+            let joined = joined.filter(|label| quirks::domain_to_unicode(label).contains(&piece));
+            forms.extend(joined.filter(|_| !piece.is_empty()).map(str::to_owned));
+            forms.push(piece);
+        }
+    }
+    forms.extend(realm(secret).map(str::to_uppercase));
+    forms.extend([authority, secret].map(str::to_lowercase));
+    forms.push(secret.to_owned());
+    forms.into_iter().map(Secret::new).collect()
 }
 
 /// Hôte auquel s'adresse une requête prête à partir : l'en-tête `Host` envoyé, sans le port du schéma.

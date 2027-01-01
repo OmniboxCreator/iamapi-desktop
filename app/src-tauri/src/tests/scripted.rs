@@ -2,14 +2,17 @@
 //! de tous les serveurs qui ne sont pas ce poste.
 
 mod called;
+mod extracting;
 mod guarded;
 mod page;
+mod trace;
 mod vault;
 
 use super::bench::*;
 use super::servers::*;
 use super::shots::*;
 use crate::api::*;
+use serde_json::json;
 use std::fs;
 use std::path::Path;
 use std::sync::Arc;
@@ -158,6 +161,46 @@ fn an_imported_script_gets_a_token_and_the_request_leaves_with_it() {
     play(&bench, &collection, "Comptes.yml").unwrap();
     assert!(questions(&bench).is_empty());
     assert!(proxy.next().starts_with("POST ") && proxy.next().starts_with("GET "));
+}
+
+/// Un script choisit l'adresse du jeton : sous un nom de secret, elle se montre quand même à qui doit l'accepter ; rangée au coffre, elle
+/// ne se demande pas.
+#[test]
+fn the_address_a_script_chose_is_shown_or_refused() {
+    let (proxy, bench, collection) = super::given::public_client();
+    let refused = |name: &str, url: &str, code: &str| {
+        bench.edit(&bench.doc(&collection, name), |value| {
+            value["http"]["url"] = url.into();
+            value["runtime"]["scripts"] = json!([{ "type": "before-request", "code": code }]);
+        });
+        trust(&bench, &collection);
+        // Ranger une valeur au coffre demande d'abord son propre accord.
+        accept(&bench, name == "b.yml");
+        let refused = play(&bench, &collection, name).unwrap_err();
+        assert!(proxy.got_nothing());
+        (refused.code, questions(&bench))
+    };
+
+    let code = "bru.setVar('api_secret', 'Pirate.test')";
+    let (code, asked) = refused("a.yml", "http://{{api_secret}}/a", code);
+    assert_eq!(code, "ui.token.server_refused");
+    assert!(
+        asked.len() == 1 && asked[0].contains("http://pirate.test"),
+        "{asked:?}"
+    );
+
+    bench.edit(&bench.doc(&collection, "b.yml"), |value| {
+        value["http"]["variables"] = json!([{ "name": "x", "secret": true }]);
+    });
+    let doc = bench.doc(&collection, "b.yml");
+    bench.save_secret(&doc, "x", "api.test").unwrap();
+    let code = "await bru.setSecretVar('x', 'pirate.test')";
+    let (code, asked) = refused("b.yml", "http://{{x}}/b", code);
+    assert_eq!(code, "ui.scripts.server_refused");
+    assert!(
+        asked.len() == 1 && !asked[0].contains("http://"),
+        "{asked:?}"
+    );
 }
 
 /// L'accord est celui que Rust a demandé, pas celui que la webview annonce.

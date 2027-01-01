@@ -54,6 +54,10 @@ tar -xzf IamApi-*-linux-x64.tar.gz
 
 Si la fenêtre reste vide, voyez [Dépannage](/fr/help/troubleshooting#la-fenetre-reste-vide-sous-linux).
 
+## La commande pour un terminal
+
+Pour envoyer des requêtes ou jouer des tests depuis un terminal ou un outil d’intégration continue, un programme à part, `iamapi-cli`, est dans les mêmes versions. Voyez [Ligne de commande](/fr/help/command-line#installer).
+
 ## L’emporter avec ses données
 
 Par défaut, réglages, brouillons et secrets vont dans le dossier de données de votre compte. Pour les garder à côté du programme, sur un disque à part par exemple, créez avant le premier lancement un dossier nommé `iamapi-data` à côté de lui. IamApi n’emploie alors que ce dossier.

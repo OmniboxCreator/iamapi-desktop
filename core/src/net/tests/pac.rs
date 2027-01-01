@@ -727,3 +727,26 @@ async fn a_script_is_read_in_its_charset() {
         );
     }
 }
+
+/// Qui tient l'adresse du script choisit le proxy : il n'obtient pas la session pour autant. Sans demande de sa part, rien n'est à accepter.
+#[tokio::test]
+async fn a_proxy_of_the_typed_script_gets_no_session_unasked() {
+    let bench = Bench::new();
+    for (answer, expected) in [
+        (
+            "HTTP/1.1 407 X\r\nProxy-Authenticate: Negotiate\r\nProxy-Authenticate: NTLM\r\nContent-Length: 0\r\n\r\n",
+            Err(Code::LoginSessionUnconfirmed),
+        ),
+        ("HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n", Ok(200)),
+    ] {
+        let (port, _at_proxy) = replying(answer).await;
+        let (address, _asked) = serving(&always(&format!("PROXY proxy.test:{port}"))).await;
+        let mut request = by(&address, "http://interne.test/x");
+        request.settings.timeout = Some(servers::PATIENCE);
+        let sent = bench.send(&request).await;
+        let seen = sent
+            .map(|sent| sent.response.head.status)
+            .map_err(|error| error.code);
+        assert_eq!(seen, expected);
+    }
+}

@@ -1,0 +1,7 @@
+info:
+  name: Arrêt
+  type: folder
+  seq: 11
+
+request:
+  auth: inherit

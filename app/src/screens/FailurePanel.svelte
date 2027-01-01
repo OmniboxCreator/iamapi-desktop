@@ -4,7 +4,7 @@
   import { advice, headline, isUnsent, phaseName, type Remedy, split, stages } from '../lib/exchange'
   import { dateTime, duration, failureText, type Key, t } from '../lib/i18n.svelte'
   import { copy, send, targetName } from '../lib/state/actions'
-  import { allowFile, allowProxy, askToken, openAuth, parentOfFile } from '../lib/state/compose'
+  import { allowFile, allowProxy, askToken, openAuth, openCollectionSettings, parentOfFile } from '../lib/state/compose'
   import { useWorkspace } from '../lib/state/context'
   import { showCookies, showProxy, showSettings } from '../lib/state/sheets'
   import type { OpenDocument } from '../lib/state/documents.svelte'
@@ -49,6 +49,7 @@
     cookies: { label: 'ui.advice.cookies_do', run: () => showCookies(ws, doc, failure.params.host ?? address) },
     settings: { label: 'ui.advice.proxy_settings_do', run: () => showProxy(ws, failure.code) },
     certificates: { label: 'ui.advice.certificates_do', run: () => showSettings(ws, 'certificates') },
+    collection: { label: 'ui.advice.collection_do', run: () => openCollectionSettings(ws, doc) },
     proxy: { label: 'ui.advice.allow_do', run: async () => (await allowProxy(ws, doc)) && send(ws, {}, doc) },
   }
 </script>

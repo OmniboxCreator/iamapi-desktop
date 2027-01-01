@@ -170,7 +170,10 @@ fn an_agreement_never_covers_what_a_link_put_there_since_leads_to() {
     let link = bench.path("raccourci.txt");
     symlink(bench.path("prive.txt"), &link).unwrap();
     *bench.desk.files.lock().unwrap() = vec![link];
-    bench.shell.files_pick(doc.id.clone(), false).unwrap();
+    bench
+        .shell
+        .files_pick(doc.id.clone(), false, false)
+        .unwrap();
     assert_eq!(allowed(&bench, &collection), ["cle.txt", "prive.txt"]);
 }
 
@@ -234,7 +237,7 @@ fn a_picked_file_is_allowed_unless_it_is_ours() {
     fs::write(bench.path("dehors.txt"), "c").unwrap();
     let pick = |files: Vec<std::path::PathBuf>| {
         *bench.desk.files.lock().unwrap() = files;
-        bench.shell.files_pick(doc.id.clone(), true)
+        bench.shell.files_pick(doc.id.clone(), true, false)
     };
     let outside = bench.path("dehors.txt");
     let written = pick(vec![
@@ -263,7 +266,10 @@ fn the_files_of_a_request_never_saved_follow_it_into_its_collection() {
     fs::write(bench.path("dehors.txt"), "contenu").unwrap();
     let doc = bench.shell.doc_new(None).unwrap();
     *bench.desk.files.lock().unwrap() = vec![bench.path("dehors.txt")];
-    let picked = bench.shell.files_pick(doc.id.clone(), false).unwrap();
+    let picked = bench
+        .shell
+        .files_pick(doc.id.clone(), false, false)
+        .unwrap();
     let url = server.at("/");
     let (revision, _) = bench.edit(&doc, |value| {
         value["http"]["url"] = url.into();
@@ -551,4 +557,82 @@ fn a_misleading_proxy_never_reaches_the_question() {
         ("ui.proxy_unconfirmed", &masked)
     );
     assert!(bench.desk.questions.lock().unwrap().is_empty());
+}
+
+/// Ce que l'écran des réglages écrit, pas encore enregistré : le proxy sert avec son compte, puis plus du tout une fois coupé.
+#[test]
+fn the_proxy_typed_in_the_settings_of_the_collection_is_followed() {
+    let (proxy, direct) = (Server::new(|_| ok("", "")), Server::new(|_| ok("", "")));
+    let bench = Bench::new();
+    let url = format!("http://exemple.localhost:{}/", direct.port);
+    let collection = bench.open_with(&[
+        (
+            "opencollection.yml",
+            "opencollection: 1.0.0\ninfo:\n  name: Essai\n",
+        ),
+        ("r.yml", &request("GET", &url, "")),
+    ]);
+    let doc = bench.doc(&collection, "r.yml");
+    bench.save_secret(&doc, "proxy_password", "mot").unwrap();
+    let parent = bench.doc(&collection, "");
+    let typed = serde_json::json!({
+        "inherit": false,
+        "config": {
+            "protocol": "http",
+            "hostname": "127.0.0.1",
+            "port": proxy.port,
+            "auth": { "username": "ada", "password": "{{proxy_password}}" },
+        },
+    });
+    bench.edit(&parent, |value| value["config"]["proxy"] = typed.clone());
+    *bench.desk.accepts.lock().unwrap() = true;
+    assert!(
+        bench
+            .shell
+            .proxy_allow(doc.id.clone(), doc.revision)
+            .unwrap()
+    );
+    bench.send(&doc).unwrap();
+    // `ada:mot`, en base64.
+    let received = proxy.next().to_lowercase();
+    assert!(
+        received.contains("proxy-authorization: basic ywrhom1vda=="),
+        "{received}"
+    );
+    assert!(direct.got_nothing());
+
+    let parent = bench.shell.doc_read(parent.id).unwrap();
+    bench.edit(&parent, |value| {
+        value["config"]["proxy"]["disabled"] = true.into()
+    });
+    bench.send(&doc).unwrap();
+    direct.next();
+    assert!(proxy.got_nothing());
+}
+
+/// Choisi pour un certificat, un fichier s'écrit depuis la collection s'il y est. D'ailleurs, il est permis comme certificat, et ne se
+/// joint pas pour autant.
+#[test]
+fn a_picked_certificate_is_allowed_as_such_only() {
+    let bench = Bench::new();
+    let collection = bench.open_with(&[
+        ("opencollection.yml", "info:\n  name: Essai\n"),
+        ("certs/client.crt", "x"),
+    ]);
+    let parent = bench.doc(&collection, "");
+    let outside = bench.path("client.key");
+    fs::write(&outside, "x").unwrap();
+    let pick = |file: &std::path::Path| {
+        bench.desk.files.lock().unwrap().push(file.to_owned());
+        let id = parent.id.clone();
+        bench.shell.files_pick(id, false, true).unwrap().remove(0)
+    };
+    assert_eq!(
+        pick(&bench.path("essai/certs/client.crt")),
+        "certs/client.crt"
+    );
+    assert_eq!(pick(&outside), outside.to_string_lossy());
+    let now = bench.collection(&collection.id);
+    assert_eq!(now.allowed_certificates.len(), 1);
+    assert!(now.allowed_files.is_empty());
 }

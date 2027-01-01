@@ -75,6 +75,7 @@ export function answer(method: string, address: string, body: string): Answer {
     const wanted = new URLSearchParams(query)
     return { ...json(200, 'OK', null, [2, 6, 14, 1, 9, 60]), body: measures(Number(wanted.get('mo') ?? 1), wanted.get('note')) }
   }
+  if (path.startsWith('/archives')) return json(404, 'Not Found', { erreur: 'introuvable', message: 'Cette archive n’existe pas.' }, [3, 9, 18, 1, 12, 1])
   if (path === '/sante') return json(200, 'OK', { etat: 'ok', base: 'ok', file: 'ok' }, [2, 6, 14, 1, 4, 1])
   return json(200, 'OK', { methode: method, chemin: path, recu: sent }, [5, 12, 24, 1, 38, 4])
 }

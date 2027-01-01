@@ -394,9 +394,12 @@ const ALTERED = /…(?!\}|\(\d+\))|\\'/;
 function installRunner(bru, input) {
   const changes = {};
   const data = Object.assign(Object.create(null), parse(input.request.iteration_data ?? '{}'));
+  const [iterationIndex, totalIterations] = input.request.iteration ?? [];
+  const isSeries = iterationIndex !== undefined;
+  let isChanged = false;
   const setNextRequest = name => {
-    if (name === null) changes.stopExecution = true;
-    else if (typeof name === 'string') changes.nextRequest = name;
+    if (name === null) changes.nextRequest = 'end';
+    else if (typeof name === 'string') changes.nextRequest = { request: name };
     else throw new TypeError('setNextRequest: expected a name or null');
   };
   bru.setNextRequest = setNextRequest;
@@ -404,20 +407,29 @@ function installRunner(bru, input) {
     setNextRequest,
     skipRequest() { if (!input.response) changes.skipRequest = true; },
     stopExecution() { changes.stopExecution = true; },
-    iterationIndex: undefined,
-    totalIterations: undefined,
+    iterationIndex,
+    totalIterations,
     iterationData: {
       get(key) {
         const value = key === undefined ? data : data[key];
         return value === undefined ? undefined : parse(pack(value));
       },
       has: key => Object.hasOwn(data, key),
-      set(key, value) { data[key] = parse(pack(value)); },
-      unset(key) { delete data[key]; },
+      // Dans une série, `{{colonne}}` suit, comme dans Bruno.
+      set(key, value) {
+        if (isSeries) bru.setVar(key, value);
+        data[key] = parse(pack(value));
+        isChanged = true;
+      },
+      unset(key) {
+        if (isSeries) bru.deleteVar(key);
+        delete data[key];
+        isChanged = true;
+      },
       stringify: () => pack(data),
     },
   };
-  return () => ({ ...changes, iterationData: Object.keys(data).length ? pack(data) : undefined });
+  return () => ({ ...changes, iterationData: isChanged ? pack(data) : undefined });
 }
 
 function makeBru(native, later, input, absent) {

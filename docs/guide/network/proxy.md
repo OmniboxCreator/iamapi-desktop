@@ -7,7 +7,7 @@ description: Send requests through the proxy of your system, one you enter or a 
 IamApi uses the proxy of your system, so there is often nothing to set. To change it, open **Settings → Proxy**.
 
 ::: warning Not tested on a real company network
-System proxies, PAC scripts and Windows sign-in to a proxy are tested against servers made for this purpose, not yet on a real company network. If yours fails, [tell us](https://github.com/OmniboxCreator/iamapi-desktop/issues) with fictional names.
+System proxies, PAC scripts, automatic detection and Windows sign-in to a proxy are tested on a Windows test domain, not yet on a real company network. If yours fails, [tell us](https://github.com/OmniboxCreator/iamapi-desktop/issues) with fictional names.
 :::
 
 | **Go through** | What it does |
@@ -31,14 +31,16 @@ With **Set by hand**, list in **Exceptions** the servers to reach without the pr
 
 ## A script (PAC)
 
+If the proxy that your script chooses asks for the session open on this computer, IamApi asks you first, once per proxy and per collection. The one from the Windows settings receives it without a question, as in a browser.
+
 An address is read again every 30 minutes, a file at each request. The script never sees the path of an `https` address. If it cannot be reached, the request leaves without a proxy, and the response says so.
 
 ## The proxy of a collection
 
-A collection can impose its own proxy, in `opencollection.yml`. It comes before the one of the settings.
+A collection can have its own proxy, the same for the whole team. Right-click the collection in the tree, choose **Edit**, open **Settings**, and set **Proxy** to **Its own**. It comes before the one in the settings of IamApi, and is written in `opencollection.yml`:
 
 <<< @/examples/network/proxy.yml
 
-This proxy sees the servers you contact and, over `http`, everything you send. So nothing leaves before you choose **Accept this proxy**. The agreement covers this host and this port. It is remembered for this collection on this computer, and there is [no screen yet to withdraw it](/help/limits#secrets).
+This proxy sees the servers you contact and, over `http`, everything you send. So nothing leaves before you choose **Accept this proxy**. The agreement covers this host and this port. It is remembered for this collection on this computer, and you can [remove it](/vault/servers#review-and-remove) at any time.
 
-`disabled: true` in `proxy` forces a direct connection. For Digest, NTLM or Negotiate, write the method before the name: `digest:ada`, `ntlm:DOMAIN\ada`, or `negotiate:` alone for the open session.
+**No proxy** forces a direct connection (`disabled: true` in the file). For Digest, NTLM or Negotiate, write the method before the name: `digest:ada`, `ntlm:DOMAIN\ada`, or `negotiate:` alone for the open session.

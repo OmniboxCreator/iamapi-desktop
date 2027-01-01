@@ -360,6 +360,17 @@ fn read_request(stream: &mut impl Read) -> Vec<u8> {
     [request, body].concat()
 }
 
+/// Affiche jusqu'à `text` compris.
+pub fn read_until(output: &mut impl Read, text: &str) -> String {
+    let mut screen = Vec::new();
+    let mut byte = [0];
+    while !screen.ends_with(text.as_bytes()) {
+        output.read_exact(&mut byte).unwrap();
+        screen.extend(byte);
+    }
+    String::from_utf8(screen).unwrap()
+}
+
 pub fn ok(_: &[u8]) -> Vec<u8> {
     b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok".to_vec()
 }

@@ -36,7 +36,7 @@ export const item = (segment: string, value: object, children: Array<Item> | nul
   version: 1,
 })
 
-const folder = (name: string, children: Array<Item>) =>
+export const folder = (name: string, children: Array<Item>) =>
   item(name, { info: { name, type: 'folder' }, request: { auth: 'inherit' } } satisfies ParentFile, children)
 
 const COMMON: Array<Entry> = [
@@ -47,7 +47,10 @@ const COMMON: Array<Entry> = [
   { name: 'X-Debug', value: '1', disabled: true },
 ]
 
-function request(method: string, name: string, url: string, data?: object): Item {
+/** Nature de ce fichier dans l'arbre : une page et un script seuls y sont, sans rien à envoyer. */
+export const kindOf = ({ info }: Record<string, unknown>) => (['app', 'script'] as const).find((kind) => kind === (info as { type?: string } | undefined)?.type) ?? 'http'
+
+export function request(method: string, name: string, url: string, data?: object): Item {
   const query = url.split('?')[1]?.split('&').map((pair) => pair.split('=')) ?? []
   const file: RequestFile = {
     info: { name, type: 'http' },

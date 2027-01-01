@@ -425,7 +425,7 @@ fn refused_axios_requests_never_expose_credentials_in_errors_or_logs() {
 "#,
     );
     let shown = bench.run(&["r.yml", "--scripts"]);
-    assert_eq!(shown.code, 1, "{}", shown.errors);
+    assert_eq!(shown.code, 6, "{}", shown.errors);
     assert!(
         !shown.errors.contains("credential-marker"),
         "{}",

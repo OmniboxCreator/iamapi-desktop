@@ -40,7 +40,7 @@ pub struct Space {
     /// aussi, puis tout le reste derrière lui.
     pub moving: RwLock<()>,
     /// Une lecture du dossier à la fois. Se prend sans tenir `inside`.
-    reading: Mutex<()>,
+    pub reading: Mutex<()>,
     /// Une relecture attend déjà : une seconde ne trouverait rien de plus.
     is_rereading: AtomicBool,
     /// Une identité changée se demande au coffre une fois à la fois : la seconde retirerait la question de la première.

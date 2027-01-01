@@ -4,6 +4,7 @@
 use super::{Journey, Order, Outgoing, Ticket, shown_proxy};
 use crate::api::*;
 use crate::collections::Space;
+use crate::flights::cancelled;
 use crate::shell::{Shell, hold};
 use crate::writes::SAFE;
 use iamapi_core::error::{Code, Error, Result as CoreResult};
@@ -41,8 +42,8 @@ pub struct Asking {
     /// Son nom peut être tiré d'un secret.
     redactor: Redactor,
     is_protected: bool,
-    /// Une question à la fois. Refusée une fois, plus aucune n'est posée : un script en ouvrirait autant qu'il veut.
-    turn: tokio::sync::Mutex<()>,
+    /// Une question à la fois, dans toute la série s'il y en a une. Refusée une fois, plus aucune n'est posée : un script en ouvrirait autant qu'il veut.
+    turn: Arc<tokio::sync::Mutex<()>>,
     clock: Mutex<Clock>,
 }
 
@@ -66,6 +67,8 @@ impl Loan {
         let proxies = outgoing
             .is_collection_proxy
             .then(|| subject.allowed_proxies.clone());
+        let series = journey.stage.as_ref().map(|stage| &stage.series);
+        let turn = series.map(|series| Arc::clone(&series.turn));
         Ok(Self {
             asking: Asking {
                 shell: Arc::clone(shell),
@@ -79,7 +82,7 @@ impl Loan {
                 proxies,
                 redactor: outgoing.prepared.redactor(),
                 is_protected: environment.is_some_and(|active| active.protected),
-                turn: tokio::sync::Mutex::default(),
+                turn: turn.unwrap_or_default(),
                 clock: Mutex::default(),
             },
             client: shell.client()?,
@@ -88,13 +91,15 @@ impl Loan {
     }
 
     pub fn outside(&self) -> Outside<'_, Asking> {
+        let Asking { journey, space, .. } = &self.asking;
         Outside {
             client: &self.client,
-            jar: Some(&self.asking.space.jar),
+            jar: Some(journey.jar(space)),
             defaults: &self.defaults,
             consent: &self.asking,
-            session: &self.asking.journey.session,
-            runs: &self.asking.journey.runs,
+            session: &journey.session,
+            runs: &journey.runs,
+            turn: journey.stage.as_ref().map(|stage| &*stage.turn),
         }
     }
 }
@@ -104,11 +109,12 @@ const SCRIPT: &str = "ui.scripts.server_question";
 
 impl Consent for Asking {
     async fn agree(&self, call: Call<'_>) -> CoreResult<Agreed> {
-        let _turn = self.turn.lock().await;
+        // Attendre la fin de la question d'une autre file, c'est encore attendre l'utilisateur.
+        let _turn = self.waiting(self.turn.lock()).await;
         let place = call.servers.first().map_or(&call.address, |one| &one.shown);
         let place = place.clone();
         let refused = || Error::new(Code::ScriptServer, [("server", place.clone())]);
-        if self.refusal().is_some() {
+        if self.closed().is_some() {
             return Err(refused());
         }
         if let (Some(known), Proxy::Manual(proxy)) = (&self.proxies, call.proxy) {
@@ -121,12 +127,16 @@ impl Consent for Asking {
             }
         }
         if self.is_protected && !SAFE.contains(&call.method) {
-            let write = format!("{} {}", call.method, call.address);
+            let write = Write {
+                method: call.method.to_owned(),
+                address: call.address.clone(),
+            };
+            let stage = self.journey.stage.clone();
             let asked = self.ask(move |shell, space| {
-                shell.agree_in(space, "ui.scripts.write_question", &[("write", &write)])
+                shell.agree_to_write(space, &[write], &[], stage.as_ref())
             });
             if !asked.await {
-                self.refuse(Failure::ui("ui.cancelled"));
+                self.refuse(self.journey.declined());
                 return Err(refused());
             }
         }
@@ -152,10 +162,11 @@ impl Consent for Asking {
     }
 
     async fn rewrite(&self, secret: Rewrite) -> CoreResult<()> {
-        let _turn = self.turn.lock().await;
+        // Attendre la fin de la question d'une autre file, c'est encore attendre l'utilisateur.
+        let _turn = self.waiting(self.turn.lock()).await;
         let name = secret.name.clone();
         let refused = Error::new(Code::ScriptSecretRefused, [("name", name.clone())]);
-        if self.refusal().is_some() {
+        if self.closed().is_some() {
             return Err(refused);
         }
         let own = (self.doc.clone(), self.granted);
@@ -172,6 +183,22 @@ impl Consent for Asking {
         Err(refused)
     }
 
+    async fn present(&self, origin: &str) -> bool {
+        let _turn = self.waiting(self.turn.lock()).await;
+        if self.closed().is_some() {
+            return false;
+        }
+        let (doc, wanted) = (self.doc.clone(), origin.to_owned());
+        let asked = move |shell: &Shell, space: &Space| {
+            shell.agree_origin(space, &doc, &wanted).map(|()| true)
+        };
+        let is_agreed = self.ask(asked).await;
+        if !is_agreed {
+            self.refuse(Failure::ui("ui.session_refused").with("origin", origin));
+        }
+        is_agreed
+    }
+
     fn waited(&self) -> Duration {
         let clock = hold(&self.clock);
         clock.past + clock.since.map_or(Duration::ZERO, |since| since.elapsed())
@@ -184,6 +211,16 @@ impl Asking {
         hold(&self.journey.refusal).clone()
     }
 
+    /// À lire avant toute question : ce qui a été refusé ici, ou dans une autre file de la série, arrête aussi cette requête.
+    pub(super) fn closed(&self) -> Option<Failure> {
+        let stage = self.journey.stage.as_ref();
+        if stage.is_some_and(|stage| stage.series.refusal().is_some()) {
+            // Refusée à une autre file, comme dans `stage::in_turn` : pas encore partie, celle-ci n'aura pas joué.
+            hold(&self.journey.refusal).get_or_insert_with(cancelled);
+        }
+        self.refusal()
+    }
+
     /// Les variables de la collection ont changé.
     pub fn tell(&self) {
         self.shell.tell_agreement(&self.space, false);
@@ -191,6 +228,9 @@ impl Asking {
 
     /// Le premier refus est celui qui explique les autres.
     pub(super) fn refuse(&self, failure: Failure) {
+        if let Some(stage) = &self.journey.stage {
+            stage.series.refuse(&failure);
+        }
         hold(&self.journey.refusal).get_or_insert(failure);
     }
 
@@ -206,14 +246,21 @@ impl Asking {
         &self,
         question: impl FnOnce(&Shell, &Space) -> Result<bool, Failure> + Send + 'static,
     ) -> Result<bool, Failure> {
-        hold(&self.clock).since = Some(Instant::now());
         let (shell, space) = (Arc::clone(&self.shell), Arc::clone(&self.space));
-        let answer = spawn_blocking(move || question(&shell, &space)).await;
+        let answer = spawn_blocking(move || question(&shell, &space));
+        let answer = self.waiting(answer).await;
+        answer.unwrap_or_else(|_| Err(Failure::ui("ui.cancelled")))
+    }
+
+    /// Ce temps-là ne compte pas dans le délai du script.
+    async fn waiting<T>(&self, work: impl Future<Output = T>) -> T {
+        hold(&self.clock).since = Some(Instant::now());
+        let done = work.await;
         let mut clock = hold(&self.clock);
         if let Some(since) = clock.since.take() {
             clock.past += since.elapsed();
         }
-        answer.unwrap_or_else(|_| Err(Failure::ui("ui.cancelled")))
+        done
     }
 
     fn unchecked_at(&self, address: &str) -> Option<crate::db::Server> {

@@ -20,7 +20,8 @@ export type MenuItem = {
   keys?: Array<string>
   danger?: boolean
 }
-export type MenuRequest = { anchor: HTMLElement; label: string; items: Array<MenuItem>; pick: (id: string) => unknown }
+/** `back` : reçoit le focus à la fermeture, si `anchor` ne peut pas. */
+export type MenuRequest = { anchor: HTMLElement; back?: HTMLElement; label: string; items: Array<MenuItem>; pick: (id: string) => unknown }
 export type Tip = { anchor: DOMRect; key: string; isAbove?: boolean } & (
   | { kind: 'variable'; name: string }
   | { kind: 'timings'; exchange: Exchange }

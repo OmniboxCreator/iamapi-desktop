@@ -1,7 +1,7 @@
 // Requête résolue, pour le faux cœur : ce que `core::request` rendrait des situations que montrent les écrans.
 
 import { authKind } from '../../shape'
-import type { Auth, Entry, FileText, OAuth2, ParentFile, RequestFile, RequestSettings } from '../index'
+import type { Auth, Entry, OAuth2, ParentFile, RequestFile, RequestSettings } from '../index'
 import type { Failure, Header, InheritedSettings, Origin, Preview, ProxyUse, Settings } from '../types'
 import { jsonFault } from './json'
 import { type Sized, sized } from './joined'
@@ -86,9 +86,10 @@ function joinedHost(written: string): string {
 
 /** Proxy écrit par la collection. `null` : aucun, ou celui du poste, que le faux cœur ne lit pas. */
 export function collectionProxy({ parents }: Chain, scopes: Scopes, facts: Facts, mask?: string): ProxyUse | null {
-  const root = parents.at(-1)?.file as { config?: { proxy?: { inherit?: boolean; config?: { hostname?: FileText; port?: FileText } } } } | undefined
-  const { inherit, config } = root?.config?.proxy ?? {}
-  if (inherit !== false) return null
+  const root = parents.at(-1)?.file as ParentFile | undefined
+  const { inherit, disabled, config } = root?.config?.proxy ?? {}
+  if (inherit !== false || disabled) return null
+  if (!String(config?.hostname ?? '').trim()) throw failure('request.proxy_host')
   scopes.place = null
   const at = (hidden?: string) => {
     const host = scopes.render(String(config?.hostname ?? ''), hidden)

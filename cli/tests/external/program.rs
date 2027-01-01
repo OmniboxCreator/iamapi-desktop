@@ -308,7 +308,7 @@ fn a_program_in_the_current_folder_is_never_run() {
     let expected = failed("acces", &format!("équipe, {REFERENCE}"), &problem);
     assert_eq!(
         (refused.code, refused.errors.lines().next()),
-        (1, Some(&*expected))
+        (6, Some(&*expected))
     );
     assert!(journal(&program).is_empty() && requests(&received).is_empty());
 

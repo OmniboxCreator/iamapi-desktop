@@ -1,0 +1,19 @@
+[
+  { "request": "GET /ok", "status": 200, "body": "ok" },
+  { "request": "GET /interdit", "status": 500, "body": "une étape sautée a joué" },
+  { "request": "POST /connexion", "contains": ["\"compte\": \"ada\""], "status": 200, "headers": ["Content-Type: application/json", "Set-Cookie: session=ouverte; Path=/"], "body": "{\"jeton\":\"j-1\"}" },
+  { "request": "GET /articles/1", "contains": ["Bearer j-1", "session=ouverte"], "status": 200, "headers": ["Content-Type: application/json"], "body": "{\"titre\":\"Dune\"}" },
+  { "request": "GET /articles", "contains": ["Bearer j-1", "session=ouverte"], "status": 200, "headers": ["Content-Type: application/json"], "body": "[{\"titre\":\"Dune\"}]" },
+  { "request": "POST /articles", "contains": ["Bearer j-1", "session=ouverte", "\"titre\": \"Dune, tome 2\""], "status": 201 },
+  { "request": "GET /articles/1", "status": 401 },
+  { "request": "GET /articles", "status": 401 },
+  { "request": "POST /articles", "status": 401 },
+  { "request": "GET /personnes/Ada?age=036", "status": 200 },
+  { "request": "GET /personnes/Ada?age=36", "status": 200 },
+  { "request": "GET /personnes/Linus?age=55", "status": 200 },
+  { "request": "POST /personnes", "contains": ["\"nom\": \"Ada\", \"adresse\": {\"ville\":\"Lyon\"}, \"note\": \"un, deux\""], "status": 201 },
+  { "request": "POST /personnes", "contains": ["\"nom\": \"Linus\", \"adresse\": {\"ville\":\"Nantes\"}, \"note\": \"{{serveur}}\""], "status": 201 },
+  { "request": "POST /personnes", "contains": ["\"nom\": \"Personne\", \"adresse\": {}, \"note\": \"\""], "status": 201 },
+  { "request": "GET /compteur", "contains": ["vu=oui"], "status": 200, "headers": ["Content-Type: application/json"], "body": "{\"deja\":true}" },
+  { "request": "GET /compteur", "status": 200, "headers": ["Content-Type: application/json", "Set-Cookie: vu=oui; Path=/"], "body": "{\"deja\":false}" }
+]

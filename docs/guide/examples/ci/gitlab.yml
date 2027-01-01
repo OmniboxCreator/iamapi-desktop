@@ -1,0 +1,21 @@
+# .gitlab-ci.yml, in the repository of the collection
+# API_KEY is a masked variable of Settings > CI/CD
+api:
+  image: buildpack-deps:trixie-curl # any image with curl and glibc 2.28 or later, so not Alpine
+  variables:
+    VERSION: "0.5.0"
+    RELEASES: https://github.com/OmniboxCreator/iamapi-desktop/releases/download
+  before_script:
+    - cd /usr/local/bin
+    - curl -fsSL --remote-name-all "$RELEASES/v$VERSION/iamapi-cli-$VERSION-linux-x64.tar.gz" "$RELEASES/v$VERSION/SHA256SUMS.txt"
+    - sha256sum --check --ignore-missing SHA256SUMS.txt
+    - tar -xzf "iamapi-cli-$VERSION-linux-x64.tar.gz"
+    - cd "$CI_PROJECT_DIR"
+  script:
+    - |
+      iamapi-cli run . --env Staging --scripts --var apiKey="$API_KEY" \
+        --allow-host https://staging.shop.example --reporter-junit report.xml
+  artifacts:
+    when: always # a failed run has a report too
+    reports:
+      junit: report.xml

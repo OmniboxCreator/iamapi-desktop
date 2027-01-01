@@ -18,9 +18,14 @@
     'matches', 'notMatches', 'in', 'notIn', 'between', 'length', 'isNull', 'isEmpty', 'isNotEmpty',
     'isDefined', 'isUndefined', 'isTruthy', 'isFalsy', 'isNumber', 'isString', 'isBoolean', 'isArray', 'isJson',
   ]
+  const isAlone = (operator = '') => operator.startsWith('is')
+  /** Sans valeur attendue, l'ancienne quitte le fichier. Elle revient avec un opérateur qui en veut une, tant que l'onglet est ouvert. */
   function setOperator(index: number, operator: string) {
-    const value = rows[index]?.value
-    edit(index, !operator.startsWith('is') && value == null ? { operator, value: '' } : { operator })
+    const { value, ...row } = rows[index]!
+    const place = `${doc.id} expected ${row.expression}`
+    if (value != null) ws.kept.set(place, value)
+    const next: Rule = { ...row, operator }
+    save(rows.with(index, isAlone(operator) ? next : { ...next, value: value ?? (ws.kept.get(place) as string | undefined) ?? '' }))
   }
 
   const save = (next: Array<Rule>) => ws.documents.editValue(doc, file => writeList(file, field, next))
@@ -41,7 +46,7 @@
         {#if !operators.includes(row.operator ?? '')}<option value={row.operator ?? ''}>{row.operator ?? '—'}</option>{/if}
         {#each operators as op (op)}<option value={op}>{op}</option>{/each}
       </select>
-      <label class="box"><input aria-label="{t('ui.scripts.expected')} {i + 1}" disabled={String(row.operator).startsWith('is')} value={row.value ?? ''} oninput={event => edit(i, { value: event.currentTarget.value })} /></label>
+      <label class="box"><input aria-label="{t('ui.scripts.expected')} {i + 1}" disabled={isAlone(row.operator)} value={row.value ?? ''} oninput={event => edit(i, { value: event.currentTarget.value })} /></label>
       <Button label={t('ui.table.remove', { name: i + 1 })} onclick={() => { add?.focus(); save(rows.filter((_, n) => n !== i)) }}>×</Button>
     </div>
   {/each}
