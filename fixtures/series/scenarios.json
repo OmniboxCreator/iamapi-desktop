@@ -1,0 +1,269 @@
+[
+  {
+    "name": "tout",
+    "why": "Toute la collection, dans l’ordre de l’arbre. `null` finit l’itération dans « Fin » : la suite n’a pas d’entrée.",
+    "options": {},
+    "expected": {
+      "success": false, "unchecked": 1, "stop": null,
+      "entries": [
+        ["Connexion/Se connecter.yml", 0, "passed", 200, {"répond 200": true}],
+        ["Articles/Détail/Lire.yml", 0, "passed", 200, {"res.body.titre eq": true, "répond 200": true}],
+        ["Articles/Lister.yml", 0, "passed", 200, {"répond 200": true}],
+        ["Articles/Créer.yml", 0, "passed", 201, {"répond 201": true}],
+        ["Sauts/Sauter.yml", 0, "skipped", null, {}],
+        ["Sauts/Par le nom.yml", 0, "passed", 200, {}],
+        ["Sauts/Recommencer.yml", 0, "passed", 200, {}],
+        ["Sauts/Recommencer.yml", 0, "passed", 200, {}],
+        ["Sauts/Recommencer.yml", 0, "passed", 200, {}],
+        ["Homonymes/Un/Arrivée.yml", 0, "passed", 200, {}],
+        ["Homonymes/Deux/Par le nom suivant.yml", 0, "passed", 200, {}],
+        ["Homonymes/Deux/Arrivée.yml", 0, "passed", 200, {}],
+        ["Homonymes/Trois/Par le chemin.yml", 0, "passed", 200, {}],
+        ["Homonymes/Quatre/Arrivée.yml", 0, "passed", 200, {}],
+        ["Échecs/Test.yml", 0, "failed", 200, {"répond 200": true, "répond 201": false}],
+        ["Échecs/Vérification.yml", 0, "failed", 200, {"res.status eq": false}],
+        ["Échecs/Script.yml", 0, "failed", null, {}],
+        ["Échecs/Introuvable.yml", 0, "passed", 404, {}],
+        ["Échecs/Injoignable.yml", 0, "failed", null, {}],
+        ["Appels/Appeler.yml", 0, "passed", 200, {"l’appelée répond": true}],
+        ["Appels/Continuer.yml", 0, "passed", 200, {}],
+        ["Compteur/Compter.yml", 0, "passed", 200, {"variables de l’itération d’avant": true, "cookies de l’itération d’avant": true}],
+        ["Fin/Finir.yml", 0, "passed", 200, {}]
+      ]
+    },
+    "gaps": [
+      "Une requête sautée garde le saut demandé par le même script ; Bruno l’oublie, et joue la suivante.",
+      "De deux requêtes du même nom, la première après celle qui joue ; Bruno prend toujours la première, et revient ici en arrière.",
+      "setNextRequest accepte un chemin ; Bruno ne le trouve pas, l’écrit dans son journal, et joue la suivante."
+    ]
+  },
+  {
+    "name": "dossier",
+    "why": "Un dossier se joue avec ses sous-dossiers.",
+    "options": {"roots": ["Connexion", "Articles"]},
+    "expected": {
+      "success": true, "unchecked": 0, "stop": null,
+      "entries": [
+        ["Connexion/Se connecter.yml", 0, "passed", 200, {"répond 200": true}],
+        ["Articles/Détail/Lire.yml", 0, "passed", 200, {"res.body.titre eq": true, "répond 200": true}],
+        ["Articles/Lister.yml", 0, "passed", 200, {"répond 200": true}],
+        ["Articles/Créer.yml", 0, "passed", 201, {"répond 201": true}]
+      ]
+    },
+    "gaps": [
+      "Sans -r, Bruno laisse de côté les sous-dossiers, sans un mot."
+    ]
+  },
+  {
+    "name": "dossier-seul",
+    "why": "Sans ses sous-dossiers.",
+    "options": {"roots": ["Connexion", "Articles"], "deep": false},
+    "expected": {
+      "success": true, "unchecked": 0, "stop": null,
+      "entries": [
+        ["Connexion/Se connecter.yml", 0, "passed", 200, {"répond 200": true}],
+        ["Articles/Lister.yml", 0, "passed", 200, {"répond 200": true}],
+        ["Articles/Créer.yml", 0, "passed", 201, {"répond 201": true}]
+      ]
+    },
+    "gaps": []
+  },
+  {
+    "name": "requete",
+    "why": "Une réponse 404 que rien ne vérifie : réussie, mais comptée à part.",
+    "options": {"roots": ["Échecs/Introuvable.yml"]},
+    "expected": {
+      "success": true, "unchecked": 1, "stop": null,
+      "entries": [
+        ["Échecs/Introuvable.yml", 0, "passed", 404, {}]
+      ]
+    },
+    "gaps": []
+  },
+  {
+    "name": "statut-en-echec",
+    "why": "La même, avec l’échec au statut 400 ou plus.",
+    "options": {"roots": ["Échecs/Introuvable.yml"], "failOnStatus": true},
+    "expected": {
+      "success": false, "unchecked": 0, "stop": null,
+      "entries": [
+        ["Échecs/Introuvable.yml", 0, "failed", 404, {}]
+      ]
+    },
+    "gaps": [
+      "Bruno n’a pas cette option."
+    ]
+  },
+  {
+    "name": "etiquettes",
+    "why": "Étiquettes d’une requête et de ses dossiers ; une étiquette exclue l’emporte.",
+    "options": {"tags": ["compte", "catalogue"], "without": ["lent", "ecriture"]},
+    "expected": {
+      "success": true, "unchecked": 0, "stop": null,
+      "entries": [
+        ["Connexion/Se connecter.yml", 0, "passed", 200, {"répond 200": true}],
+        ["Articles/Lister.yml", 0, "passed", 200, {"répond 200": true}]
+      ]
+    },
+    "gaps": []
+  },
+  {
+    "name": "etiquette-inconnue",
+    "why": "Rien à jouer : ce n’est pas une réussite.",
+    "options": {"tags": ["inconnue"]},
+    "expected": {
+      "success": false, "unchecked": 0, "stop": null,
+      "entries": []
+    },
+    "gaps": [
+      "Bruno rend un bilan vide et le code 0."
+    ]
+  },
+  {
+    "name": "avec-tests",
+    "why": "Celles qui ont un test ou une vérification.",
+    "options": {"roots": ["Échecs"], "testedOnly": true},
+    "expected": {
+      "success": false, "unchecked": 0, "stop": null,
+      "entries": [
+        ["Échecs/Test.yml", 0, "failed", 200, {"répond 200": true, "répond 201": false}],
+        ["Échecs/Vérification.yml", 0, "failed", 200, {"res.status eq": false}]
+      ]
+    },
+    "gaps": []
+  },
+  {
+    "name": "premier-echec",
+    "why": "Arrêt au premier échec, itérations suivantes comprises.",
+    "options": {"roots": ["Échecs"], "iterations": 2, "bail": true},
+    "expected": {
+      "success": false, "unchecked": 0, "stop": "bail",
+      "entries": [
+        ["Échecs/Test.yml", 0, "failed", 200, {"répond 200": true, "répond 201": false}],
+        ["Échecs/Vérification.yml", 0, "notRun", null, {}],
+        ["Échecs/Script.yml", 0, "notRun", null, {}],
+        ["Échecs/Introuvable.yml", 0, "notRun", null, {}],
+        ["Échecs/Injoignable.yml", 0, "notRun", null, {}],
+        ["Échecs/Test.yml", 1, "notRun", null, {}],
+        ["Échecs/Vérification.yml", 1, "notRun", null, {}],
+        ["Échecs/Script.yml", 1, "notRun", null, {}],
+        ["Échecs/Introuvable.yml", 1, "notRun", null, {}],
+        ["Échecs/Injoignable.yml", 1, "notRun", null, {}]
+      ]
+    },
+    "gaps": []
+  },
+  {
+    "name": "csv",
+    "why": "Une ligne, une itération ; variables écrites et cookies passent de l’une à l’autre.",
+    "options": {"roots": ["Compteur", "Données"], "data": "donnees.csv"},
+    "expected": {
+      "success": true, "unchecked": 0, "stop": null,
+      "entries": [
+        ["Compteur/Compter.yml", 0, "passed", 200, {"variables de l’itération d’avant": true, "cookies de l’itération d’avant": true}],
+        ["Données/Chercher.yml", 0, "passed", 200, {"statut de la ligne": true, "type de la valeur": true, "nombre d’itérations": true}],
+        ["Données/Enregistrer.yml", 0, "passed", 201, {"répond 201": true}],
+        ["Compteur/Compter.yml", 1, "passed", 200, {"variables de l’itération d’avant": true, "cookies de l’itération d’avant": true}],
+        ["Données/Chercher.yml", 1, "passed", 200, {"statut de la ligne": true, "type de la valeur": true, "nombre d’itérations": true}],
+        ["Données/Enregistrer.yml", 1, "passed", 201, {"répond 201": true}],
+        ["Compteur/Compter.yml", 2, "passed", 200, {"variables de l’itération d’avant": true, "cookies de l’itération d’avant": true}],
+        ["Données/Chercher.yml", 2, "passed", 404, {"statut de la ligne": true, "type de la valeur": true, "nombre d’itérations": true}],
+        ["Données/Enregistrer.yml", 2, "passed", 201, {"répond 201": true}]
+      ]
+    },
+    "gaps": [
+      "Une valeur de données est littérale : « {{serveur}} » part tel quel. Bruno le remplace."
+    ]
+  },
+  {
+    "name": "json",
+    "why": "Même chose, types gardés.",
+    "options": {"roots": ["Compteur", "Données"], "data": "donnees.json"},
+    "expected": {
+      "success": true, "unchecked": 0, "stop": null,
+      "entries": [
+        ["Compteur/Compter.yml", 0, "passed", 200, {"variables de l’itération d’avant": true, "cookies de l’itération d’avant": true}],
+        ["Données/Chercher.yml", 0, "passed", 200, {"statut de la ligne": true, "type de la valeur": true, "nombre d’itérations": true}],
+        ["Données/Enregistrer.yml", 0, "passed", 201, {"répond 201": true}],
+        ["Compteur/Compter.yml", 1, "passed", 200, {"variables de l’itération d’avant": true, "cookies de l’itération d’avant": true}],
+        ["Données/Chercher.yml", 1, "passed", 200, {"statut de la ligne": true, "type de la valeur": true, "nombre d’itérations": true}],
+        ["Données/Enregistrer.yml", 1, "passed", 201, {"répond 201": true}],
+        ["Compteur/Compter.yml", 2, "passed", 200, {"variables de l’itération d’avant": true, "cookies de l’itération d’avant": true}],
+        ["Données/Chercher.yml", 2, "passed", 404, {"statut de la ligne": true, "type de la valeur": true, "nombre d’itérations": true}],
+        ["Données/Enregistrer.yml", 2, "passed", 201, {"répond 201": true}]
+      ]
+    },
+    "gaps": [
+      "Une valeur de données est littérale : « {{serveur}} » part tel quel. Bruno le remplace."
+    ]
+  },
+  {
+    "name": "de-front",
+    "why": "Deux itérations de front : chacune part de l’état du départ.",
+    "options": {"roots": ["Compteur"], "data": "de-front.csv", "lanes": 2},
+    "expected": {
+      "success": true, "unchecked": 0, "stop": null,
+      "entries": [
+        ["Compteur/Compter.yml", 0, "passed", 200, {"variables de l’itération d’avant": true, "cookies de l’itération d’avant": true}],
+        ["Compteur/Compter.yml", 1, "passed", 200, {"variables de l’itération d’avant": true, "cookies de l’itération d’avant": true}],
+        ["Compteur/Compter.yml", 2, "passed", 200, {"variables de l’itération d’avant": true, "cookies de l’itération d’avant": true}]
+      ]
+    },
+    "gaps": [
+      "Bruno partage les variables entre itérations de front : le résultat dépend de leur vitesse."
+    ]
+  },
+  {
+    "name": "iterations",
+    "why": "Sans données. `null` finit l’itération, pas la série.",
+    "options": {"roots": ["Compteur", "Fin"], "iterations": 3},
+    "expected": {
+      "success": true, "unchecked": 0, "stop": null,
+      "entries": [
+        ["Compteur/Compter.yml", 0, "passed", 200, {"variables de l’itération d’avant": true, "cookies de l’itération d’avant": true}],
+        ["Fin/Finir.yml", 0, "passed", 200, {}],
+        ["Compteur/Compter.yml", 1, "passed", 200, {"variables de l’itération d’avant": true, "cookies de l’itération d’avant": true}],
+        ["Fin/Finir.yml", 1, "passed", 200, {}],
+        ["Compteur/Compter.yml", 2, "passed", 200, {"variables de l’itération d’avant": true, "cookies de l’itération d’avant": true}],
+        ["Fin/Finir.yml", 2, "passed", 200, {}]
+      ]
+    },
+    "gaps": []
+  },
+  {
+    "name": "etape-inconnue",
+    "why": "Une étape introuvable fait échouer la série.",
+    "options": {"roots": ["Perdu"], "iterations": 2},
+    "expected": {
+      "success": false, "unchecked": 0, "stop": "refused",
+      "entries": [
+        ["Perdu/Égarer.yml", 0, "passed", 200, {}],
+        ["Perdu/Ensuite.yml", 0, "notRun", null, {}],
+        ["Perdu/Égarer.yml", 1, "notRun", null, {}],
+        ["Perdu/Ensuite.yml", 1, "notRun", null, {}]
+      ]
+    },
+    "gaps": [
+      "Bruno l’écrit dans son journal, joue la suivante, et réussit."
+    ]
+  },
+  {
+    "name": "arret",
+    "why": "stopExecution finit toute la série, sans la faire échouer.",
+    "options": {"roots": ["Arrêt"], "iterations": 2},
+    "expected": {
+      "success": true, "unchecked": 0, "stop": "script",
+      "entries": [
+        ["Arrêt/Avant.yml", 0, "passed", 200, {}],
+        ["Arrêt/Arrêter.yml", 0, "passed", 200, {}],
+        ["Arrêt/Ensuite.yml", 0, "notRun", null, {}],
+        ["Arrêt/Avant.yml", 1, "notRun", null, {}],
+        ["Arrêt/Arrêter.yml", 1, "notRun", null, {}],
+        ["Arrêt/Ensuite.yml", 1, "notRun", null, {}]
+      ]
+    },
+    "gaps": [
+      "Bruno ne dit rien des itérations qu’il ne joue pas."
+    ]
+  }
+]

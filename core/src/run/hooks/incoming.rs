@@ -61,7 +61,8 @@ impl Hooks {
         let cookies = exchange.cookies();
         self.saw_secret |= resolved.has_secret
             || auth.is_some_and(|one| one.kind == "oauth2")
-            || !cookies.is_empty();
+            || !cookies.is_empty()
+            || exchange.hops.iter().any(net::is_private);
         for found in [&resolved.secrets, &cookies] {
             self.known.extend_from_slice(found);
             self.job.secrets.extend_from_slice(found);
@@ -144,9 +145,11 @@ impl Hooks {
                 script
             }
         };
+        self.give_data(outside);
         let network = self.network(outside);
         let mut outcome = runner.run(&self.job, &network).await?;
         let learned = network.calls.into_learned();
+        self.heed(&outcome, outside);
         if self.job.variables.len() != count {
             if extracted.is_empty()
                 && let Content::Literal(data) = &self.job.variables[count].value
@@ -175,7 +178,6 @@ impl Hooks {
 
     fn apply(&mut self, outcome: Outcome, extracted: Vec<(Scope, String)>) -> Result<()> {
         self.protect(outcome.protected)?;
-        self.job.request.iteration_data = outcome.request.iteration_data;
         if !extracted.is_empty() {
             let Some(Value::Array(values)) = outcome.body else {
                 return Err(restricted());

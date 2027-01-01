@@ -1,0 +1,9 @@
+info:
+  name: Détail
+  type: folder
+  seq: 1
+  tags:
+    - lent
+
+request:
+  auth: inherit

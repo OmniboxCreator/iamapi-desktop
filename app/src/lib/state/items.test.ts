@@ -3,8 +3,8 @@
 import { describe, expect, test, vi } from 'vitest'
 import type { Doc, TreeNode } from '../api'
 import { rowKey } from '../tree'
-import { createItem, cutItem, dropItem, pasteItem, pastePlace, renameItem, trashEnvironment } from './items'
-import { failure, openWith, PRODUCTION, request } from './testing'
+import { createCollection, createItem, cutItem, dropItem, pasteItem, pastePlace, renameItem, trashEnvironment } from './items'
+import { collection, failure, openWith, PRODUCTION, request } from './testing'
 
 vi.stubGlobal('document', { querySelector: () => null })
 
@@ -23,6 +23,17 @@ async function withTree(docs: Array<Doc> = [], commands: Parameters<typeof openW
   }
   return { ...opened, row }
 }
+
+test('une collection créée est dans l’arbre dès le retour, même si l’événement de Rust arrive après', async () => {
+  const made = { ...collection, id: 'neuve', name: 'Paiements' }
+  const { ws, emit } = await openWith([], { collectionCreate: () => made })
+  const creating = createCollection(ws)
+  ws.dialogs.answer('ok', 'Paiements')
+  expect(await creating).toBe(made)
+  expect(ws.rows.map(({ key }) => key)).toContain(rowKey('neuve', ''))
+  emit({ type: 'collectionChanged', collection: made })
+  expect(ws.collections.filter(({ id }) => id === 'neuve')).toHaveLength(1)
+})
 
 describe('couper et coller', () => {
   test('dans un dossier, à la fin ; après une requête, juste après elle', async () => {

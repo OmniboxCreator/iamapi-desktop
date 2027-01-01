@@ -28,12 +28,34 @@ impl Output {
         Ok(Self { file, created })
     }
 
+    /// Un rapport, à la place de ce qu'il y avait.
+    pub fn write(&self, text: &str, path: &Path) -> Result<()> {
+        let mut file = &self.file;
+        let mut write = || {
+            empty(file)?;
+            file.write_all(text.as_bytes())
+        };
+        write().map_err(|error| {
+            let path = ("path", path.display().to_string());
+            Error::new(Code::StoreWrite, [path]).caused_by(error)
+        })
+    }
+
     /// Rien n'y est arrivé : ne pas laisser un fichier vide, ou incomplet, qui passerait pour une réponse.
     pub fn abandon(self) {
         if let Some(created) = self.created {
             drop(self.file);
             let _ = fs::remove_file(created);
         }
+    }
+}
+
+/// `/dev/null` ou un tube n'ont rien à vider. Ni `NUL`, dont Windows refuse même de dire ce qu'il est.
+fn empty(file: &File) -> io::Result<()> {
+    match file.metadata() {
+        Ok(about) if about.is_file() => file.set_len(0),
+        Ok(_) => Ok(()),
+        Err(_) => file.set_len(0).or(Ok(())),
     }
 }
 
@@ -44,10 +66,7 @@ pub async fn deliver(body: &Path, output: Option<&Output>) -> Result<()> {
     let copy = move || -> io::Result<()> {
         let mut body = File::open(body)?;
         if let Some(mut output) = output? {
-            // `/dev/null` ou un tube n'ont rien à vider.
-            if output.metadata()?.is_file() {
-                output.set_len(0)?;
-            }
+            empty(&output)?;
             io::copy(&mut body, &mut output)?;
             return Ok(());
         }

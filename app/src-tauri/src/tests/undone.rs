@@ -131,8 +131,8 @@ fn what_was_renamed_outside_is_said_to_stay() {
     assert_eq!(bench.shell.import_undo(plan).unwrap(), [path("Ventes")]);
     assert_eq!(
         files(&root.join("Ventes")).len(),
-        count - 1,
-        "tout est là, sauf `iamapi.json`, à côté"
+        count - 2,
+        "tout est là, sauf `iamapi.json` et `.gitignore`, à côté"
     );
     remove(&root.join("Ventes"));
     assert_eq!(

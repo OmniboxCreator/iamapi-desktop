@@ -11,8 +11,9 @@ Put the collection in a repository, next to the code of the API, and commit it l
 | File | Commit it? |
 |---|---|
 | `opencollection.yml`, `folder.yml`, requests, `environments/*.yml` | Yes |
-| `iamapi.json` | Yes. IamApi creates it when the collection gets its first secret. It holds an identifier, not a secret |
-| `.env`, `node_modules` | No. Add them to your `.gitignore` |
+| `iamapi.json` | Yes. IamApi creates it with the collection, or later if it was made elsewhere. It holds an identifier, not a secret |
+| `.gitignore` | Yes. IamApi puts `.env` in it when it creates the collection, and with the first secret of a collection made elsewhere |
+| `.env`, `node_modules` | No. Add `node_modules` to your `.gitignore` yourself |
 
 A secret variable is written with its name only. The value stays in [the vault](/vault/vault) of each computer:
 

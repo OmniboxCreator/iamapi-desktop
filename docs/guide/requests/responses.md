@@ -28,7 +28,7 @@ A long **Waiting for the server** means that the server is slow, not your networ
 
 Each tab keeps its last response. **Recent sends**, under the tree, shows the latest ones of this session. Click one to bring it back.
 
-IamApi keeps the last 20 responses, and those of the open tabs. They are erased when the application closes: save the ones you need.
+IamApi keeps the last 20 responses, and those of the open tabs. They are erased when the application closes: save the ones you need. The cross to the right of the status (**Clear the response**) clears one at once, from the disk and from the list.
 
 ## When there is no response
 

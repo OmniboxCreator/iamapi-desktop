@@ -14,6 +14,8 @@ use servers::{acceptor, closed_port, next};
 use sha2::{Digest as _, Sha384};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::mpsc::UnboundedReceiver;
 
 const BIG: usize = 3_000_000;
@@ -585,7 +587,8 @@ fn only_a_chosen_proxy_needs_an_agreement() {
         (&secure, true, &["https://proxy.test:3128"], true),
         (&secure, true, &["http://proxy.test:3128"], false),
         (&typed, true, &[], true),
-        (&system, true, &[], false),
+        // Choisi par un script saisi : refusé seulement s'il la demande, voir `pac.rs`.
+        (&system, true, &[], true),
         (&system, false, &[], true),
     ] {
         let found = with_proxy(proxy, is_chosen, &accepting(allowed).settings);
@@ -744,4 +747,48 @@ async fn fifty_requests_in_a_row_are_each_authenticated() {
     }
     let accepted = all(&mut received).into_iter().filter(|one| one.0 == 200);
     assert_eq!(accepted.count(), 50);
+}
+
+/// Comme Squid, ce serveur refuse une requête partie avec son corps, puis ne lit plus rien sur cette connexion : la suite en prend une autre.
+#[tokio::test]
+async fn a_refused_body_is_never_followed_on_its_connection() {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let serving = tokio::spawn(async move {
+        let mut held = Vec::new();
+        // Le premier refus précède le corps, le second le suit.
+        for stale in ["", ", stale=true"] {
+            let (mut stream, _) = listener.accept().await.unwrap();
+            read_head(&mut stream).await;
+            let challenge = format!("WWW-Authenticate: Digest realm=r, nonce=n{stale}, qop=auth");
+            let refusal = format!("HTTP/1.1 401 X\r\n{challenge}\r\nContent-Length: 0\r\n\r\n");
+            stream.write_all(refusal.as_bytes()).await.unwrap();
+            held.push(stream);
+        }
+        let (mut last, _) = listener.accept().await.unwrap();
+        read_head(&mut last).await;
+        last.write_all(servers::OK.as_bytes()).await.unwrap();
+        held.push(last);
+        held
+    });
+    let bench = Bench::new();
+    let mut request = post(
+        format!("http://127.0.0.1:{port}/"),
+        LoginMethod::Digest,
+        SENTINEL,
+        3,
+    );
+    request.settings.timeout = Some(servers::PATIENCE);
+    assert_eq!(
+        bench.send(&request).await.unwrap().response.head.status,
+        200
+    );
+    drop(serving.await.unwrap());
+}
+
+async fn read_head(stream: &mut TcpStream) {
+    let mut head = Vec::new();
+    while !head.ends_with(b"\r\n\r\n") {
+        head.push(stream.read_u8().await.unwrap());
+    }
 }

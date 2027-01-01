@@ -80,9 +80,13 @@ const SIGN_INS: [(&str, &str); 8] = [
 ];
 
 /// Joués chacun par son propre essai.
-const OTHERS: [&str; 20] = [
+const OTHERS: [&str; 26] = [
     "auth/negotiate.yml",
     "auth/oauth2-code.yml",
+    "ci/Jenkinsfile",
+    "ci/azure-pipelines.yml",
+    "ci/github.yml",
+    "ci/gitlab.yml",
     "curl.sh",
     "dotenv.txt",
     "external-secrets.yml",
@@ -93,6 +97,8 @@ const OTHERS: [&str; 20] = [
     "postman/tests.js",
     "postman/translated.js",
     "sequential.yml",
+    "series/customers.csv",
+    "series/look-up.yml",
     "shop/Customers/Create a customer.yml",
     "shop/Customers/List customers.yml",
     "shop/Customers/Read a customer.yml",
@@ -161,6 +167,7 @@ fn shop() -> (u16, Receiver<Vec<u8>>) {
         let mut words = head.split(' ');
         let (method, target) = (words.next().unwrap(), words.next().unwrap());
         let ada = customer(42, "Ada Martin", "Lyon");
+        let bob = customer(43, "Bob Leroy", "Nantes");
         let (status, answer) = match (method, target.split('?').next().unwrap()) {
             ("POST", "/token") => {
                 let answer =
@@ -172,11 +179,9 @@ fn shop() -> (u16, Receiver<Vec<u8>>) {
                 created["id"] = json!(43);
                 (201, created)
             }
-            ("GET", "/customers") => {
-                let items = [ada, customer(43, "Bob Leroy", "Nantes")];
-                (200, json!({ "total": 2, "items": items }))
-            }
+            ("GET", "/customers") => (200, json!({ "total": 2, "items": [ada, bob] })),
             ("GET", "/customers/42") => (200, ada),
+            ("GET", "/customers/43") => (200, bob),
             ("GET", "/jobs/7") => {
                 let is_first = asked.fetch_add(1, Ordering::Relaxed) == 0;
                 (
@@ -268,6 +273,78 @@ fn the_shop_collection_answers_as_its_pages_say() {
     assert!(sent.contains(r#""currency": "EUR""#) && sent.contains("Bearer demo-key"));
 }
 
+/// Les commandes de la page, dans les deux langues, telles qu'elles s'y lisent.
+#[test]
+fn every_command_of_its_page_passes() {
+    let (port, received) = shop();
+    let bench = open_bench(port);
+    bench.write("customers.csv", &example("series/customers.csv"));
+    for (page, report) in [
+        ("help/command-line.md", "report.xml"),
+        ("fr/help/command-line.md", "rapport.xml"),
+    ] {
+        let page = fs::read_to_string(folder().join("..").join(page)).unwrap();
+        let commands = page
+            .lines()
+            .filter_map(|line| line.strip_prefix("iamapi-cli run "));
+        // Les autres demandent un vrai serveur, ou un coffre externe.
+        let commands: Vec<_> = commands
+            .filter(|line| line.contains("--env Local"))
+            .collect();
+        assert_eq!(commands.len(), 4, "{commands:?}");
+        for command in commands {
+            // Entre guillemets, une espace ne sépare pas.
+            let parts = command.split('"').enumerate();
+            let args = parts
+                .flat_map(|(rank, part)| match rank % 2 {
+                    0 => part.split_whitespace().collect(),
+                    _ => vec![part],
+                })
+                .chain(["--var", "apiKey=demo-key"]);
+            // Seule, sans ses données, elle ferait échouer la collection entière.
+            let alone = bench.root().join("look-up.yml");
+            match command.contains("look-up") {
+                true => bench.write("look-up.yml", &example("series/look-up.yml")),
+                false => drop(fs::remove_file(alone)),
+            }
+            let shown = bench.run(&args.collect::<Vec<_>>());
+            assert_eq!(shown.code, 0, "{command} : {}", shown.errors);
+        }
+        assert!(bench.read(report).ends_with("</testsuites>\n"));
+        assert!(!requests(&received).is_empty());
+    }
+}
+
+/// La commande de chaque outil d'intégration continue : aucun coffre, et un secret que l'environnement déclare sans valeur.
+#[test]
+fn every_integration_example_plays_the_collection() {
+    for name in [
+        "Jenkinsfile",
+        "azure-pipelines.yml",
+        "github.yml",
+        "gitlab.yml",
+    ] {
+        let (port, received) = shop();
+        let bench = open_bench(port);
+        let here = |text: &str| {
+            let address = format!("http://127.0.0.1:{port}");
+            text.replace("https://staging.shop.example", &address)
+        };
+        for environment in ["environments/Local.yml", "environments/Staging.yml"] {
+            bench.write(environment, &here(&example(&format!("shop/{environment}"))));
+        }
+        let text = here(&example(&format!("ci/{name}"))).replace("\\\n", " ");
+        let command = text.split("iamapi-cli run ").nth(1).unwrap();
+        let command = command.lines().next().unwrap();
+        let command = command.replace("\"$API_KEY\"", KEY);
+        let shown = bench.run(&command.split_whitespace().collect::<Vec<_>>());
+        assert_eq!(shown.code, 0, "{name} : {}", shown.errors);
+        assert!(bench.read("report.xml").contains("the customer is created"));
+        let sent = requests(&received).concat();
+        assert!(sent.contains("Authorization: Bearer demo-key"), "{sent}");
+    }
+}
+
 /// Chaque secret vaut « x ».
 fn signed_in(name: &str) -> (Shown, String) {
     let (port, received) = shop();
@@ -293,7 +370,7 @@ fn every_authentication_sends_what_its_page_says() {
     // L'accord se donne dans le navigateur, ou dans l'application : ici, personne ne le donne et rien ne part.
     for name in ["oauth2-code", "negotiate"] {
         let (shown, sent) = signed_in(name);
-        assert_eq!((shown.code, &*sent), (1, ""), "{name} {}", shown.errors);
+        assert_eq!((shown.code, &*sent), (6, ""), "{name} {}", shown.errors);
     }
     let (shown, _) = signed_in("oauth2-code");
     let asked = text(Code::CliNoBrowser, []);
@@ -338,7 +415,7 @@ fn a_collection_proxy_is_used_once_accepted() {
     );
     bench.request("r.yml", "GET", "http://api.shop.example/echo", "");
     let own = ["r.yml", "--var", "proxyPassword=x"];
-    assert_eq!(bench.run(&own).code, 1);
+    assert_eq!(bench.run(&own).code, 6);
     assert!(requests(&received).is_empty());
     let proxy = format!("127.0.0.1:{port}");
     let shown = bench.run(&[&own[..], &["--allow-proxy", &proxy]].concat());
@@ -520,7 +597,7 @@ fn a_dotenv_key_is_read_once_allowed() {
     let bench = open_bench(port);
     bench.write(".env", &example("dotenv.txt"));
     bench.write("uses-dotenv.yml", &example("uses-dotenv.yml"));
-    assert_eq!(play(&bench, "uses-dotenv.yml", &[]).code, 1);
+    assert_eq!(play(&bench, "uses-dotenv.yml", &[]).code, 6);
     assert!(requests(&received).is_empty());
     let host = format!("http://127.0.0.1:{port}");
     let allowed = [
@@ -555,7 +632,7 @@ fn an_external_secret_is_read_from_the_vault_that_is_allowed() {
     let shown = bench.run_with(&args, &variables);
     assert_eq!(shown.code, 0, "{}", shown.errors);
     assert!(requests(&received).concat().starts_with("GET /echo/5432 "));
-    assert_eq!(bench.run_with(&args[..3], &variables).code, 1);
+    assert_eq!(bench.run_with(&args[..3], &variables).code, 6);
 }
 
 /// L'ordre que donne la page des variables, du plus faible au plus fort, chaque niveau contre son voisin.

@@ -26,13 +26,18 @@ use iamapi_core::net::Exchange;
 use iamapi_core::vault::Redactor;
 use iamapi_core::view::{BodyKind, ResponseFormat, View, Wanted};
 use std::collections::HashSet;
+use std::fs::File;
+use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::sync::{Arc, Mutex, OnceLock};
+use std::time::{Duration, Instant};
 use std::{fs, mem};
 
 const FOLDER: &str = "reponses";
 const MAX_RESPONSES: usize = 20;
+/// Attente, pour eux tous, des fichiers tenus à la fermeture par un autre programme ou par un de nos fils qui finit.
+const HELD_WAIT: Duration = Duration::from_secs(1);
 /// Octets des corps et des vues.
 const MAX_BYTES: u64 = 2 << 30;
 /// Octets laissés à ce qui peut partir, quand ce qui reste prend déjà tout : sinon chaque retour sur un onglet referait sa
@@ -143,6 +148,8 @@ pub(crate) struct Entry {
     kept: Arc<Kept>,
     /// Document dont l'onglet la montre à la place de sa dernière réponse. Rouvert, il n'est plus `kept.doc`.
     reopened_in: Option<DocId>,
+    /// Reçue par la série de ce document : elle ne compte pas parmi les derniers envois, et part avec cette série.
+    series: Option<DocId>,
     views: Vec<Arc<Shown>>,
 }
 
@@ -224,6 +231,13 @@ fn ours(folder: &Path) -> Vec<PathBuf> {
     ours.map(|entry| entry.path()).collect()
 }
 
+/// Ce texte, de `max` octets au plus, et s'il a été coupé.
+pub(crate) fn cut(mut text: String, max: usize) -> (String, bool) {
+    let is_cut = text.len() > max;
+    text.truncate(text.floor_char_boundary(max));
+    (text, is_cut)
+}
+
 fn invalid() -> Failure {
     Failure::ui("ui.view_invalid")
 }
@@ -252,11 +266,61 @@ impl Shell {
             id: id.clone(),
             kept: Arc::new(kept),
             reopened_in: None,
+            series: None,
             views: Vec::new(),
         });
         drop(list);
         self.bound(id);
         true
+    }
+
+    /// Même chose pour la série de `doc`, qui compte elle-même la place qu'elle prend.
+    pub(crate) fn keep_apart(
+        &self,
+        id: &ResponseId,
+        kept: Kept,
+        doc: &DocId,
+        is_over: impl FnOnce() -> bool,
+    ) -> bool {
+        let mut list = hold(&self.held.list);
+        let is_kept = !is_over();
+        if is_kept {
+            list.push(Entry {
+                id: id.clone(),
+                kept: Arc::new(kept),
+                reopened_in: None,
+                series: Some(doc.clone()),
+                views: Vec::new(),
+            });
+        }
+        is_kept
+    }
+
+    pub(crate) fn drop_apart(&self, doc: &DocId) {
+        self.drop_entries(|entry| entry.series.as_ref() == Some(doc));
+    }
+
+    /// Début du texte de cette réponse, masqué en entier avant d'être coupé, et s'il l'a été. `None` : pas du texte.
+    pub(crate) fn start_of(
+        &self,
+        kept: &Kept,
+        max: usize,
+    ) -> Result<Option<(String, bool)>, Failure> {
+        if matches!(kept.kind, BodyKind::Image | BodyKind::Binary) {
+            return Ok(None);
+        }
+        let raw = Form {
+            format: ResponseFormat::Raw,
+            reveal: false,
+            columns: None,
+        };
+        let view = self.build(kept, raw, &Shown::new(raw))?;
+        let mut start = Vec::new();
+        // Un octet de plus dit s'il en reste ; un caractère en prend quatre au plus.
+        let read = File::open(view.path())
+            .and_then(|file| file.take(max as u64 + 4).read_to_end(&mut start));
+        read.map_err(|_| invalid())?;
+        Ok(Some(cut(String::from_utf8_lossy(&start).into_owned(), max)))
     }
 
     /// L'onglet de `doc` la montre. Effacée entre-temps, le volet le dira.
@@ -326,9 +390,12 @@ impl Shell {
         let staying = list.iter().filter(|entry| stays(entry)).map(Entry::size);
         let limit = limit(staying.sum());
         let mut size: u64 = list.iter().map(Entry::size).sum();
-        let mut later = list.len();
+        let mut later = list.iter().filter(|entry| entry.series.is_none()).count();
         let dropped: Vec<_> = list
             .extract_if(.., |entry| {
+                if entry.series.is_some() {
+                    return false;
+                }
                 later -= 1;
                 let is_dropped = (later >= MAX_RESPONSES || size > limit) && !stays(entry);
                 size -= if is_dropped { entry.size() } else { 0 };
@@ -483,8 +550,10 @@ impl Shell {
         // L'utilisateur attend ce fichier : une copie coupée n'en laisserait rien.
         drop(hold(&self.held.saving));
         if self.data.is_alone {
+            let deadline = Instant::now() + HELD_WAIT;
             for file in ours(&self.responses()) {
-                let _ = fs::remove_file(file);
+                let left = deadline.saturating_duration_since(Instant::now());
+                let _ = files::while_held(left, || fs::remove_file(&file));
             }
         }
     }

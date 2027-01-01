@@ -12,7 +12,7 @@
   const ws = useWorkspace()
   const { popups } = ws
   // Lus une fois : fermer le menu vide aussitôt la demande.
-  const { anchor, pick } = untrack(() => menu)
+  const { anchor, back = anchor, pick } = untrack(() => menu)
   let element: HTMLElement
 
   const groups = $derived.by(() => {
@@ -35,7 +35,7 @@
 
   function close(isDone: boolean) {
     popups.menu = null
-    if (isDone && anchor.isConnected) anchor.focus()
+    if (isDone && back.isConnected) back.focus()
   }
 
   function choose(id: string) {

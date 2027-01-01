@@ -146,10 +146,7 @@ impl Staged {
 }
 
 /// Recommence pendant `wait` au plus, tant qu'un autre programme tient ce qu'il faut.
-pub(crate) fn while_held<T>(
-    wait: Duration,
-    mut attempt: impl FnMut() -> io::Result<T>,
-) -> io::Result<T> {
+pub fn while_held<T>(wait: Duration, mut attempt: impl FnMut() -> io::Result<T>) -> io::Result<T> {
     let deadline = Instant::now() + wait;
     loop {
         match attempt() {

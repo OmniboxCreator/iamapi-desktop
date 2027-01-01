@@ -9,6 +9,14 @@ use std::time::Duration;
 /// Assez pour constater que la webview n'a pas répondu ; aucun essai ne dépend de sa valeur.
 const A_MOMENT: Duration = Duration::from_millis(50);
 
+/// Le rang de la fermeture annoncée, à rendre avec la réponse.
+fn closing(bench: &Bench) -> u32 {
+    bench.wait(|event| match event {
+        AppEvent::Closing { rank } => Some(*rank),
+        _ => None,
+    })
+}
+
 fn questions(bench: &Bench) -> usize {
     bench.desk.questions.lock().unwrap().len()
 }
@@ -24,7 +32,7 @@ fn keystrokes_that_could_not_be_confided_are_never_dropped_silently() {
     thread::scope(|scope| {
         let webview = scope.spawn(|| {
             bench.edit(&doc, |value| value["http"]["url"] = "/derniers-mots".into());
-            bench.shell.app_quit().unwrap();
+            bench.shell.app_quit(1).unwrap();
         });
         assert!(bench.shell.may_close());
         let has_confided = bench.shell.close(A_MOMENT);
@@ -46,13 +54,31 @@ fn keystrokes_that_could_not_be_confided_are_never_dropped_silently() {
     bench.forget_events();
     let has_confided = thread::scope(|scope| {
         scope.spawn(|| {
-            bench.wait(|event| matches!(event, AppEvent::Closing).then_some(()));
-            bench.shell.app_quit().unwrap();
+            let rank = closing(&bench);
+            bench.shell.app_quit(rank).unwrap();
         });
         bench.shell.close(Duration::from_secs(30))
     });
     assert!(has_confided && bench.shell.may_quit(has_confided));
     assert_eq!(questions(&bench), 2, "tout est gardé : aucune question");
+}
+
+/// Un disque lent : la réponse à la fermeture abandonnée arrive pendant la suivante, où des frappes attendent encore.
+#[test]
+fn an_answer_to_an_abandoned_closing_does_not_close_the_next_one() {
+    let bench = Bench::new();
+    assert!(!bench.shell.close(A_MOMENT));
+    let late = closing(&bench);
+    bench.forget_events();
+    let has_confided = thread::scope(|scope| {
+        scope.spawn(|| {
+            let rank = closing(&bench);
+            assert_ne!(rank, late);
+            bench.shell.app_quit(late).unwrap();
+        });
+        bench.shell.close(Duration::from_millis(500))
+    });
+    assert!(!has_confided);
 }
 
 /// Un en-tête rempli devient `Authorization`, le coffre est fermé, et la fermeture arrive avant cette frappe.
@@ -63,12 +89,12 @@ fn a_value_confided_while_closing_is_never_lost_silently() {
     let doc = bench.doc(&collection, "Bonjour.yml");
     let has_confided = thread::scope(|scope| {
         scope.spawn(|| {
-            bench.wait(|event| matches!(event, AppEvent::Closing).then_some(()));
+            let rank = closing(&bench);
             bench.edit(&doc, |value| {
                 value["http"]["auth"] =
                     serde_json::json!({ "type": "bearer", "token": "sentinelle" })
             });
-            bench.shell.app_quit().unwrap();
+            bench.shell.app_quit(rank).unwrap();
         });
         bench.shell.close(Duration::from_secs(30))
     });

@@ -15,8 +15,7 @@ impl Shell {
     /// Fichier d'un certificat, d'une clé ou d'une autorité. Il est à l'utilisateur : aucun accord n'est à garder.
     pub fn certificate_pick(&self) -> Result<Option<String>, Failure> {
         let title = self.say("ui.settings.certificate_pick");
-        let picked = self.host.pick_files(&title, false).into_iter().next();
-        Ok(picked.map(|file| file.to_string_lossy().into_owned()))
+        Ok(self.pick_setting(&title))
     }
 
     /// Contrôle ce qui change, puis range les phrases de passe et remplace le client. Les phrases quittent `settings`.

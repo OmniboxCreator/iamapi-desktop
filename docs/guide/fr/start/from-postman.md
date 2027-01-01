@@ -29,6 +29,8 @@ Vous hésitez encore ? [Ce qui change quand on remplace Postman](https://omnibo
 | Pre-request Script, Post-response | [Scripts](/fr/scripts/running), **Avant la requête** et **Après la réponse** |
 | `pm.*` | `bru.*`, `req.*` et `res.*`, [traduits par l’import](/fr/postman/scripts) |
 | Visualizer | [Une page faite par un script](/fr/scripts/recipes#montrer-un-tableau-ou-une-page) |
+| Collection Runner | [**Exécuter…**](/fr/collections/run) dans le menu d’un dossier ou d’une collection |
+| Newman, Postman CLI | [La commande](/fr/help/command-line), aussi [en intégration continue](/fr/help/continuous-integration) |
 | Console | **Résultats** pour les messages des scripts, **Chronologie** pour la requête envoyée |
 
 ## Ce qui fonctionne autrement
@@ -36,4 +38,4 @@ Vous hésitez encore ? [Ce qui change quand on remplace Postman](https://omnibo
 - Les scripts attendent votre accord. Ils ne s’exécutent qu’après votre autorisation pour une collection, et chaque serveur qu’ils contactent s’accepte une fois. Vos secrets restent maîtrisés même si un collègue change un script.
 - IamApi ne peut pas lire les valeurs du coffre de Postman. Après l’import, saisissez vous-même les variables `vault_…`.
 - Une variable écrite par un script reste en mémoire. `pm.environment.set` change la valeur jusqu’à la fermeture de l’application. Elle n’est jamais écrite dans un fichier.
-- Il n’y a ni exécution de collection entière, ni surveillance, ni serveur factice dans cette version. Voyez [Limites connues](/fr/help/limits).
+- Il n’y a ni surveillance, ni serveur factice dans cette version. Voyez [Limites connues](/fr/help/limits).

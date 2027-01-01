@@ -9,6 +9,7 @@ use super::*;
 use crate::i18n::Lang;
 use crate::model::{self, Details, ScriptType, Setting};
 use crate::script::{self, Content, Job, Outcome, Scope, Script, Variable};
+use crate::series::Row;
 use crate::store::Hash;
 use crate::vars::{Place, VarValue};
 use std::collections::{BTreeMap, HashMap};
@@ -23,6 +24,7 @@ mod outgoing;
 mod plan;
 mod session;
 
+pub(crate) use called::file_of;
 use called::{Calls, Learned, hold};
 pub use called::{Errand, Played, Runs};
 use keep::Kept;
@@ -50,6 +52,7 @@ pub(super) struct Inputs {
     places: Places,
     /// Écrites par des scripts lors d'envois précédents.
     scripted: BTreeSet<(Scope, String)>,
+    row: Row,
 }
 
 impl Inputs {
@@ -63,6 +66,7 @@ impl Inputs {
             variables: Vec::new(),
             places: Places::new(),
             scripted: BTreeSet::new(),
+            row: Row::new(),
         }
     }
 
@@ -156,6 +160,8 @@ pub struct Hooks {
     link: Link,
     /// Ils ont trop écrit pour que [`Outside::session`] le garde.
     is_full: bool,
+    /// Ligne de données d'une série, sans les colonnes qu'ils ont retirées.
+    row: Row,
 }
 
 /// Valeur d'une variable écrite par un script.
@@ -234,6 +240,18 @@ fn content(is_secret: bool, name: &str, value: &Value) -> Content {
         _ => (value.to_string(), Some(ValueType::Object)),
     };
     Content::Secret(Secret::new(text), kind)
+}
+
+/// Valeur d'une colonne de données. Le nom est de l'utilisateur, pas d'un script : s'il le dit, même une valeur courte est masquée.
+fn column(is_secret: bool, name: &str, value: &Value) -> Content {
+    let is_word = match value {
+        Value::String(text) => !text.is_empty(),
+        // Un code ou un mot de passe de chiffres, dans un fichier JSON.
+        Value::Number(_) => true,
+        _ => false,
+    };
+    let is_secret = is_secret || is_word && crate::convert::is_telling(name);
+    content(is_secret, name, value)
 }
 
 impl Context {
@@ -346,6 +364,7 @@ impl Context {
             environment,
             link: self.link(),
             is_full: false,
+            row: inputs.row,
         }))
     }
 
@@ -538,13 +557,18 @@ impl Hooks {
     ) -> Result<bool> {
         let scripts = std::mem::take(&mut self.before);
         let mut authored = Authored::new(&self.job, &scripts);
+        if let Some(turn) = outside.turn {
+            self.job.request.iteration = Some((turn.iteration, turn.iterations));
+        }
         self.publish(outside);
         for script in scripts {
             self.job.script = script;
             self.hide_headers(context)?;
+            self.give_data(outside);
             let network = self.network(outside);
             let outcome = runner.run(&self.job, &network).await?;
             let learned = network.calls.into_learned();
+            self.heed(&outcome, outside);
             let mut changed = self.learn(learned, outside);
             context.touched.known.clone_from(&self.known);
             context.scopes.scripts_saw_secret |= self.saw_secret;
@@ -592,6 +616,11 @@ impl Hooks {
         Ok(())
     }
 
+    /// Ce que les scripts ont écrit dépasse la place d'une session : la requête d'après ne le lira pas.
+    pub fn is_full(&self) -> bool {
+        self.is_full
+    }
+
     /// Ce que les requêtes appelées ont changé et montré, et les cookies vus. Rend les noms changés.
     fn learn<C>(&mut self, learned: Learned, outside: &Outside<'_, C>) -> BTreeSet<String> {
         self.known.extend(learned.secrets);
@@ -625,6 +654,25 @@ impl Hooks {
         session.known.clone_from(&self.known);
     }
 
+    /// Ce que le script suivant lira de `bru.runner.iterationData`.
+    fn give_data<C>(&mut self, outside: &Outside<'_, C>) {
+        let session = hold(outside.session);
+        let given = outside.turn.map(|turn| &turn.row);
+        let data = session.data.as_ref().or(given);
+        self.job.request.iteration_data = data.and_then(|data| serde_json::to_string(data).ok());
+    }
+
+    /// Ce qu'un script décide pour la suite de la série, et de l'itération. À lire dès qu'il a fini, avant tout ce qui pourrait arrêter
+    /// l'envoi.
+    fn heed<C>(&mut self, outcome: &Outcome, outside: &Outside<'_, C>) {
+        outside.runs.decide(outcome);
+        let data = outcome.request.iteration_data.as_deref();
+        if let Some(Ok(Value::Object(data))) = data.map(crate::json::read) {
+            self.row.retain(|name, _| data.contains_key(name));
+            hold(outside.session).data = Some(data);
+        }
+    }
+
     /// Rend les noms changés.
     fn write(&mut self, changes: Vec<script::Change>) -> BTreeSet<String> {
         let mut changed = BTreeSet::new();
@@ -638,8 +686,15 @@ impl Hooks {
             let value = value.map(|value| Written::new(value, &self.known));
             let shown = value.as_ref();
             let shown = shown.map(|one| content(secret || one.is_secret, &name, &one.value));
+            // Supprimée par un script, une variable découvre la colonne du même nom.
+            let is_bare = value.is_none() && scope == Scope::Runtime;
+            let column = self.row.get(&name).filter(|_| is_bare);
+            match column {
+                Some(_) => self.scripted.remove(&(scope, name.clone())),
+                None => self.scripted.insert((scope, name.clone())),
+            };
+            let shown = shown.or(column.map(|value| content(secret, &name, value)));
             write(&mut self.job.variables, scope, &name, shown);
-            self.scripted.insert((scope, name.clone()));
             self.written.insert((scope, name.clone()), value);
             changed.insert(name);
         }

@@ -1,5 +1,47 @@
 # Changelog
 
+## 0.5.0 · Windows & Linux preview
+
+- Run a folder or a whole collection: right-click it in the tree and choose **Run…**. Pick the requests, their order, tags, iterations and delay, or give a CSV or JSON file to play one iteration per row. Results come in as they arrive, and each response stays readable.
+- Save the results as an HTML page, JUnit or JSON. Known secrets are masked. Headers and bodies are left out unless you ask for them.
+- A run starts afresh, without the cookies and variables of your other requests. Each agreement is asked once. In a protected environment, one question lists the requests that write, and a write it did not list asks again.
+- The `iamapi-cli` command is now a download of its own, for Windows x64 and Linux x64 with glibc 2.28 or later. It sends one request or plays a folder or a collection, writes the same reports, and its exit code says why a run failed.
+- A GitHub action, a `Dockerfile` and ready-made examples for GitHub, GitLab, Jenkins and Azure DevOps run your collections in continuous integration.
+- NTLM, Kerberos, Windows proxies and client certificates are now checked on a Windows test domain: Samba domain controller, Squid proxies, Apache and IIS sites, a joined Windows 10 computer and a Linux computer with `kinit`. They are not tested on a real company network yet.
+- When a server refuses a Kerberos ticket, the error says why: clock too far off, expired ticket, or service name registered on another account. A large body sent through a proxy that asks for authentication no longer stalls now and then.
+- An OAuth 2.0 token now asks before it goes to a server for the first time, and never follows a redirect to one you have not accepted. Expect one question per server after the upgrade. An agreement given for a secret does not cover the token: on the command line, add `--allow-host`.
+- When IamApi asks before a secret or a token goes to a server, it now masks only the part of the address that comes from your own secrets. What the collection or a script chose can always be read.
+- What a script reads on your computer or your network leaves only for servers you accepted. A proxy chosen by a PAC script you typed in the settings asks before it receives your Windows session.
+- Imports move more secrets to the vault: names such as `token_prod`, `API_KEY_DEV` or `password_admin` were left in clear text. If you imported a collection with an earlier version, look for such variables and make them secret before you share it. These names are also masked in script logs and reports.
+- `bru.runner` works in scripts: `setNextRequest`, `skipRequest`, `stopExecution`, and `iterationData` for the current row. A failing script shows every call that led to the error, and whether it belongs to the collection, a folder or the request.
+- More is set on screen instead of in the file: the proxy and client certificates of a collection, the parents of an environment, the type of a variable, token renewal and added parameters in OAuth 2.0, the order of scripts, and a value of the response kept without writing a script.
+- Create a collection while saving a request, from the search or from the home screen. New collections, and those that get their first secret, keep `.env` out of Git with a line in `.gitignore`.
+- Withdraw an agreement given to a proxy, an open session, an AWS profile, an OAuth 2.0 token or an unchecked certificate, in the same place as accepted servers.
+- On Windows, moving a folder or a request to the Recycle Bin no longer fails because another program is reading one of its files at that moment.
+- The proxy password is forgotten when the address of the proxy changes, and a file named in the settings without the system dialog asks first.
+- Before upgrading, close 0.4.0 and back up your collections and local data folder. If you built the command yourself, note that its exit codes are now more precise: a missing secret or agreement gives 6 instead of 1 or 2.
+- Windows x64 requires WebView2. Linux x64 packages target Ubuntu 24.04. This preview is unsigned. Use test data.
+
+- Exécutez un dossier ou une collection entière : clic droit dans l’arbre, puis **Exécuter…**. Choisissez les requêtes, leur ordre, les étiquettes, les itérations et le délai, ou donnez un fichier CSV ou JSON pour jouer une itération par ligne. Le bilan se remplit au fur et à mesure, et chaque réponse reste lisible.
+- Enregistrez le bilan en page HTML, en JUnit ou en JSON. Les secrets connus y sont masqués. Les en-têtes et les corps n’y sont que si vous les demandez.
+- Une série part à neuf, sans les cookies ni les variables de vos autres requêtes. Chaque accord se demande une fois. Dans un environnement protégé, une seule question cite les requêtes qui écrivent, et une écriture qu’elle ne citait pas redemande.
+- La commande `iamapi-cli` se télécharge maintenant à part, pour Windows x64 et pour Linux x64 avec glibc 2.28 ou plus récent. Elle envoie une requête ou joue un dossier ou une collection, écrit les mêmes rapports, et son code de sortie dit pourquoi une série a échoué.
+- Une action GitHub, un `Dockerfile` et des exemples prêts pour GitHub, GitLab, Jenkins et Azure DevOps jouent vos collections en intégration continue.
+- NTLM, Kerberos, les proxys Windows et les certificats client sont maintenant essayés sur un domaine Windows de test : contrôleur de domaine Samba, proxys Squid, sites Apache et IIS, poste Windows 10 rattaché et poste Linux avec `kinit`. Ils ne le sont pas encore sur un vrai réseau d’entreprise.
+- Quand un serveur refuse un ticket Kerberos, l’erreur dit pourquoi : horloge trop décalée, ticket expiré, ou nom de service déclaré sur un autre compte. Un gros corps envoyé à travers un proxy qui demande une authentification ne se bloque plus de temps en temps.
+- Un jeton OAuth 2.0 demande votre accord avant de partir pour la première fois vers un serveur, et ne suit jamais une redirection vers un serveur que vous n’avez pas accepté. Attendez-vous à une question par serveur après la mise à jour. L’accord donné pour un secret ne vaut pas pour le jeton : en ligne de commande, ajoutez `--allow-host`.
+- Quand IamApi demande votre accord avant d’envoyer un secret ou un jeton à un serveur, il ne masque plus que la partie de l’adresse qui vient de vos propres secrets. Ce que la collection ou un script a choisi se lit toujours.
+- Ce qu’un script lit sur votre poste ou votre réseau ne part que vers des serveurs que vous avez acceptés. Un proxy choisi par un script PAC saisi dans les réglages demande votre accord avant de recevoir votre session Windows.
+- Les imports rangent plus de secrets au coffre : des noms comme `token_prod`, `API_KEY_DEV` ou `password_admin` restaient en clair. Si vous avez importé une collection avec une version précédente, cherchez ces variables et rendez-les secrètes avant de la partager. Ces noms sont aussi masqués dans les journaux des scripts et les rapports.
+- `bru.runner` fonctionne dans les scripts : `setNextRequest`, `skipRequest`, `stopExecution`, et `iterationData` pour la ligne en cours. Un script en échec montre chaque appel qui a mené à l’erreur, et s’il est celui de la collection, d’un dossier ou de la requête.
+- Plus de choses se règlent à l’écran au lieu du fichier : proxy et certificats client d’une collection, parents d’un environnement, type d’une variable, renouvellement du jeton et paramètres ajoutés en OAuth 2.0, ordre des scripts, et une valeur de la réponse gardée sans écrire de script.
+- Créez une collection en enregistrant une requête, depuis la recherche ou depuis l’accueil. Une collection nouvelle, ou qui reçoit son premier secret, garde `.env` hors de Git par une ligne dans `.gitignore`.
+- Retirez l’accord donné à un proxy, à une session ouverte, à un profil AWS, à un jeton OAuth 2.0 ou à un certificat non contrôlé, au même endroit que les serveurs acceptés.
+- Sous Windows, mettre un dossier ou une requête à la corbeille n’échoue plus parce qu’un autre programme lit un de ses fichiers à cet instant.
+- Le mot de passe du proxy est oublié quand l’adresse du proxy change, et un fichier nommé dans les réglages sans passer par le dialogue du système demande d’abord votre accord.
+- Avant la mise à jour, fermez la version 0.4.0 et sauvegardez vos collections et votre dossier de données. Si vous compiliez la commande vous-même, ses codes de sortie sont plus précis : un secret ou un accord manquant donne 6 au lieu de 1 ou 2.
+- Sous Windows x64, installez WebView2. Les paquets Linux x64 ciblent Ubuntu 24.04. Cette préversion est non signée. Utilisez des données de test.
+
 ## 0.4.0 · Windows & Linux preview
 
 - A script can request a token, keep it in memory until the app closes and add it to your request. With `bru.runRequest` it can also run another request from the same collection.

@@ -52,7 +52,7 @@ export class App {
     await this.page.goto(`./?latency=${process.env.LATENCE ?? 20}&${query}`)
     await this.page.getByRole('contentinfo').waitFor()
     // Ouvert en entier : arbre lu et requête active affichée.
-    if (!/scenario=(first|tree|misshapen|unreachable|absent|files)/.test(query)) await this.page.locator('.cm-line').first().waitFor()
+    if (!/scenario=(first|tree|misshapen|unreachable|absent|files)|count=/.test(query)) await this.page.locator('.cm-line').first().waitFor()
   }
 
   get address() {

@@ -20,7 +20,7 @@ fn the_open_session_needs_consent_for_each_server() {
         bench.request("r.yml", "GET", &url, &format!("  auth:\n    {auth}\n"));
         for accepted in [&[][..], &["--allow-session", "http://127.0.0.1:9"]] {
             let shown = bench.run(&[&["r.yml"], accepted].concat());
-            assert_eq!((shown.code, shown.errors.trim_end()), (1, &*expected));
+            assert_eq!((shown.code, shown.errors.trim_end()), (6, &*expected));
         }
     }
     assert!(requests(&received).is_empty());

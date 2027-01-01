@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { expect, test } from './page'
+import { type App, expect, test } from './page'
 
 const body = '[data-zone=request] .cm-content'
 const banner = (page: Page) => page.locator('main').getByText('Ce fichier a été modifié ailleurs')
@@ -201,4 +201,75 @@ test('changer d’onglet au clavier garde sa place dans l’éditeur', async ({ 
   await app.press('Control+3')
   await expect(app.tab('Rembourser')).toHaveAttribute('aria-selected', 'true')
   await expect(page.locator('[data-zone=request] .cm-content')).toBeFocused()
+})
+
+test.describe('créer une collection, une requête déjà tapée', () => {
+  const create = (app: App) => app.question.last().getByRole('button', { name: 'Créer une collection' })
+
+  test('sans collection, depuis « Enregistrer » : l’adresse ne se tape qu’une fois', async ({ app, page }) => {
+    await app.open('scenario=first')
+    await app.type('localhost:8080/sante')
+    await app.press('Enter')
+    await expect(app.status).toContainText('200')
+    await app.press('Control+s')
+    await create(app).click()
+    await app.type('Entrepôt')
+    await app.press('Enter')
+    // La collection créée est choisie, sous le clavier : Entrée range.
+    await expect(app.question.getByRole('radio', { name: 'Entrepôt' })).toBeFocused()
+    await app.press('Enter')
+    await expect(app.question).toHaveCount(0)
+    await expect(app.row('sante')).toBeVisible()
+    await expect(app.address).toHaveValue('localhost:8080/sante')
+    await expect(page.getByRole('contentinfo')).toContainText('enregistrée')
+  })
+
+  test('à côté des autres : elle seule reçoit la requête, même si son arbre arrive en retard', async ({ app, page }) => {
+    await app.open('delay=collectionTree:300')
+    await app.press('Control+n')
+    await app.type('https://a.example/unique')
+    await app.press('Control+s')
+    await create(app).click()
+    await app.type('Entrepôt')
+    await app.press('Enter')
+    await expect(app.question.getByRole('radio', { name: 'Entrepôt' })).toBeChecked()
+    await app.press('Enter')
+    await expect(app.question).toHaveCount(0)
+    await expect(app.tab('unique')).toBeVisible()
+    await expect(app.row('unique')).toHaveCount(1)
+    await expect(page.getByRole('contentinfo')).toContainText('Entrepôt / unique')
+  })
+
+  test('renoncer au nom ramène à l’enregistrement, rien de perdu', async ({ app }) => {
+    await app.open()
+    await app.press('Control+n')
+    await app.type('https://a.example/unique')
+    await app.press('Control+s')
+    await create(app).click()
+    await app.press('Escape')
+    await expect(app.question).toHaveCount(1)
+    await expect(create(app)).toBeFocused()
+    await expect(app.question.getByLabel('Nom')).toHaveValue('unique')
+  })
+})
+
+test('créer une collection sans rien fermer : recherche partout, puis accueil ordinaire', async ({ app, page }) => {
+  await app.open()
+  await app.press('Control+k')
+  await app.type('creer collection')
+  await app.press('Enter')
+  await app.type('Entrepôt')
+  await app.press('Enter')
+  await expect(app.row('Entrepôt')).toBeVisible()
+  await expect(page.getByRole('contentinfo')).toContainText('Collection « Entrepôt » créée')
+
+  const tabs = page.getByRole('tablist', { name: 'Requêtes ouvertes' }).getByRole('tab')
+  for (let left = await tabs.count(); left; left--) {
+    await expect(tabs).toHaveCount(left)
+    await app.press('Control+w')
+  }
+  await page.getByRole('main').getByRole('button', { name: 'Créer une collection' }).click()
+  await app.type('Livraisons')
+  await app.press('Enter')
+  await expect(app.row('Livraisons')).toBeVisible()
 })

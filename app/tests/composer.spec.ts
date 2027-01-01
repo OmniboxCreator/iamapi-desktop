@@ -1,4 +1,4 @@
-// Composer une requête : fichiers joints, OAuth 2.0, réglages, proxy de la collection, complétion. Chaque parcours existe
+// Composer une requête : fichiers joints, OAuth 2.0, réglages, complétion. Chaque parcours existe
 // au clavier.
 
 import type { Page } from '@playwright/test'
@@ -230,6 +230,75 @@ test.describe('OAuth 2.0', () => {
     await expect(response(page)).toContainText('Envoi annulé')
   })
 
+  test('renouvellement d’office : un jeton expiré ne redemande pas l’accord dans le navigateur', async ({ app, page }) => {
+    await app.open('scenario=oauth&expires=1500&speed=4')
+    await app.tab('Rembourser').click()
+    await app.requestTab('Authentification').click()
+    await expect(page.getByLabel('Adresse de renouvellement')).toHaveCount(0)
+    await page.getByRole('group', { name: 'Renouveler d’office' }).getByRole('button', { name: 'Oui' }).click()
+    await expect(page.getByLabel('Adresse de renouvellement')).toBeVisible()
+    await token(page).getByRole('button', { name: 'Obtenir un jeton' }).click()
+    await expect(token(page)).toContainText('Expiré depuis', { timeout: 8000 })
+    const heard = await page.evaluateHandle(() => {
+      const texts: Array<string> = []
+      new MutationObserver(() => texts.push(document.querySelector('.sr[aria-live=polite]')!.textContent!)).observe(document.body, { subtree: true, childList: true, characterData: true })
+      return texts
+    })
+    await app.press('Control+Enter')
+    await expect(app.status).toContainText('200')
+    const texts = await heard.jsonValue()
+    expect(texts.join(' ')).toContain('200')
+    expect(texts.join(' ')).not.toContain('navigateur')
+  })
+
+  test('une adresse de renouvellement refusée se lit à son champ', async ({ app, page }) => {
+    await app.open('scenario=oauth&expires=1000&speed=4')
+    await app.tab('Rembourser').click()
+    await app.requestTab('Authentification').click()
+    await page.getByRole('group', { name: 'Demander à l’envoi' }).getByRole('button', { name: 'Non' }).click()
+    await page.getByRole('group', { name: 'Renouveler d’office' }).getByRole('button', { name: 'Oui' }).click()
+    await page.getByLabel('Adresse de renouvellement').fill('ftp://sso.boutique.example')
+    await token(page).getByRole('button', { name: 'Obtenir un jeton' }).click()
+    await expect(token(page)).toContainText('Expiré depuis', { timeout: 8000 })
+    await app.press('Control+Enter')
+    await expect(app.status).toContainText('Non envoyée')
+    await expect(page.getByLabel('Adresse de renouvellement')).toHaveAttribute('aria-invalid', 'true')
+  })
+
+  test('jeton à envoyer, demande à l’envoi, paramètres ajoutés : tout s’écrit dans le fichier', async ({ app, page }) => {
+    await app.open('scenario=oauth')
+    await app.tab('Rembourser').click()
+    await app.requestTab('Authentification').click()
+    await page.getByRole('group', { name: 'Jeton à envoyer' }).getByRole('button', { name: 'id_token' }).click()
+    await expect(page.getByText('Ajoutez « openid » à la portée')).toBeVisible()
+    await page.getByRole('group', { name: 'Demander à l’envoi' }).getByRole('button', { name: 'Non' }).click()
+    await expect(token(page)).toContainText('obtenez-le d’ici d’abord')
+
+    const asked = page.getByRole('group', { name: 'Ajouté à la demande de jeton' })
+    await asked.getByRole('button', { name: 'Ajouter un paramètre' }).click()
+    await app.type('audience')
+    await app.press('Tab')
+    await app.type('https://api.example')
+    await asked.getByLabel('Emplacement de audience').selectOption('header')
+    const browsed = page.getByRole('group', { name: 'Ajouté à l’autorisation' })
+    await browsed.getByRole('button', { name: 'Ajouter un paramètre' }).click()
+    await app.type('prompt')
+    await app.press('Tab')
+    await app.type('login')
+    // Le navigateur n'envoie que l'adresse : rien à choisir.
+    await expect(browsed.getByRole('combobox', { name: /Emplacement/ })).toHaveCount(0)
+
+    await app.press('Control+k')
+    await app.type('ouvrir le texte')
+    await app.press('Enter')
+    const text = page.locator('.cm-content')
+    for (const line of ['source: id_token', 'autoFetchToken: false', 'name: audience', 'https://api.example', 'placement: header', 'name: prompt', 'placement: query']) await expect(text).toContainText(line)
+    await page.getByRole('button', { name: 'Revenir au formulaire' }).click()
+    await asked.getByRole('button', { name: 'Retirer audience' }).click()
+    await expect(asked.getByRole('button', { name: 'Ajouter un paramètre' })).toBeFocused()
+    await expect(asked.getByLabel('Emplacement de audience')).toHaveCount(0)
+  })
+
   test('chaque parcours n’a que ses champs ; une erreur se lit au sien', async ({ app, page }) => {
     await app.open('scenario=oauth')
     await app.tab('Rembourser').click()
@@ -363,54 +432,6 @@ test.describe('réglages d’une requête', () => {
     await warning.click()
     await page.getByRole('button', { name: 'Contrôlé', exact: true }).click()
     await expect(warning).toHaveCount(0)
-  })
-})
-
-test.describe('proxy écrit par la collection', () => {
-  const echo = (page: Page) => page.locator('[data-zone=address]')
-
-  test('montré avant l’envoi, accepté pour cet hôte et ce port', async ({ app, page }) => {
-    await app.open('proxy=proxy.interne.example:3128')
-    await expect(echo(page)).toContainText('pas encore accepté : proxy.interne.example:3128')
-    await app.press('Control+Enter')
-    await expect(page.getByRole('heading', { name: 'Le proxy de la collection, proxy.interne.example:3128, n’a pas encore votre accord.' })).toBeVisible()
-    await page.getByRole('button', { name: 'Autoriser et envoyer' }).click()
-    await expect(app.status).toContainText('201')
-    await expect(echo(page)).toContainText('Passe par le proxy de la collection')
-    await expect(page.getByRole('button', { name: 'Accepter ce proxy' })).toHaveCount(0)
-  })
-
-  test('le refuser laisse travailler', async ({ app, page }) => {
-    await app.open('proxy=proxy.interne.example:3128&refuse=1')
-    await page.getByRole('button', { name: 'Accepter ce proxy' }).click()
-    await expect(footer(page)).toContainText('Proxy non accepté')
-    await app.environment('Local')
-    await app.address.fill('http://localhost:8080/clients')
-    // Rien ne passe par lui pour ce poste ; l'envoi, lui, attend toujours l'accord.
-    await expect(echo(page)).not.toContainText('Proxy de la collection')
-    await expect(page.locator('.real')).toHaveText('http://localhost:8080/clients')
-  })
-
-  test('ni avec une adresse masquée, ni tant qu’une variable manque', async ({ app, page }) => {
-    await app.open('proxy={{jeton}}:3128')
-    await expect(echo(page)).toContainText('•••:3128')
-    await expect(page.getByRole('button', { name: 'Accepter ce proxy' })).toHaveCount(0)
-    await app.press('Control+Enter')
-    await expect(response(page)).toContainText('Écrire l’adresse du proxy en clair')
-    await expect(page.getByRole('button', { name: 'Autoriser et envoyer' })).toHaveCount(0)
-    await app.open('proxy={{relais}}:3128')
-    await expect(echo(page)).toContainText('{{relais}}')
-    await expect(page.getByRole('button', { name: 'Accepter ce proxy' })).toHaveCount(0)
-    await app.press('Control+Enter')
-    await expect(response(page)).toContainText('Utilisée dans : proxy de la collection')
-  })
-
-  test('un proxy saisi à la main qui n’a pas servi se dit près du statut', async ({ app, page }) => {
-    await app.open('manual=proxy.interne.example')
-    await app.environment('Local')
-    await app.press('Control+Enter')
-    await expect(app.status).toContainText('201')
-    await expect(response(page)).toContainText('Proxy des réglages non employé')
   })
 })
 

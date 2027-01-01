@@ -125,7 +125,10 @@
     {:else}
       <h1>{t('ui.home.no_tab')}</h1>
       <p class="hint">{t('ui.home.no_tab_text')}</p>
-      <Button icon="search" shortcut="search" onclick={() => (ws.isSearching = true)}>{t('ui.palette.open')}</Button>
+      <div class="gestures">
+        <Button icon="search" shortcut="search" onclick={() => (ws.isSearching = true)}>{t('ui.palette.open')}</Button>
+        <Button icon="plus" onclick={() => createCollection(ws)}>{t('ui.collection.create')}</Button>
+      </div>
     {/if}
   </div>
 </div>
@@ -153,6 +156,7 @@
   .column { max-width: 880px; margin: 0 auto }
   h1 { font-size: var(--t5); margin-bottom: 14px }
   .hint { margin-bottom: 16px; color: var(--text2) }
+  .gestures { display: flex; flex-wrap: wrap; gap: var(--s3) }
   form { display: flex; gap: var(--s3) }
   .box { flex: 1; min-width: 0; height: 40px }
   .box input { font-size: var(--t4) }

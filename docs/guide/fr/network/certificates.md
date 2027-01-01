@@ -33,11 +33,11 @@ Certains serveurs vous demandent de présenter un certificat. Dans **Réglages �
 
 **Serveur** accepte un nom, `*` et un port : `api.exemple.fr`, `*.interne:8443`. La phrase de passe va au [coffre](/fr/vault/vault).
 
-Une collection ou un environnement peut aussi déclarer des certificats, dans son fichier. Ils passent avant ceux des réglages :
+Une collection ou un environnement peut avoir les siens, que toute l’équipe partage. Ouvrez la collection ou l’environnement avec **Modifier**, puis **Réglages**, et choisissez **Ajouter un certificat client**. Ils passent avant ceux des réglages d’IamApi, et s’écrivent dans le fichier :
 
 <<< @/examples/network/certificates.yml
 
-Un certificat hors du dossier de la collection demande votre accord une fois.
+Gardez la clé hors de Git, ou protégée par une phrase de passe. Un certificat hors du dossier de la collection demande votre accord une fois. Le choisir avec **Choisir…** le donne.
 
 ## Limites
 

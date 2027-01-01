@@ -9,6 +9,7 @@
 use super::*;
 use crate::i18n::message;
 use crate::script::{Answered, Change, Incoming, Ran};
+use crate::series::{Flow, Next};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Instant;
@@ -27,11 +28,28 @@ pub(super) fn hold<T>(one: &Mutex<T>) -> MutexGuard<'_, T> {
 pub struct Runs {
     chain: Vec<RelPath>,
     count: Arc<AtomicUsize>,
+    flow: Arc<Mutex<Flow>>,
 }
 
 impl Runs {
+    /// Ce que les scripts de la requête ont décidé de la suite, même si l'un d'eux l'a sautée ou a échoué, ou si l'envoi a échoué. Ce
+    /// que décident ceux d'une requête appelée ne compte pas, comme dans Bruno.
+    pub fn flow(&self) -> Flow {
+        hold(&self.flow).clone()
+    }
+
+    pub(super) fn decide(&self, outcome: &Outcome) {
+        let mut flow = hold(&self.flow);
+        flow.stop |= outcome.request.stop_execution;
+        if let Some(next) = &outcome.request.next_request {
+            flow.is_hidden = matches!(next, Next::Request(name) if holds_secret(name, outcome));
+            flow.next = Some(next.clone());
+        }
+    }
+
     fn enter(&self, file: &RelPath) -> Result<Self> {
         let mut next = self.clone();
+        next.flow = Arc::default();
         next.chain.push(file.clone());
         if next.chain.len() > MAX_DEPTH {
             let names = next.chain.iter().map(stem_of);
@@ -45,6 +63,12 @@ impl Runs {
         }
         Ok(next)
     }
+}
+
+/// Une suite introuvable est citée dans le bilan : un secret n'y passe pas, même court ou encodé.
+fn holds_secret(name: &str, outcome: &Outcome) -> bool {
+    let known = outcome.protected.as_ref();
+    known.is_none_or(|known| Redactor::new(known).redact(name) != name)
 }
 
 /// Une requête de la collection qu'un script demande de jouer.
@@ -144,8 +168,8 @@ impl Calls {
     }
 }
 
-/// Fichier que nomme `bru.runRequest`, depuis la racine de la collection, avec ou sans `.yml`.
-fn file_of(path: &str) -> Result<RelPath> {
+/// Fichier que nomme `bru.runRequest` ou `setNextRequest`, depuis la racine de la collection, avec ou sans `.yml`.
+pub(crate) fn file_of(path: &str) -> Result<RelPath> {
     let path = path.trim_start_matches("./").trim_start_matches('/');
     let name = path.strip_suffix(".yml").unwrap_or(path);
     RelPath::new(&format!("{name}.yml"))

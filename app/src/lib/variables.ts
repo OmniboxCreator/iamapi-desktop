@@ -35,8 +35,12 @@ export function textOf(variable: FileVariable): string {
   return String((isTyped(value) ? value.data : value) ?? '')
 }
 
+/** Types que le cœur connaît, le texte d'abord, qui s'écrit sans type. */
+export const TYPES = ['', 'number', 'boolean', 'object', 'null'] as const
+
 /** `number`, `boolean`… Vide : un simple texte. */
 export function typeOf(variable: FileVariable): string {
+  if (variable.secret) return String(variable.type ?? '')
   const value = inner(variable)
   return isTyped(value) ? String(value.type ?? '') : ''
 }
@@ -47,11 +51,25 @@ export const isPlain = (variable: FileVariable) => !variable.secret && (typeof v
 /** Même variable, avec ce texte : son type et ses autres variantes restent. */
 export function withText(variable: FileVariable, text: string): FileVariable {
   const value = inner(variable)
-  const next = isTyped(value) ? { ...value, data: text } : text
+  return withValue(variable, isTyped(value) ? { ...value, data: text } : text)
+}
+
+/** Dans la variante choisie, s'il y en a. */
+function withValue(variable: FileVariable, next: unknown): FileVariable {
   if (!Array.isArray(variable.value)) return { ...variable, value: next as FileVariable['value'] }
   const variants = variantsOf(variable)
   const at = chosenVariant(variable)
   return { ...variable, value: variants.with(at, { ...variants[at], value: next }) as FileVariable['value'] }
+}
+
+/** Même variable, lue autrement : son texte reste. */
+export function withType(variable: FileVariable, type: string): FileVariable {
+  if (variable.secret) {
+    const { type: _, ...declared } = variable
+    return type ? { ...declared, type } : declared
+  }
+  const text = type === 'null' ? 'null' : typeOf(variable) === 'null' ? '' : textOf(variable)
+  return withValue(variable, type ? { type, data: text } : text)
 }
 
 export function chooseVariant(variable: FileVariable, at: number): FileVariable {
@@ -61,8 +79,8 @@ export function chooseVariant(variable: FileVariable, at: number): FileVariable 
 
 /** Déclaration seule : la valeur est au coffre. */
 export function asSecret(variable: FileVariable): FileVariable {
-  const { value: _, ...declared } = variable
   const type = typeOf(variable)
+  const { value: _, ...declared } = variable
   return { ...declared, secret: true, ...(type && { type }) }
 }
 

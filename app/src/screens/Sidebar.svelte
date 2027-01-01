@@ -4,7 +4,7 @@
   import Tree from '../components/Tree.svelte'
   import { plural, t } from '../lib/i18n.svelte'
   import { useWorkspace } from '../lib/state/context'
-  import { openCollection } from '../lib/state/items'
+  import { createCollection, openCollection } from '../lib/state/items'
   import RecentSends from './RecentSends.svelte'
 
   const ws = useWorkspace()
@@ -58,7 +58,7 @@
     />
   </div>
   {#if !ws.collections.length}
-    <div class="nothing"><p>{t('ui.tree.none')}</p><Button icon="open" shortcut="open" onclick={() => openCollection(ws)}>{t('ui.collection.open')}</Button></div>
+    <div class="nothing"><p>{t('ui.tree.none')}</p><Button icon="open" shortcut="open" onclick={() => openCollection(ws)}>{t('ui.collection.open')}</Button><Button icon="plus" onclick={() => createCollection(ws)}>{t('ui.collection.create')}</Button></div>
   {:else}
     <Tree bind:this={tree} {filter} onclear={clear} />
     {#if filter.trim() && !isReading && tree?.count() === 0}

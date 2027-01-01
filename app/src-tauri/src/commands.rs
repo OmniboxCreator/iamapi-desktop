@@ -76,7 +76,7 @@ macro_rules! run {
 
 commands! {
     app_ready() -> ();
-    app_quit() -> ();
+    app_quit(rank: u32) -> ();
     session_save(session: Session) -> ();
     settings_save(settings: Settings, proxy_password: Option<String>) -> Settings;
     proxy_script_pick() -> Option<String>;
@@ -123,7 +123,7 @@ commands! {
 
     request_preview(doc: DocId, revision: u32, environment: Option<RelPath>, answers: Vec<(String, String)>) -> Preview;
     settings_inherited(doc: DocId) -> InheritedSettings;
-    files_pick(doc: DocId, many: bool) -> Vec<String>;
+    files_pick(doc: DocId, many: bool, certificate: bool) -> Vec<String>;
     files_allow(doc: DocId, revision: u32) -> bool;
     scripts_allow(collection: CollectionId, modules: bool) -> bool;
     scripts_forget(collection: CollectionId, modules: bool) -> ();
@@ -146,6 +146,13 @@ commands! {
     #[waits] request_send(doc: DocId, revision: u32, environment: Option<RelPath>, send: SendId, confirmed: Vec<Write>, insecure: bool, allow_missing: bool, scripts: bool, answers: Vec<(String, String)>) -> Exchange;
     send_cancel(send: SendId) -> ();
     send_answer(send: SendId, values: Option<Vec<String>>) -> ();
+
+    series_items(doc: DocId) -> SeriesContent;
+    series_data_pick(doc: DocId) -> Option<SeriesData>;
+    series_data_forget(doc: DocId) -> ();
+    #[waits] series_start(doc: DocId, environment: Option<RelPath>, send: SendId, order: SeriesOrder) -> SeriesSummary;
+    series_exchange(doc: DocId, rank: u32) -> Option<Exchange>;
+    series_report(doc: DocId, format: ReportFormat, details: bool) -> bool;
 
     response_view(response: ResponseId, format: ResponseFormat, reveal: bool, columns: usize) -> ResponseView;
     response_rows(view: ViewId, from: usize, count: usize) -> Vec<Row>;

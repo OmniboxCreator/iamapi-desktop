@@ -61,10 +61,10 @@ New to scripts? Start with [Run scripts](/scripts/running) and the [recipes](/sc
 | Function | What it does |
 |---|---|
 | `bru.runner.skipRequest()` | Before the request: do not send it |
-| `bru.runner.setNextRequest(name)`, `.stopExecution()` | Accepted, without effect: this version plays one request at a time |
+| `bru.runner.setNextRequest(name)`, `.stopExecution()` | When you run a folder or a collection: play this request next, given by its path without `.yml` or by its name; `null` ends the iteration. `stopExecution` ends the whole run. No effect when you send one request |
 | `bru.setNextRequest(name)` | The same as `bru.runner.setNextRequest` |
-| `bru.runner.iterationIndex`, `.totalIterations` | Always `undefined`, for the same reason |
-| `bru.runner.iterationData.get(name)`, `.has(name)`, `.set(name, value)`, `.unset(name)`, `.stringify()` | Values shared by the scripts of one send. Empty at the start |
+| `bru.runner.iterationIndex`, `.totalIterations` | Rank of the iteration, from 0, and number of iterations. `undefined` when you send one request |
+| `bru.runner.iterationData.get(name)`, `.has(name)`, `.set(name, value)`, `.unset(name)`, `.stringify()` | The row of the data file. Changes last until the next iteration. When you send one request, values shared by its scripts, empty at the start |
 | `bru.getEnvName()`, `.getCollectionName()` | Name of the environment, of the collection |
 | `bru.cwd()`, `.isSafeMode()` | Always `'.'` and `true` |
 

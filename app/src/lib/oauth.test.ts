@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import type { OAuth2 } from './api'
-import { fieldsOf, others, pkceOf, tokenPlace, withFlow, withPkce, withTokenPlace } from './oauth'
+import { fieldsOf, listsOf, others, pkceOf, tokenPlace, withFlow, withList, withPkce, withTokenPlace } from './oauth'
 
 const auth = (more: Partial<OAuth2> = {}): OAuth2 => ({ type: 'oauth2', ...more })
 
@@ -38,7 +38,29 @@ test('place du jeton : l’en-tête l’emporte, comme dans le cœur, et une seu
 })
 
 test('ce que l’écran ne montre pas se nomme', () => {
-  const file = auth({ flow: 'client_credentials', refreshTokenUrl: 'x', additionalParameters: { accessTokenRequest: [] }, tokenConfig: { id: 'a', source: 'id_token', placement: {} }, settings: { autoFetchToken: true } })
-  expect(others(file)).toEqual(['refreshTokenUrl', 'additionalParameters', 'tokenConfig.id', 'tokenConfig.source', 'settings.autoFetchToken'])
+  const file = auth({ flow: 'client_credentials', refreshTokenUrl: 'x', additionalParameters: { accessTokenRequest: [], autre: 1 }, tokenConfig: { id: 'a', source: 'id_token', placement: {} }, settings: { autoFetchToken: true, autoRefreshToken: true } })
+  expect(others(file)).toEqual(['additionalParameters.autre', 'tokenConfig.id'])
   expect(others(auth({ flow: 'implicit', scope: 'a', credentials: { clientId: 'b' } }))).toEqual([])
+})
+
+test('le renouvellement n’a son adresse et ses paramètres que s’il sert, ou s’ils sont déjà écrits', () => {
+  const code = auth({ flow: 'authorization_code' })
+  const renewed = { ...code, settings: { autoRefreshToken: true } }
+  expect(fieldsOf(code)).not.toContain('refreshTokenUrl')
+  expect(fieldsOf(renewed)).toContain('refreshTokenUrl')
+  expect(fieldsOf({ ...code, refreshTokenUrl: 'https://a.example' })).toContain('refreshTokenUrl')
+  expect(listsOf(code)).toEqual(['authorizationRequest', 'accessTokenRequest'])
+  expect(listsOf(renewed)).toEqual(['authorizationRequest', 'accessTokenRequest', 'refreshTokenRequest'])
+  expect(listsOf({ ...code, additionalParameters: { refreshTokenRequest: [{ name: 'a' }] } })).toContain('refreshTokenRequest')
+  // Aucun jeton à renouveler, aucune demande au serveur de jetons.
+  expect(listsOf({ ...renewed, flow: 'implicit' })).toEqual(['authorizationRequest'])
+  expect(fieldsOf({ ...renewed, flow: 'implicit' })).not.toContain('refreshTokenUrl')
+  expect(listsOf(auth())).toEqual([])
+})
+
+test('ajouter un paramètre puis le retirer ne laisse rien dans le fichier', () => {
+  const file = auth({ flow: 'client_credentials' })
+  const added = withList(file, 'accessTokenRequest', [{ name: 'audience', value: 'api', placement: 'body' }])
+  expect(added.additionalParameters).toEqual({ accessTokenRequest: [{ name: 'audience', value: 'api', placement: 'body' }] })
+  expect(withList(added, 'accessTokenRequest', [])).toEqual(file)
 })

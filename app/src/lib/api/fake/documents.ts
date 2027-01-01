@@ -3,7 +3,7 @@
 import { placeOf, readAt } from '../../places'
 import type { EnvironmentFile, FileVariable, ParentFile, RequestFile } from '../index'
 import type { AllowedServer, AppEvent, Collection, CollectionId, Comparison, Content, Doc, DocId, DocKind, Draft, Failure, RelPath, ScriptAccess, Side, TreeNode, Vault } from '../types'
-import { secretKey, type FakeCollection, type Item } from './data'
+import { kindOf, secretKey, type FakeCollection, type Item } from './data'
 import { issuesOf, mask, typedInClear, unmask } from './issues'
 import { Disk } from './joined'
 import { DraftLines, isApart } from './lines'
@@ -81,7 +81,7 @@ export class World {
       for (const item of items) {
         const path = parent ? `${parent}/${item.segment}` : item.segment
         const broken = item.broken === null ? null : this.#fault(item.broken)
-        nodes.push({ path, depth, name: nameOf(item), kind: item.children ? 'folder' : 'http', method: item.children ? '' : String((item.value as RequestFile).http?.method ?? ''), address: item.children ? '' : String((item.value as RequestFile).http?.url ?? ''), failure: broken })
+        nodes.push({ path, depth, name: nameOf(item), kind: item.children ? 'folder' : kindOf(item.value), method: item.children ? '' : String((item.value as RequestFile).http?.method ?? ''), address: item.children ? '' : String((item.value as RequestFile).http?.url ?? ''), failure: broken })
         if (item.children) visit(item.children, path, depth + 1)
       }
     }

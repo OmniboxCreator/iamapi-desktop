@@ -61,6 +61,17 @@ The operators that start with `is` take no expected value. `equals` and `notEqua
 
 If the response holds a text such as `"007"`, the expected value `007` is read as a text too.
 
+## Keep a value without code
+
+A login returns a token that the next request needs? Open **Scripts**, choose **Values to keep** in the menu, then **Keep a value**:
+
+| Expression | Variable | Scope |
+|---|---|---|
+| `res.body.token` | `token` | **All requests** |
+| `res.headers.location` | `createdUrl` | **Environment** |
+
+The next request uses `{{token}}`. The value stays in memory until IamApi closes and is never written to the files. Like checks, this needs your agreement to run the scripts of the collection. A folder or a collection can keep a value for all its requests.
+
 ## In the file
 
 <<< @/examples/operators.yml

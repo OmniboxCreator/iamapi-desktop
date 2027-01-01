@@ -11,8 +11,9 @@ Rangez la collection dans un dépôt, à côté du code de l’API, et validez-l
 | Fichier | À valider ? |
 |---|---|
 | `opencollection.yml`, `folder.yml`, requêtes, `environments/*.yml` | Oui |
-| `iamapi.json` | Oui. IamApi le crée au premier secret de la collection. Il contient un identifiant, pas un secret |
-| `.env`, `node_modules` | Non. Ajoutez-les à votre `.gitignore` |
+| `iamapi.json` | Oui. IamApi le crée avec la collection, ou plus tard si elle a été faite ailleurs. Il contient un identifiant, pas un secret |
+| `.gitignore` | Oui. IamApi y met `.env` quand il crée la collection, et au premier secret d’une collection faite ailleurs |
+| `.env`, `node_modules` | Non. Ajoutez vous-même `node_modules` à votre `.gitignore` |
 
 Une variable secrète est écrite avec son nom seul. La valeur reste dans [le coffre](/fr/vault/vault) de chaque poste :
 

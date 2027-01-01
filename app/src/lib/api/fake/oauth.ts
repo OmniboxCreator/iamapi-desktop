@@ -75,8 +75,20 @@ export class Tokens {
   /** Avant un envoi : rien si un jeton est encore bon. */
   async need(open: Open, send: SendId, start: number) {
     const found = effectiveAuth(chainOf(this.#core.world, open))
-    if (found?.auth.type !== 'oauth2' || this.read(open).state === 'valid') return
-    if ((found.auth as OAuth2).settings?.autoFetchToken === false) throw failure('oauth.token_needed')
+    const { state } = this.read(open)
+    if (found?.auth.type !== 'oauth2' || state === 'valid') return
+    const { settings, refreshTokenUrl } = found.auth as OAuth2
+    let refused = failure('oauth.token_needed')
+    if (state === 'expired' && settings?.autoRefreshToken === true) {
+      const { key, place } = this.#config(open)!
+      if (!refreshTokenUrl || /^(https?:|\{\{)/.test(String(refreshTokenUrl))) {
+        await sleep(120 / this.#core.speed)
+        return this.#give(key)
+      }
+      refused = failure('oauth.url_scheme', {}, place && `${place}/refreshTokenUrl`)
+    }
+    // Comme Rust : un renouvellement refusé fait redemander un jeton, si la configuration le permet.
+    if (settings?.autoFetchToken === false) throw refused
     await this.fetch(open, send, start)
   }
 
@@ -86,12 +98,17 @@ export class Tokens {
     const { config, key, place } = found
     check(config, place)
     if (config.flow === 'authorization_code' || config.flow === 'implicit') await this.#browse(config, send, start)
-    else await sleep(120 / this.#core.speed)
+    this.#core.world.emit({ type: 'sendProgress', send, phase: 'token', at: Date.now() - start })
+    await sleep(120 / this.#core.speed)
     const code = this.#core.options.get('oauth')
     if (code) throw failure(code, REASONS[code] ?? {}, place && code === 'oauth.port' ? `${place}/callbackUrl` : null)
+    this.#give(key)
+    return this.read(open)
+  }
+
+  #give(key: string) {
     const life = Number(this.#core.options.get('expires') ?? 3_600_000)
     this.#held.set(key, life ? Date.now() + life : null)
-    return this.read(open)
   }
 
   async #browse({ authorizationUrl, credentials, pkce }: OAuth2, send: SendId, start: number) {

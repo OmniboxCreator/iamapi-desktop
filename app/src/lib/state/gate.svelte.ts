@@ -6,7 +6,7 @@ import { failureOf } from '../api/failure'
 
 /** Commandes qu'un geste envoie et que le coffre peut refuser. */
 const GESTURES = new Set<string>([
-  'settingsSave', 'docSaveAs', 'variableSave', 'secretReveal', 'secretCopy', 'secretForget', 'tokenFetch', 'requestSend', 'importApply', 'collectionReclaim',
+  'settingsSave', 'docSaveAs', 'variableSave', 'secretReveal', 'secretCopy', 'secretForget', 'tokenFetch', 'requestSend', 'seriesStart', 'importApply', 'collectionReclaim', 'secretServers', 'serverRevoke',
 ] satisfies Array<keyof Commands>)
 const VAULT_CODES = ['secrets.passphrase_required', 'secrets.no_key', 'secrets.keyring', 'secrets.key_missing', 'secrets.damaged']
 

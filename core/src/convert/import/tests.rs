@@ -55,7 +55,8 @@ fn what_the_plan_shows_is_what_is_written() {
         let (collection, created) =
             Collection::init_with(&dir.path().join("neuve"), &plan.files).unwrap();
 
-        assert_eq!(created.len(), plan.files.len() + 1, "et `iamapi.json`");
+        let ours = [".gitignore", "iamapi.json"];
+        assert_eq!(created.len(), plan.files.len() + ours.len(), "et {ours:?}");
         let shown = collection.tree().unwrap();
         assert_eq!(shown.name, "Neuve");
         let mut found: Vec<_> = tree(&shown.items)

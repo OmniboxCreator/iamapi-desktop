@@ -5,6 +5,8 @@ const circle = (x: number, y: number, r: number) => `M${x - r} ${y}a${r} ${r} 0 
 export const ICONS = {
   heart: 'M8 14 2 8C-1 4 4 0 8 4 12 0 17 4 14 8Z',
   right: 'M6.2 4.2 10 8l-3.8 3.8',
+  left: 'M9.8 4.2 6 8l3.8 3.8',
+  play: 'M4.8 3v10l8-5z',
   down: 'M4.2 6.2 8 10l3.8-3.8',
   up: 'M4.2 9.8 8 6l3.8 3.8',
   folder: 'M1.8 12.7V3.3h4.4l1.6 2h6.4v7.4z',

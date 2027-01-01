@@ -7,6 +7,7 @@ mod cookies;
 mod query;
 mod scripts;
 mod secrecy;
+mod series;
 mod vault;
 
 use super::*;

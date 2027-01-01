@@ -4,11 +4,13 @@ use iamapi_core::error::{Code, Error};
 use iamapi_core::i18n::{Lang, message};
 use iamapi_core::net::{ClientAuth, Event, ProxySource, TlsInfo};
 use iamapi_core::vault::{Redactor, Secret};
-use std::io::{self, Write};
+use std::io::{self, IsTerminal, Write};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 pub struct Console {
     lang: Lang,
+    /// Requête d'une série, et son itération, devant chaque ligne. Vide : une requête seule, ou la série elle-même.
+    label: String,
     hidden: Mutex<Hidden>,
     /// Requêtes que des scripts ont appelées, en cours l'une dans l'autre : chaque ligne dit de laquelle elle vient.
     called: Mutex<Vec<String>>,
@@ -37,8 +39,18 @@ impl Console {
     pub fn new(lang: Lang) -> Self {
         Self {
             lang,
+            label: String::new(),
             hidden: Mutex::default(),
             called: Mutex::default(),
+        }
+    }
+
+    /// Celle d'une requête de la série : d'autres peuvent jouer en même temps. Elle ne masque que ce que son envoi connaît, comme s'il
+    /// était seul : les cookies de dix mille autres rendraient chaque ligne interminable.
+    pub fn of_request(&self, label: String) -> Self {
+        Self {
+            label,
+            ..Self::new(self.lang)
         }
     }
 
@@ -65,9 +77,12 @@ impl Console {
 
     /// Ce texte, sans secret.
     pub fn masked(&self, text: &str) -> String {
+        self.masking(|redactor| redactor.redact(text).into_owned())
+    }
+
+    pub fn masking<T>(&self, work: impl FnOnce(&Redactor) -> T) -> T {
         let Hidden { secrets, redactor } = &mut *self.hidden();
-        let redactor = redactor.get_or_insert_with(|| Redactor::new(&*secrets));
-        redactor.redact(text).into_owned()
+        work(redactor.get_or_insert_with(|| Redactor::new(&*secrets)))
     }
 
     /// Adresse d'un serveur, telle que la configuration l'écrit, sans secret ni paramètres : l'un d'eux peut être une clé.
@@ -86,8 +101,8 @@ impl Console {
         message(self.lang, error)
     }
 
-    /// Texte d'une erreur ou d'un avertissement, sur une ligne. Seul le mode d'emploi en a plusieurs : il n'a aucun
-    /// paramètre, donc rien qui vienne d'un serveur.
+    /// Texte d'une erreur ou d'un avertissement, sur une ligne. Seul le mode d'emploi en a plusieurs : il ne
+    /// cite que le nom de la commande, donc rien qui vienne d'un serveur.
     pub fn tell(&self, error: &Error) {
         let text = self.text(error);
         match error.code {
@@ -97,13 +112,17 @@ impl Console {
     }
 
     pub fn say(&self, line: &str) {
-        let called: String = self
-            .called()
-            .iter()
-            .map(|one| format!("{one} › "))
-            .collect();
+        let line = format!("{}{}{line}", self.label, self.place());
+        let mut errors = io::stderr();
+        let has_marks = !cfg!(windows) || !errors.is_terminal();
         // Une sortie d'erreur fermée n'empêche pas d'envoyer.
-        let _ = writeln!(io::stderr(), "{}", self.clean(&format!("{called}{line}")));
+        let _ = writeln!(errors, "{}", drawn(self.clean(&line), has_marks));
+    }
+
+    /// Chemin des requêtes appelées en cours : `auth/login › `. Vide : aucune.
+    pub fn place(&self) -> String {
+        let called = self.called();
+        called.iter().map(|one| format!("{one} › ")).collect()
     }
 
     /// Jusqu'à l'abandon de ce qu'elle rend, chaque ligne est celle de la requête `name`.
@@ -202,6 +221,14 @@ fn route(proxy: Option<String>, source: ProxySource) -> Error {
     Error::new(code, [("proxy", proxy)])
 }
 
+/// Les polices de la console de Windows n'ont ni ✓ ni ✗ : une réussite et un échec y seraient le même carré. Elles ont ces deux-ci.
+fn drawn(line: String, has_marks: bool) -> String {
+    match has_marks {
+        true => line,
+        false => line.replace('✓', "√").replace('✗', "×"),
+    }
+}
+
 /// Ce caractère commande le terminal, ne se voit pas, ou change le sens ou la coupure de la ligne : un serveur ferait
 /// lire autre chose que ce qu'il a envoyé.
 fn is_hidden(c: char) -> bool {
@@ -255,6 +282,13 @@ mod tests {
         console.hide(&[Secret::new("session-3")]);
         assert!(!is_ready());
         assert_eq!(console.masked("session-1 session-3"), "••• •••");
+    }
+
+    #[test]
+    fn a_success_and_a_failure_differ_even_without_their_marks() {
+        let line = || "✓ bon · ✗ faux".to_owned();
+        assert_eq!(drawn(line(), true), line());
+        assert_eq!(drawn(line(), false), "√ bon · × faux");
     }
 
     #[test]

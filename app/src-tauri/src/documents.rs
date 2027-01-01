@@ -202,6 +202,7 @@ impl Shell {
         inside.waiting.remove(id);
         hold(&self.places).remove(id);
         hold(&self.only_here).remove(id);
+        self.drop_series(id);
         self.drop_views(id);
         if is_unsaved {
             // Les autres se rouvrent depuis « Derniers envois ». Après l'arrêt de ses envois : le dernier pouvait finir d'arriver.

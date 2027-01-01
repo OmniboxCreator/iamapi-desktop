@@ -59,8 +59,13 @@ const FIXED: [&str; 11] = [
 ];
 
 /// Dernier mot d'un nom qui parle.
-const WORDS: [&str; 14] = [
+const WORDS: [&str; 19] = [
     "pwd",
+    "creds",
+    "iplanetdirectorypro",
+    "mdp",
+    "session",
+    "sid",
     "pass",
     "jwt",
     "sig",
@@ -76,7 +81,7 @@ const WORDS: [&str; 14] = [
     "xsrf",
 ];
 /// Fin de ce mot, seul ou collé à d'autres : `access_token`, `accesstoken`, `JSESSIONID`.
-const ENDINGS: [&str; 11] = [
+const ENDINGS: [&str; 15] = [
     "password",
     "passwd",
     "passphrase",
@@ -86,12 +91,25 @@ const ENDINGS: [&str; 11] = [
     "token",
     "apikey",
     "accesskey",
+    "secretkey",
+    "privatekey",
+    "authkey",
+    "appkey",
     "sessionid",
     "sessid",
 ];
 /// Deux derniers mots, quand le dernier seul ne dit rien.
-const PAIRS: [(&str, &str); 12] = [
+const PAIRS: [(&str, &str); 21] = [
+    ("signing", "key"),
+    ("encryption", "key"),
+    ("account", "key"),
+    ("token", "id"),
+    ("secret", "id"),
+    ("code", "verifier"),
+    ("client", "assertion"),
     ("api", "key"),
+    ("application", "key"),
+    ("functions", "key"),
     ("access", "key"),
     ("private", "key"),
     ("secret", "key"),
@@ -107,9 +125,91 @@ const PAIRS: [(&str, &str); 12] = [
 /// Jetons qui n'ouvrent rien : la suite d'une liste.
 const HARMLESS: [&str; 3] = ["page", "continuation", "cursor"];
 
-/// Une valeur mise sous ce nom est-elle un secret ?
-pub(crate) fn is_telling(name: &str) -> bool {
+/// Mots qui parlent même suivis d'un autre : `mdp_admin`. Les autres de [`WORDS`] sont trop courants : `auth_mode`, `session_max`.
+const ANYWHERE: [&str; 4] = ["pwd", "mdp", "jwt", "jeton"];
+/// Après un mot qui parle, ceux-ci disent que la valeur n'est pas le secret, mais une chose à son sujet : `token_type`, `secret_name`.
+const ABOUT: [&str; 65] = [
+    "alg",
+    "algorithm",
+    "at",
+    "audience",
+    "count",
+    "date",
+    "description",
+    "domain",
+    "duration",
+    "email",
+    "enabled",
+    "endpoint",
+    "exp",
+    "expiration",
+    "expire",
+    "expired",
+    "expires",
+    "expiry",
+    "field",
+    "file",
+    "format",
+    "header",
+    "hint",
+    "host",
+    "id",
+    "in",
+    "interval",
+    "issuer",
+    "label",
+    "length",
+    "lifetime",
+    "limit",
+    "location",
+    "max",
+    "method",
+    "min",
+    "mode",
+    "name",
+    "on",
+    "param",
+    "parameter",
+    "path",
+    "placement",
+    "policy",
+    "prefix",
+    "provider",
+    "realm",
+    "required",
+    "scope",
+    "scopes",
+    "server",
+    "size",
+    "state",
+    "status",
+    "suffix",
+    "time",
+    "timeout",
+    "timestamp",
+    "ttl",
+    "type",
+    "uri",
+    "url",
+    "usage",
+    "username",
+    "version",
+];
+
+/// Une valeur mise sous ce nom est-elle un secret ? Son dernier mot le dit, ou un mot sûr suivi d'une précision : `token_prod`,
+/// `API_KEY_DEV`, `password_admin`.
+pub fn is_telling(name: &str) -> bool {
     let words = words(name);
+    let Some(last) = words.last().map(String::as_str) else {
+        return false;
+    };
+    let is_about = ABOUT.contains(&last);
+    let is_followed = |end: usize| tells(&words[..end], &ANYWHERE);
+    tells(&words, &WORDS) || !is_about && (1..words.len()).any(is_followed)
+}
+
+/// Le dernier de ces mots parle-t-il ? `alone` : ceux qui le font seuls.
+fn tells(words: &[String], alone: &[&str]) -> bool {
     let Some((last, before)) = words.split_last() else {
         return false;
     };
@@ -118,7 +218,7 @@ pub(crate) fn is_telling(name: &str) -> bool {
     if is_ending && last == "token" && HARMLESS.contains(&before) {
         return false;
     }
-    is_ending || WORDS.contains(&last.as_str()) || PAIRS.contains(&(before, last.as_str()))
+    is_ending || alone.contains(&last.as_str()) || PAIRS.contains(&(before, last.as_str()))
 }
 
 /// Mots d'un nom, en minuscules : `X-Api-Key`, `api_key2`, `apiKey` et `api%5Bkey%5D` donnent `api`, `key`.

@@ -17,14 +17,11 @@ Sur l’accueil vide, choisissez **Découvrir IamApi**, puis **Prévisualiser le
 
 Une requête se range dans une *collection*, qui est un dossier ordinaire de votre disque.
 
-**Créer une collection** est sur le premier accueil, tant qu’aucune collection ni aucun onglet n’est ouvert. Une fois votre première requête ouverte, fermez-la pour y revenir.
+1. Appuyez sur <kbd>Ctrl</kbd> <kbd>S</kbd> et nommez la requête.
+2. Choisissez **Créer une collection**. Donnez-lui un nom et une place, par exemple dans le dépôt de votre API. Si une collection est déjà ouverte, choisissez-la plutôt, ou l’un de ses dossiers.
+3. Choisissez **Enregistrer**.
 
-1. Fermez l’onglet de votre requête (<kbd>Ctrl</kbd> <kbd>W</kbd>) et choisissez **Ne pas enregistrer**.
-2. Choisissez **Créer une collection**. Donnez-lui un nom et une place, par exemple dans le dépôt de votre API.
-3. Appuyez sur <kbd>Ctrl</kbd> <kbd>N</kbd>, tapez de nouveau l’adresse et envoyez.
-4. Appuyez sur <kbd>Ctrl</kbd> <kbd>S</kbd>, nommez la requête et choisissez la collection ou l’un de ses dossiers.
-
-Pour ne taper l’adresse qu’une fois, créez la collection avant votre première requête.
+**Créer une collection** est aussi sur l’accueil et dans la recherche (<kbd>Ctrl</kbd> <kbd>K</kbd>).
 
 IamApi écrit un fichier YAML lisible par requête. Tant que vous n’enregistrez pas, vos modifications sont gardées en brouillon : fermer l’application ne les perd pas.
 

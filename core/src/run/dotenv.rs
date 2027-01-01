@@ -34,8 +34,11 @@ impl Context {
         let text = store.dotenv()?;
         let found = lines(&text)?.into_iter();
         let found: HashMap<_, _> = found.filter(|(key, _)| wanted.contains(key)).collect();
-        if found.len() != wanted.len() {
-            return Err(invalid());
+        let absent = names.iter().filter(|name| !found.contains_key(&***name));
+        let absent: Vec<_> = absent.map(String::as_str).collect();
+        if !absent.is_empty() {
+            let names = [("names", absent.join(", "))];
+            return Err(Error::new(Code::VarsDotenvKeys, names));
         }
         for (key, value) in found {
             let value = VarValue::Secret(Secret::new(value.to_owned()), None);

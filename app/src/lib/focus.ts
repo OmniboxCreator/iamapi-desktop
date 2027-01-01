@@ -13,7 +13,7 @@ const ENTRIES: Record<string, Array<string>> = {
   address: ['input', 'button'],
   home: ['input', 'button'],
   request: [CHOSEN_TAB, EDITOR, 'button'],
-  response: [CHOSEN_TAB],
+  response: [CHOSEN_TAB, '[role=listbox]'],
 }
 
 const paneOf = (zone: string) => document.querySelector<HTMLElement>(`[data-zone="${zone}"]`)

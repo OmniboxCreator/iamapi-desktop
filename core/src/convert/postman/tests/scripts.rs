@@ -731,12 +731,13 @@ pub(super) fn job(code: &str, is_after: bool) -> Job {
 async fn played(runner: &mut Runner, listen: &str, code: &str) -> Outcome {
     let (code, reasons) = translated(listen, code);
     assert!(reasons.is_empty(), "{reasons:?}\n{code}");
-    let outcome = runner
-        .run(&job(&code, listen == POST), &Echo)
-        .await
-        .unwrap();
+    played_as(runner, &job(&code, listen == POST)).await
+}
+
+pub(super) async fn played_as(runner: &mut Runner, job: &Job) -> Outcome {
+    let outcome = runner.run(job, &Echo).await.unwrap();
     if let Some(failure) = &outcome.failure {
-        panic!("{}\n{code}", failure.message);
+        panic!("{}\n{}", failure.message, job.script.code);
     }
     outcome
 }

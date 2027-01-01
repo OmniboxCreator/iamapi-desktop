@@ -464,19 +464,19 @@ fn a_pair_in_a_name_reaches_neither_the_file_nor_the_report() {
 /// Un cookie porte surtout des réglages. Répétés ailleurs, ils y restent lisibles ; un jeton, non.
 #[test]
 fn a_plain_cookie_does_not_blur_the_request() {
-    let cookie = "locale=fr-FR; region=europe-west1; tz=Europe%2FParis; sid=abc123def456";
+    let cookie = "locale=fr-FR; region=europe-west1; tz=Europe%2FParis; ref=abc123def456";
     for (cookie, hidden) in [
         (cookie, "{{cookie_2}}"),
         ("region=europe-west1", "abc123def456"),
     ] {
         let url = "http://a.test/europe-west1/a?region=europe-west1&tz=Europe%2FParis";
         let request = json!({
-            "url": format!("{url}&sid=abc123def456"),
+            "url": format!("{url}&ref=abc123def456"),
             "header": [{ "key": "Cookie", "value": cookie }, { "key": "X-Region", "value": "europe-west1" }],
         });
         let plan = planned(&with_items(json!([{ "name": "r", "request": request }])));
         let request = file(&plan, "r.yml");
-        assert_eq!(request["http"]["url"], format!("{url}&sid={hidden}"));
+        assert_eq!(request["http"]["url"], format!("{url}&ref={hidden}"));
         assert_eq!(request["http"]["params"][2]["value"], hidden);
         assert_eq!(request["http"]["headers"][1]["value"], "europe-west1");
     }
@@ -654,7 +654,20 @@ const TELLING: [&str; 37] = [
 ];
 
 /// Ils n'en ont que l'air.
-const SILENT: [&str; 20] = [
+const SILENT: [&str; 33] = [
+    "token_limit",
+    "tokenExpiresOn",
+    "token_exp",
+    "password_reset_email",
+    "token_endpoint",
+    "token_expires_at",
+    "secret_name",
+    "password_min_length",
+    "apiKeyHeader",
+    "auth_server",
+    "sessionTimeout",
+    "cookie_domain",
+    "page_token_prod",
     "",
     "-",
     "key",
@@ -685,4 +698,28 @@ fn a_name_tells_or_not() {
     for name in SILENT {
         assert!(!is_telling(name), "{name}");
     }
+}
+
+/// Le mot qui parle n'est pas toujours le dernier : `token_prod`, `API_KEY_DEV`. Ni un nom ni un type ne le dit alors : tout finirait en
+/// clair dans le dépôt.
+#[test]
+fn a_telling_word_followed_by_another_still_hides_the_value() {
+    let names = [
+        "token_prod",
+        "API_KEY_DEV",
+        "password_admin",
+        "client_secret_b2c",
+        "accessTokenUser",
+        "secretkey",
+        "authkey",
+        "mdp",
+        "mdp_recette",
+        "x-functions-key",
+        "tokenId",
+        "signing_key",
+    ];
+    let one = |(rank, name): (usize, &&str)| json!({ "key": name, "value": format!("SENT-{rank:05}-abcdef"), "type": "default" });
+    let values: Vec<_> = names.iter().enumerate().map(one).collect();
+    let shown = shown(&planned(&json!({ "name": "Prod", "values": values })));
+    assert!(!shown.contains("SENT"), "{shown}");
 }

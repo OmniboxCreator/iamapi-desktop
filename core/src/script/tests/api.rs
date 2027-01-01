@@ -3,6 +3,7 @@
 
 use super::*;
 use crate::model::ValueType;
+use crate::series::Next;
 use serde_json::json;
 
 fn variable(scope: Scope, name: &str, value: Content) -> Variable {
@@ -470,9 +471,59 @@ async fn the_runner_keeps_data_local_and_only_skips_before_sending() {
         let outcome = child.run(&job, &Nobody).await;
         journal(&outcome);
         assert_eq!(outcome.request.skip_request, job.response.is_none());
-        assert_eq!(outcome.request.next_request.as_deref(), Some("b"));
+        let next = Some(Next::Request("b".to_owned()));
+        assert_eq!(outcome.request.next_request, next);
         assert!(outcome.request.stop_execution);
     }
+}
+
+/// Dans une série, `null` finit l'itération, `stopExecution` la série.
+#[tokio::test]
+async fn the_runner_tells_the_end_of_an_iteration_from_the_end_of_the_series() {
+    let named = |name: &str| Some(Next::Request(name.to_owned()));
+    let cases = [
+        ("", None, false),
+        ("bru.runner.setNextRequest(null)", Some(Next::End), false),
+        ("bru.setNextRequest(null)", Some(Next::End), false),
+        ("bru.runner.stopExecution()", None, true),
+        (
+            "bru.runner.setNextRequest('a/b'); bru.runner.setNextRequest(null)",
+            Some(Next::End),
+            false,
+        ),
+        (
+            "bru.runner.setNextRequest(null); bru.runner.setNextRequest('a/b')",
+            named("a/b"),
+            false,
+        ),
+        (
+            "bru.runner.stopExecution(); bru.runner.setNextRequest('end')",
+            named("end"),
+            true,
+        ),
+        // Le script a échoué, pas ce qu'il avait décidé.
+        (
+            "bru.runner.setNextRequest('é\\ud800'); throw new Error()",
+            named("é\u{fffd}"),
+            false,
+        ),
+        ("bru.runner.setNextRequest()", None, false),
+    ];
+    let mut child = Inside::new().await;
+    for (code, next, stop) in cases {
+        let outcome = child.run(&job(code), &Nobody).await;
+        assert_eq!(outcome.request.next_request, next, "{code}");
+        assert_eq!(outcome.request.stop_execution, stop, "{code}");
+    }
+}
+
+#[tokio::test]
+async fn the_runner_knows_its_place_in_a_series() {
+    let mut job = job("const { iterationIndex, totalIterations, iterationData } = bru.runner;
+        console.log(iterationIndex, totalIterations, iterationData.get('n') + 1, iterationData.stringify())");
+    job.request.iteration = Some((0, 3));
+    job.request.iteration_data = Some(r#"{"n":41}"#.to_owned());
+    assert_eq!(shown(&job).await, r#"0 3 42 {"n":41}"#);
 }
 
 #[tokio::test]

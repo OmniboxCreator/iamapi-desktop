@@ -6,7 +6,9 @@ use crate::vault::Redactor;
 /// `nom serveur`, suivi de `*` si le corps le porte.
 fn recipients(case: Case) -> Vec<String> {
     let resolved = case.ok();
-    let shown = resolved.recipients.iter().map(|one| {
+    // Le jeton a son propre essai.
+    let named = resolved.recipients.iter().filter(|one| !one.is_token);
+    let shown = named.map(|one| {
         assert_eq!(one.origin, Origin::Global);
         let mark = if one.is_in_body { "*" } else { "" };
         format!("{} {}{mark}", one.name, one.server)
@@ -139,4 +141,28 @@ fn a_typed_kerberos_account_names_its_controller() {
         recipients(case),
         ["s kerberos://PIRATE.TEST", "t https://a.test"]
     );
+}
+
+/// Un client public n'a aucun secret à faire accepter : son jeton, lui, en est un. Un secret cité à côté ne le couvre pas de lui-même.
+#[test]
+fn the_token_has_its_own_agreement() {
+    for (secret, state) in [("", ""), ("{{s}}", ""), ("", "{{s}}")] {
+        let auth = json!({
+            "type": "oauth2", "flow": "authorization_code", "state": state,
+            "authorizationUrl": "https://sso.test/a", "accessTokenUrl": "https://sso.test/t",
+            "credentials": {"clientId": "c", "clientSecret": secret},
+        });
+        let resolved = with_secrets(http(json!({"url": "https://a.test/x", "auth": auth}))).ok();
+        let mut recipients = resolved.recipients.iter();
+        let token = recipients.find(|one| one.is_token).unwrap();
+        assert_eq!(
+            (&*token.server, token.is_in_headers),
+            ("https://a.test", true)
+        );
+        assert_eq!(
+            resolved.header_servers,
+            Some(vec![]),
+            "ni redirection vers un autre"
+        );
+    }
 }

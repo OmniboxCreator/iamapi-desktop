@@ -32,9 +32,10 @@
 //! Non couverts : double échappement (JSON dans du JSON), base64 d'une écriture peu courante (`%2f` en
 //! minuscules, `\u00e9`, entités), base64 coupé en lignes, hexadécimal, contenu compressé, entité de plus de 12
 //! octets ou dont [`reading`] ignore le nom, fins de ligne mélangées dans un même secret (la vue les ramène d'abord à
-//! une seule, sauf sous forme échappée), secret en JSON ou en XML que le serveur récrit avec d'autres blancs ; dans un
+//! une seule, sauf sous forme échappée), secret en JSON ou en XML que le serveur récrit avec d'autres blancs, secret
+//! rendu dans une autre casse (une clé hexadécimale remise en minuscules), entité numérique sans son `;` ; dans un
 //! autre jeu de caractères, secret de plus de 16 Kio, ou à qui il reste moins de [`SHORT`] caractères une fois son bord
-//! lu avec ce qui le touche.
+//! lu avec ce qui le touche, et secret qu'un serveur choisit d'écrire derrière un changement de jeu d'ISO-2022-JP.
 
 mod matcher;
 mod patterns;

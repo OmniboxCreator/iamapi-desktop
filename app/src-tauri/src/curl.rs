@@ -52,7 +52,7 @@ impl Shell {
         if secrets.is_empty() {
             return Ok(());
         }
-        let owner = self.owner(space)?;
+        let owner = self.owner_to_fill(space)?;
         let scope = scope(DocKind::Request, None, id);
         let secrets = secrets.iter();
         let secrets = secrets.map(|(name, value)| ((scope.clone(), name.clone()), value.clone()));

@@ -1,7 +1,7 @@
 // Configuration OAuth 2.0 d'un fichier : parcours, champs de chacun, PKCE et place du jeton. Fonctions pures.
 
-import type { OAuth2 } from './api'
-import { isObject } from './places'
+import type { AddedParameter, OAuth2 } from './api'
+import { isObject, writeList } from './places'
 
 export type Flow = NonNullable<OAuth2['flow']>
 export const FLOWS: Array<Flow> = ['client_credentials', 'authorization_code', 'resource_owner_password_credentials', 'implicit']
@@ -13,7 +13,22 @@ const FIELDS: Record<Flow, Array<string>> = {
   authorization_code: ['authorizationUrl', 'accessTokenUrl', 'callbackUrl', 'credentials/clientId', 'credentials/clientSecret', 'credentials/placement', 'scope', 'state', 'pkce'],
   implicit: ['authorizationUrl', 'callbackUrl', 'credentials/clientId', 'scope', 'state'],
 }
-export const fieldsOf = ({ flow }: OAuth2): Array<string> => (flow && Object.hasOwn(FIELDS, flow) ? FIELDS[flow] : [])
+export const fieldsOf = (auth: OAuth2): Array<string> => [...(isKnown(auth) ? FIELDS[auth.flow] : []), ...(renews(auth, auth.refreshTokenUrl) ? ['refreshTokenUrl'] : [])]
+
+const isKnown = (auth: OAuth2): auth is OAuth2 & { flow: Flow } => auth.flow !== undefined && Object.hasOwn(FIELDS, auth.flow)
+/** Le parcours implicite ne donne pas de jeton de renouvellement. */
+export const mayRenew = (auth: OAuth2) => isKnown(auth) && auth.flow !== 'implicit'
+/** Ce qui règle un renouvellement se montre s'il sert, ou s'il est déjà écrit. */
+const renews = (auth: OAuth2, written: unknown) => mayRenew(auth) && (auth.settings?.autoRefreshToken === true || Boolean(written))
+
+export type Requested = 'authorizationRequest' | 'accessTokenRequest' | 'refreshTokenRequest'
+/** Demandes auxquelles ce parcours peut ajouter des paramètres. */
+export const listsOf = (auth: OAuth2): Array<Requested> => [
+  ...(auth.flow === 'authorization_code' || auth.flow === 'implicit' ? ['authorizationRequest' as const] : []),
+  ...(mayRenew(auth) ? ['accessTokenRequest' as const] : []),
+  ...(renews(auth, auth.additionalParameters?.refreshTokenRequest?.length) ? ['refreshTokenRequest' as const] : []),
+]
+export const withList = (auth: OAuth2, list: Requested, rows: Array<AddedParameter>): OAuth2 => writeList(auth, `/additionalParameters/${list}`, rows)
 
 export type Pkce = 'S256' | 'plain' | 'off'
 export const pkceOf = ({ pkce }: OAuth2): Pkce => (pkce?.disabled === true ? 'off' : pkce?.method === 'plain' ? 'plain' : 'S256')
@@ -37,8 +52,8 @@ export function withTokenPlace(auth: OAuth2, kind: TokenPlace['kind'], text: str
   return { ...auth, tokenConfig: { ...auth.tokenConfig, placement: { ...placement, [kind]: text } } }
 }
 
-const SHOWN = new Set(['type', 'flow', 'tokenConfig.placement', ...Object.values(FIELDS).flat().map((field) => field.replace('/', '.'))])
-const GROUPS = ['credentials', 'resourceOwner', 'tokenConfig', 'settings']
+const SHOWN = new Set(['type', 'flow', 'refreshTokenUrl', 'tokenConfig.placement', 'tokenConfig.source', 'settings.autoFetchToken', 'settings.autoRefreshToken', 'additionalParameters.authorizationRequest', 'additionalParameters.accessTokenRequest', 'additionalParameters.refreshTokenRequest', ...Object.values(FIELDS).flat().map((field) => field.replace('/', '.'))])
+const GROUPS = ['credentials', 'resourceOwner', 'tokenConfig', 'settings', 'additionalParameters']
 /** Réglages que le cœur emploie et que cet écran ne montre pas : le dire évite de chercher d'où vient un effet. */
 export const others = (auth: OAuth2): Array<string> =>
   Object.entries(auth)

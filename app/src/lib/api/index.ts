@@ -25,12 +25,17 @@ import type {
   NewItem,
   Preview,
   RelPath,
+  ReportFormat,
   ResponseFormat,
   ResponseId,
   ResponseView,
   Row,
   RowPlace,
   SendId,
+  SeriesContent,
+  SeriesData,
+  SeriesOrder,
+  SeriesSummary,
   Session,
   Settings,
   Startup,
@@ -61,7 +66,7 @@ export interface Commands {
   /** Première image affichée : confirme le niveau de rendu choisi sous Linux. */
   appReady(): Promise<void>
   /** Répond à l'événement `closing`. Sans réponse au bout de 2 s, Rust demande s'il faut fermer quand même. Efface les réponses. */
-  appQuit(): Promise<void>
+  appQuit(args: { rank: number }): Promise<void>
   sessionSave(args: { session: Session }): Promise<void>
   /** `proxyPassword` : `null` pour ne rien changer, vide pour l'oublier. */
   settingsSave(args: { settings: Settings; proxyPassword: string | null }): Promise<Settings>
@@ -206,7 +211,7 @@ export interface Commands {
    * Dialogue du système. Chemins relatifs à la collection si possible, à écrire tels quels dans le document. Chaque
    * fichier choisi est autorisé, lui seul, jamais son dossier. `request.file_data` : il est dans le dossier de données.
    */
-  filesPick(args: { doc: DocId; many: boolean }): Promise<Array<string>>
+  filesPick(args: { doc: DocId; many: boolean; certificate: boolean }): Promise<Array<string>>
   /** Après `request.file_outside` : question du système, posée par Rust. Vrai si ce fichier est autorisé. */
   filesAllow(args: { doc: DocId; revision: number }): Promise<boolean>
   /**
@@ -216,7 +221,7 @@ export interface Commands {
   scriptsAllow(args: { collection: CollectionId; modules: boolean }): Promise<boolean>
   /** Retire cet accord et oublie les variables écrites par les scripts. `modules` : retire seulement la lecture des fichiers. */
   scriptsForget(args: { collection: CollectionId; modules: boolean }): Promise<void>
-  /** Serveurs acceptés pour les scripts, puis pour chaque secret. Aucune valeur du coffre. */
+  /** Serveurs acceptés pour la collection entière, puis pour chaque secret. Aucune valeur du coffre. */
   secretServers(args: { collection: CollectionId }): Promise<Array<AllowedServer>>
   /** `rank` et `shown` : la ligne affichée. `ui.doc_stale` si elle a changé depuis. */
   serverRevoke(args: { collection: CollectionId; rank: number; shown: AllowedServer }): Promise<void>
@@ -304,6 +309,20 @@ export interface Commands {
   sendCancel(args: { send: SendId }): Promise<void>
   /** Une valeur par nom de `sendQuestion`, dans l'ordre. `null` : l'utilisateur renonce, et l'envoi est rejeté avec `ui.cancelled`. */
   sendAnswer(args: { send: SendId; values: Array<string> | null }): Promise<void>
+
+  // ---- Exécuter un dossier ou une collection : `doc` est le sien
+
+  /** Requêtes du dossier et de ses sous-dossiers, brouillons compris ; et ce qui n'en est pas. */
+  seriesItems(args: { doc: DocId }): Promise<SeriesContent>
+  /** Dialogue du système. `null` : renoncé. Rust garde les lignes, la webview n'en reçoit qu'un aperçu. */
+  seriesDataPick(args: { doc: DocId }): Promise<SeriesData | null>
+  seriesDataForget(args: { doc: DocId }): Promise<void>
+  /** Attend la fin. Chaque requête finie arrive par `seriesEntry`. `sendCancel` l'arrête : elle rend alors son bilan, `stop` dit pourquoi. */
+  seriesStart(args: { doc: DocId; environment: RelPath | null; send: SendId; order: SeriesOrder }): Promise<SeriesSummary>
+  /** Réponse d'une requête de la dernière série de ce document, dans la vue habituelle. `null` : plus gardée. */
+  seriesExchange(args: { doc: DocId; rank: number }): Promise<Exchange | null>
+  /** Dialogue du système. Faux : renoncé. `details` : en-têtes et corps, masqués. */
+  seriesReport(args: { doc: DocId; format: ReportFormat; details: boolean }): Promise<boolean>
 
   // ---- Lire une réponse
 
@@ -394,7 +413,7 @@ interface Open {
 }
 
 export interface RequestFile extends Open {
-  info?: { name?: FileText; type?: string } & Open
+  info?: { name?: FileText; type?: string; tags?: Array<FileText> } & Open
   http?: {
     method?: FileText
     url?: FileText
@@ -410,21 +429,56 @@ export interface RequestFile extends Open {
 
 /** `folder.yml` et `opencollection.yml` : ce que leurs requêtes héritent. */
 export interface ParentFile extends Open {
-  info?: { name?: FileText } & Open
+  /** `tags` : pour un dossier, elles valent pour ce qu'il contient. */
+  info?: { name?: FileText; tags?: Array<FileText> } & Open
   request?: {
     headers?: Array<Entry>
     auth?: Auth
     variables?: Array<FileVariable>
     settings?: { http?: RequestSettings } & Open
   } & Open
+  /** Dans `opencollection.yml` seulement. */
+  config?: { proxy?: ProxyOfCollection; clientCertificates?: Array<ClientCertificate> } & Open
+}
+
+/** Certificat présenté aux serveurs de ce nom. Chemins depuis la collection, ou entiers. */
+export interface ClientCertificate extends Open {
+  /** `*` admis, et un port. */
+  domain?: FileText
+  /** Absent : `pkcs12` si son fichier est écrit, sinon `pem`. */
+  type?: 'pem' | 'pkcs12'
+  certificateFilePath?: FileText
+  /** Vide : la clé est dans le même fichier. */
+  privateKeyFilePath?: FileText
+  pkcs12FilePath?: FileText
+  passphrase?: FileText
+  disabled?: boolean
+}
+
+/** `inherit` absent ou vrai : celui de l'application. `disabled` l'emporte : aucun. */
+export interface ProxyOfCollection extends Open {
+  inherit?: boolean
+  disabled?: boolean
+  config?: {
+    /** Absent : `http`. */
+    protocol?: FileText
+    hostname?: FileText
+    /** Absent : celui du protocole. */
+    port?: FileText
+    /** La méthode s'écrit devant le nom : `digest:ada`, `ntlm:DOMAINE\\ada`, `negotiate:`. */
+    auth?: { username?: FileText; password?: FileText; disabled?: boolean } & Open
+    /** Séparées par une virgule. */
+    bypassProxy?: FileText
+  } & Open
 }
 
 export interface EnvironmentFile extends Open {
   name?: FileText
   color?: string
-  /** Lecture seule jusqu'à F-VAR-08. */
+  /** Parents, par le nom de leur fichier. Le dernier l'emporte. */
   extends?: FileText | Array<FileText>
   variables?: Array<FileVariable>
+  clientCertificates?: Array<ClientCertificate>
 }
 
 export interface Entry extends Open {
@@ -535,6 +589,8 @@ export interface OAuth2 extends Open {
   /** Rust n'ouvre dans le navigateur qu'une adresse `http` ou `https`. */
   authorizationUrl?: FileText
   accessTokenUrl?: FileText
+  /** Vide : celle du jeton. */
+  refreshTokenUrl?: FileText
   /** Rust n'accepte que `http` vers cette machine. Vide : `http://127.0.0.1/callback`, sur un port libre. */
   callbackUrl?: FileText
   credentials?: {
@@ -549,6 +605,15 @@ export interface OAuth2 extends Open {
   state?: FileText
   pkce?: { method?: 'S256' | 'plain'; disabled?: boolean } & Open
   /** `header` : mot placé devant le jeton dans `Authorization`. `query` : paramètre d'adresse. `header` l'emporte. */
-  tokenConfig?: { placement?: { header?: FileText; query?: FileText } & Open } & Open
-  settings?: { autoFetchToken?: boolean } & Open
+  tokenConfig?: { placement?: { header?: FileText; query?: FileText } & Open; source?: 'access_token' | 'id_token' } & Open
+  additionalParameters?: { authorizationRequest?: Array<AddedParameter>; accessTokenRequest?: Array<AddedParameter>; refreshTokenRequest?: Array<AddedParameter> } & Open
+  /** Absents : demandé à l'envoi, jamais renouvelé. */
+  settings?: { autoFetchToken?: boolean; autoRefreshToken?: boolean } & Open
+}
+
+/** `placement` absent : un en-tête, que Rust refuse pour l'autorisation. */
+export interface AddedParameter extends Open {
+  name?: FileText
+  value?: FileText
+  placement?: 'header' | 'query' | 'body'
 }

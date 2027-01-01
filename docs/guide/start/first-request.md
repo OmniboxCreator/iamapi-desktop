@@ -17,14 +17,11 @@ On an empty home screen, choose **Explore IamApi**, then **Preview examples** an
 
 A request lives in a *collection*, which is an ordinary folder on your disk.
 
-**Create a collection** is on the first home screen, while no collection and no tab is open. Once your first request is open, close it to come back there.
+1. Press <kbd>Ctrl</kbd> <kbd>S</kbd> and give the request a name.
+2. Choose **Create a collection**. Give it a name and a place, for example in the repository of your API. If a collection is already open, choose it instead, or one of its folders.
+3. Choose **Save**.
 
-1. Close the tab of your request (<kbd>Ctrl</kbd> <kbd>W</kbd>) and choose **Do not save**.
-2. Choose **Create a collection**. Give it a name and a place, for example in the repository of your API.
-3. Press <kbd>Ctrl</kbd> <kbd>N</kbd>, type the address again and send it.
-4. Press <kbd>Ctrl</kbd> <kbd>S</kbd>, give the request a name and choose the collection or one of its folders.
-
-To type the address only once, create the collection before your first request.
+**Create a collection** is also on the home screen and in the search (<kbd>Ctrl</kbd> <kbd>K</kbd>).
 
 IamApi writes one readable YAML file per request. Until you save, your changes are kept as a draft: closing the application does not lose them.
 

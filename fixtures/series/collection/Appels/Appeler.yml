@@ -1,0 +1,19 @@
+info:
+  name: Appeler
+  type: http
+  seq: 1
+
+http:
+  method: GET
+  url: "{{serveur}}/ok"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        const { status } = await bru.runRequest('Perdu/Égarer');
+        bru.setVar('statut_appele', status);
+    - type: tests
+      code: |-
+        test('l’appelée répond', () => expect(bru.getVar('statut_appele')).to.equal(200));

@@ -27,6 +27,8 @@ Les collections qui ont des requêtes GraphQL, gRPC ou WebSocket s’ouvrent nor
 | Adresse comme `/a/../b` | Envoyée telle quelle |
 | `.env` | [Chaque clé demande votre accord](/fr/variables/dotenv) |
 | Assertion sur une expression | Des chemins seulement, comme `res.body.items[0].id`. Tout JavaScript va dans un test |
+| [Exécuter un dossier](/fr/collections/run) | Les sous-dossiers sont compris. Un `setNextRequest` inconnu fait échouer la série. Un statut en erreur qu’aucun test ne vérifie est signalé. Les rapports laissent les en-têtes et les corps de côté tant que vous ne les demandez pas |
+| `bru run` | [`iamapi-cli run`](/fr/help/command-line), avec quelques [noms d’options différents](/fr/help/command-line#options) |
 | Valeurs écrites par un script | Elles restent en mémoire, quelle que soit la portée. Seul un secret peut se garder, avec `bru.setSecretVar` |
 
 Negotiate (Kerberos) n’existe pas dans Bruno. IamApi l’écrit comme du NTLM avec le domaine `negotiate:`, que Bruno garde sans savoir s’en servir.

@@ -5,7 +5,7 @@
   import Segments from '../components/Segments.svelte'
   import type { FileText, InheritedNumber, InheritedSettings, InheritedSwitch, RequestSettings } from '../lib/api'
   import { type Key, number, t } from '../lib/i18n.svelte'
-  import { declaredCertificates, issuesAt, placeOf, readAt, writeAt } from '../lib/places'
+  import { hasTags, issuesAt, placeOf, readAt, writeAt } from '../lib/places'
   import { targetName } from '../lib/state/actions'
   import { verifyTls } from '../lib/state/compose'
   import { useWorkspace } from '../lib/state/context'
@@ -13,6 +13,9 @@
   import SecretServers from './SecretServers.svelte'
   import AllowedFiles from './AllowedFiles.svelte'
   import AutomaticHeaders from './AutomaticHeaders.svelte'
+  import ClientCertificates from './ClientCertificates.svelte'
+  import CollectionProxy from './CollectionProxy.svelte'
+  import TagsField from './TagsField.svelte'
 
   /** Réglages d'envoi. Absent ou `inherit` : celui du niveau au-dessus, et au bout, celui de l'application. */
   let { doc }: { doc: OpenDocument } = $props()
@@ -46,8 +49,6 @@
   const yesNo = (value: boolean) => t(value ? 'ui.settings.yes' : 'ui.settings.no')
   const SWITCH = { inherited: undefined, yes: true, no: false } as const
   const chosen = (name: SwitchName) => (typeof settings[name] !== 'boolean' ? 'inherited' : settings[name] ? 'yes' : 'no')
-
-  const certificates = $derived(declaredCertificates(doc.kind, doc.value))
 
   /** Pour le serveur que vise l'environnement affiché. */
   const isChecked = $derived(ws.contexts.of(doc.id).preview?.verifyTls ?? true)
@@ -104,6 +105,7 @@
 <div class="tools"><span>{t(TITLES[doc.kind])}</span></div>
 <div class="scroll">
   <dl class="settings">
+    {#if hasTags(doc.kind)}<TagsField {doc} />{/if}
     <!-- Même ordre que dans les réglages de l'application. -->
     {@render whole(NUMBERS[0]!)}
     {@render choice(SWITCHES[0]!)}
@@ -123,9 +125,10 @@
         <p class="note">{ws.settings.verifyTls ? t('ui.settings.tls_text') : t('ui.settings.tls_application')}</p>
       </dd>
     {/if}
-    {#if doc.kind === 'collection' && certificates}
+    {#if doc.kind === 'collection'}
+      <CollectionProxy {doc} />
       <dt>{t('ui.certificates.title')}</dt>
-      <dd><p class="note">{t('ui.certificates.declared', { count: certificates, file: 'opencollection.yml' })}</p></dd>
+      <dd class="whole"><ClientCertificates {doc} /></dd>
     {/if}
     {#if doc.kind === 'collection' && ws.collectionOf(doc)}
       <dt>{t('ui.server.allowed')}</dt>
@@ -146,6 +149,8 @@
 
 <style>
   dl { padding: var(--s4) 14px var(--s6) }
+  /* Un formulaire dans le formulaire : il lui faut toute la largeur. */
+  .whole { grid-column: 1 / -1 }
   .above:not(:empty) { margin-top: 4px }
   .above .note { margin: 0 }
   .back :global(button) { height: 20px; padding: 0 4px; font-size: var(--t2); color: var(--text); text-decoration: underline; text-underline-offset: 3px }

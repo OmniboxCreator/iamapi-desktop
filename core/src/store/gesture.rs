@@ -18,15 +18,19 @@ use super::undo::Step;
 use super::{Collection, ENVIRONMENTS, Hash, MANIFEST, RelPath, SETTINGS, Writes};
 use super::{disk, order, path, rank, tree};
 use crate::error::{Code, Result};
-use crate::yaml;
+use crate::{files, yaml};
 use serde_json::{Map, Value, json};
 use std::fs;
 use std::io::{self, ErrorKind};
 use std::mem;
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 /// Essais de retouche d'un fichier qu'un autre programme écrit au même instant.
 const ATTEMPTS: usize = 3;
+
+/// Attente d'un élément qu'un autre programme lit, le temps qu'il finisse, avant de dire la corbeille impossible.
+const HELD_WAIT: Duration = Duration::from_secs(1);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum NewKind {
@@ -452,7 +456,7 @@ impl Collection {
         bin: impl Fn(&Path) -> io::Result<()>,
     ) -> Result<()> {
         self.check_holds(path, place)?;
-        let thrown = bin(place);
+        let thrown = files::while_held(HELD_WAIT, || bin(place));
         let left = fs::symlink_metadata(place);
         let is_gone = matches!(&left, Err(error) if error.kind() == ErrorKind::NotFound);
         let (code, cause) = match (thrown, left) {
@@ -621,7 +625,13 @@ impl Collection {
 
 /// Met un fichier ou un dossier à la corbeille du système.
 pub fn to_trash(place: &Path) -> io::Result<()> {
-    dua_trash::trash(place).map(drop)
+    dua_trash::trash(place)
+        .map(drop)
+        .map_err(|error| match error.kind() {
+            // Le Shell de Windows refuse sans code du système : rien n'y distingue un élément lu à cet instant.
+            ErrorKind::Other if cfg!(windows) => io::Error::new(ErrorKind::WouldBlock, error),
+            _ => error,
+        })
 }
 
 pub(crate) fn check_name(name: &str) -> Result<()> {

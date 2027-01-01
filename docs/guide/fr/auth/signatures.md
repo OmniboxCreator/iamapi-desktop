@@ -13,7 +13,7 @@ Si le serveur refuse une signature, vérifiez d’abord l’heure de votre poste
 
 - **Service** et **Région** se devinent quand l’adresse est une adresse AWS habituelle, comme `file.eu-west-3.amazonaws.com`. Écrivez-les pour toute autre adresse. Sans région, `us-east-1` sert.
 - **Jeton de session** est fait pour les clés temporaires.
-- **Profil du poste** emploie un profil de vos fichiers `~/.aws` au lieu de clés dans la requête. IamApi demande avant de signer avec lui pour un serveur. L’accord est retenu pour cette collection sur ce poste, et il n’y a [pas encore d’écran pour le retirer](/fr/help/limits#secrets). Les profils qui passent par un rôle, SSO ou un programme ne sont pas pris en charge.
+- **Profil du poste** emploie un profil de vos fichiers `~/.aws` au lieu de clés dans la requête. IamApi demande avant de signer avec lui pour un serveur. L’accord est retenu pour cette collection sur ce poste, et vous pouvez [le retirer](/fr/vault/servers#revoir-et-retirer) à tout moment. Les profils qui passent par un rôle, SSO ou un programme ne sont pas pris en charge.
 
 ## OAuth 1.0
 

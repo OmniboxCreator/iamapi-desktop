@@ -5,12 +5,13 @@
   import type { EnvironmentFile } from '../lib/api'
   import { failureOf } from '../lib/api/failure'
   import { derive, environmentLook, paint } from '../lib/color'
+  import { moved } from '../lib/entries'
   import { failureText, type Key, t } from '../lib/i18n.svelte'
   import { issuesAt, writeAt } from '../lib/places'
   import { useWorkspace } from '../lib/state/context'
   import type { OpenDocument } from '../lib/state/documents.svelte'
-  import { openText } from '../lib/state/actions'
   import { createItem } from '../lib/state/items'
+  import ClientCertificates from './ClientCertificates.svelte'
   import RequestPane from './RequestPane.svelte'
 
   let { doc }: { doc: OpenDocument } = $props()
@@ -70,6 +71,20 @@
   const defect = $derived(unread?.code.startsWith('run.environment_') ? unread : null)
   const pathOf = (name: string) => environments.find((environment) => environment.path === `environments/${name}.yml`)?.path
   const open = (path: string) => ws.open(collection!.id, path, true)
+  let add: HTMLButtonElement | undefined = $state()
+  /** `extends` désigne un environnement par le nom de son fichier. */
+  const candidates = $derived(others.map(({ path, name }) => ({ id: path.replace(/^environments\/|\.yml$/g, ''), label: name })).filter(({ id }) => !parents.includes(id)))
+  function inherit(names: Array<string>) {
+    ws.documents.editValue(doc, (old) => writeAt(old, '/extends', names.length > 1 ? names : names[0]))
+    // Les variables héritées ne sont plus les mêmes.
+    ws.contexts.schedule(doc, true)
+  }
+  const showCandidates = () => ws.popups.open({ anchor: add!, label: t('ui.environment.add_parent'), items: candidates, pick: (id) => inherit([...parents, id]) })
+  function drop(i: number) {
+    // Avant que la ligne parte avec son bouton.
+    add?.focus()
+    inherit(parents.toSpliced(i, 1))
+  }
 </script>
 
 <div class="editor">
@@ -99,20 +114,30 @@
       </div>
 
       <div class="group">
-        <h3>{t('ui.environment.parents')}</h3>
+        <h3 id="environment-parents">{t('ui.environment.parents')}</h3>
         {#if parents.length}
-          <ol>
+          <ol aria-labelledby="environment-parents">
             {#each parents as name, i (i)}
               {const path = $derived(pathOf(name))}
-              <li><span class="rank mono">{i + 1}</span>{#if path}<button type="button" class="link" onclick={() => open(path)}>{name}</button>{:else}<span class="bad">{name}</span>{/if}</li>
+              <li>
+                <span class="rank mono">{i + 1}</span>{#if path}<button type="button" class="link" onclick={() => open(path)}>{name}</button>{:else}<span class="bad">{name}</span>{/if}
+                <span class="push">
+                  {#if i}<Button variant="icon" icon="up" label={t('ui.action.on', { action: t('ui.table.up'), label: name })} onclick={() => inherit(moved(parents, i, i - 1))} />{/if}
+                  <Button variant="icon" icon="close" label={t('ui.table.remove', { name })} onclick={() => drop(i)} />
+                </span>
+              </li>
             {/each}
           </ol>
           {#if defect}<p class="note bad" role="alert"><Icon name="alert" small /><span>{failureText(defect)}</span></p>{/if}
           <Issues issues={issuesAt(doc.issues, '/extends')} place="/extends" />
         {/if}
-        <!-- shortcut: `extends` se change dans le texte ; ici, avec F-VAR-08. -->
         <p class="note">{t(parents.length > 1 ? 'ui.environment.parents_text' : parents.length ? 'ui.environment.parent_text' : 'ui.environment.no_parent')}</p>
-        <p class="more"><Button variant="quiet" icon="edit" onclick={() => openText(ws, doc)}>{t('ui.text.open')}</Button></p>
+        <p class="more"><Button bind:element={add} variant="quiet" icon="plus" aria-haspopup="menu" aria-disabled={!candidates.length || undefined} onclick={() => candidates.length && showCandidates()}>{t('ui.environment.add_parent')}</Button></p>
+      </div>
+
+      <div class="group">
+        <h3>{t('ui.certificates.title')}</h3>
+        <ClientCertificates {doc} />
       </div>
 
       <div class="group">

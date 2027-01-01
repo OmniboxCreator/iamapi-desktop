@@ -20,10 +20,11 @@ use super::{Header, HeaderOrigin};
 use crate::error::{Code, Error, Result};
 use crate::model::{Http, Param, ParamKind};
 use crate::vars::{Missing, keys, next_placeholder};
+use crate::vault::Secret;
 use std::collections::{HashMap, HashSet};
 use std::fmt::Write;
 use std::ops::Range;
-use url::{Host, form_urlencoded};
+use url::{Host, form_urlencoded, quirks};
 
 pub(super) struct Address {
     /// `schéma://hôte:port`, comme écrits. Vide : rien n'est encore écrit.
@@ -312,6 +313,33 @@ fn host_header(authority: &str, is_tls: bool) -> Option<(String, String)> {
         None => name.clone(),
     };
     Some((name, header))
+}
+
+/// Ce que ce secret devient dans l'adresse d'un serveur : tel quel, en minuscules, réduit à l'hôte s'il porte une adresse entière, et,
+/// accentué, chaque nom en punycode de `server` où un de ses morceaux est joint à du texte.
+pub(crate) fn host_forms(secret: &str, server: &str) -> Vec<Secret> {
+    // L'en-tête `Host` et `Url::parse` ôtent ces blancs.
+    let is_kept = |c: &char| !"\t\n\r".contains(*c);
+    let secret: String = secret.trim().chars().filter(is_kept).collect();
+    let (_, authority, _) = split(&secret);
+    let written = [false, true].map(|is_tls| host_header(authority, is_tls));
+    let mut forms: Vec<_> = written
+        .into_iter()
+        .flatten()
+        .flat_map(|(name, header)| [name, header])
+        .collect();
+    if !authority.is_ascii() {
+        let labels = split(server).1.split(['.', ':']);
+        let labels = labels.filter(|label| label.starts_with("xn--"));
+        for piece in authority.split(['.', ':']).map(quirks::domain_to_unicode) {
+            let joined = labels.clone();
+            let joined = joined.filter(|label| quirks::domain_to_unicode(label).contains(&piece));
+            forms.extend(joined.filter(|_| !piece.is_empty()).map(str::to_owned));
+            forms.push(piece);
+        }
+    }
+    forms.extend([authority.to_lowercase(), secret.to_lowercase(), secret]);
+    forms.into_iter().map(Secret::new).collect()
 }
 
 /// Hôte auquel s'adresse une requête prête à partir : l'en-tête `Host` envoyé, sans le port du schéma.

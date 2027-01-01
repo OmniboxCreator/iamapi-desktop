@@ -25,6 +25,11 @@ for name, pattern, count in [
     ("app/package.json", '^  "version": "', 1),
     ("app/package-lock.json", '^  "version": "|^      "name": "iamapi-app",\n      "version": "', 2),
     ("app/src-tauri/tauri.conf.json", '^  "version": "', 1),
+    ("Dockerfile", '^ARG VERSION="', 1),
+    ("docs/guide/examples/ci/github.yml", '"OmniboxCreator/iamapi-desktop@v', 1),
+    ("docs/guide/examples/ci/gitlab.yml", '^    VERSION: "', 1),
+    ("docs/guide/examples/ci/Jenkinsfile", '^    VERSION = "', 1),
+    ("docs/guide/examples/ci/azure-pipelines.yml", '^  VERSION: "', 1),
 ]:
     path = root / name
     data = path.read_text(encoding="utf-8")

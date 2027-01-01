@@ -21,6 +21,8 @@ mod proxied;
 #[cfg(test)]
 mod script;
 #[cfg(test)]
+mod series;
+#[cfg(test)]
 mod signed;
 #[cfg(test)]
 mod token;
@@ -34,7 +36,7 @@ use bench::{Bench, client, countdown, echo, ok, reply, secure, secure_for, serve
 use iamapi_core::error::{Code, Error};
 use iamapi_core::i18n::{Lang, message};
 use std::io::Read;
-use std::process::Stdio;
+use std::process::{Command, Stdio};
 
 /// Le guillemet et l'espace changent d'écriture en JSON et dans une URL.
 const SENTINEL: &str = "S3nt\"in elle&é";
@@ -255,7 +257,7 @@ fn a_missing_secret_stops_everything_and_is_named() {
 
     let shown = bench.run(&["r.yml", "--env", "e"]);
 
-    assert_eq!((shown.code, &*shown.output), (1, &b""[..]));
+    assert_eq!((shown.code, &*shown.output), (6, &b""[..]));
     let expected = text(Code::RequestMissingVariables, [("names", "jeton, autre")]);
     assert_eq!(shown.errors.trim_end(), expected);
     assert_eq!(received.try_iter().count(), 0);
@@ -280,7 +282,7 @@ fn a_locked_vault_only_matters_to_the_requests_that_need_it() {
     assert_eq!(bench.run_with(&["sans.yml"], &wrong).code, 0);
     let shown = bench.run_with(&["avec.yml"], &wrong);
 
-    assert_eq!(shown.code, 1);
+    assert_eq!(shown.code, 6);
     assert_eq!(
         shown.errors.trim_end(),
         text(Code::SecretsPassphraseWrong, [])
@@ -299,7 +301,7 @@ fn a_copied_collection_gets_no_secret_and_a_renamed_one_keeps_them() {
 
     let copy = bench.copy("copie");
     let shown = copy.with_passphrase(&["r.yml"]);
-    assert_eq!(shown.code, 1);
+    assert_eq!(shown.code, 6);
     let expected = [text(Code::SecretsCopy, []), text(Code::CliCopy, [])].join("\n");
     assert_eq!(shown.errors.trim_end(), expected);
 
@@ -310,57 +312,66 @@ fn a_copied_collection_gets_no_secret_and_a_renamed_one_keeps_them() {
 }
 
 #[test]
-fn what_the_command_cannot_use_is_a_misuse() {
+fn what_the_command_cannot_use_has_its_own_code() {
     let bench = Bench::with_collection();
     bench.request("r.yml", "GET", "http://127.0.0.1:9/", "");
     bench.write("a/folder.yml", "info:\n  name: a\n  type: folder\n");
     bench.write("casse.yml", "a: [\n");
-    for (args, expected) in [
+    let absent = [("path", "absent.yml")];
+    let syntax = [("line", "1"), ("column", "4")];
+    let file = |path| text(Code::RunFile, [("path", path)]);
+    let option = |code, name| text(code, [("name", name)]);
+    for (code, args, expected) in [
+        (3, &["absent.yml"][..], text(Code::StoreMissing, absent)),
+        (3, &["a/folder.yml"], file("a/folder.yml")),
+        (3, &["opencollection.yml"], file("opencollection.yml")),
+        (3, &["casse.yml"], text(Code::YamlSyntax, syntax)),
         (
-            &["absent.yml"][..],
-            text(Code::StoreMissing, [("path", "absent.yml")]),
-        ),
-        (&["a"], text(Code::StoreKind, [("path", "a")])),
-        (
-            &["a/folder.yml"],
-            text(Code::RunFile, [("path", "a/folder.yml")]),
-        ),
-        (
-            &["opencollection.yml"],
-            text(Code::RunFile, [("path", "opencollection.yml")]),
-        ),
-        (
+            4,
             &["r.yml", "--env", "absent"],
-            text(Code::RunEnvironment, [("name", "absent")]),
+            option(Code::RunEnvironment, "absent"),
         ),
         (
+            2,
             &["r.yml", "--rapide"],
-            text(Code::CliOption, [("name", "--rapide")]),
+            option(Code::CliOption, "--rapide"),
         ),
         (
+            2,
             &["r.yml", "--insecure=false"],
-            text(Code::CliOptionAlone, [("name", "--insecure")]),
+            option(Code::CliOptionAlone, "--insecure"),
         ),
         (
+            2,
             &["r.yml", "--output="],
-            text(Code::CliOptionValue, [("name", "--output")]),
-        ),
-        (
-            &["casse.yml"],
-            text(Code::YamlSyntax, [("line", "1"), ("column", "4")]),
+            option(Code::CliOptionValue, "--output"),
         ),
     ] {
         let shown = bench.run(args);
-        assert_eq!((shown.code, &*shown.output), (2, &b""[..]), "{args:?}");
+        assert_eq!((shown.code, &*shown.output), (code, &b""[..]), "{args:?}");
         assert_eq!(shown.errors.trim_end(), expected, "{args:?}");
     }
-    let help = bench.run(&["--help"]);
+}
+
+#[test]
+fn the_help_goes_to_the_output() {
+    let help = Bench::new().run(&["--help"]);
     assert_eq!((help.code, &*help.errors), (0, ""));
-    assert!(
-        String::from_utf8(help.output)
-            .unwrap()
-            .contains("iamapi run <")
-    );
+    let help = String::from_utf8(help.output).unwrap();
+    assert!(help.contains("iamapi run <"), "{help}");
+}
+
+/// Dans l'archive d'une version, elle s'appelle `iamapi-cli` : un `iamapi` installé est l'application.
+#[test]
+fn the_help_names_the_command_as_it_was_launched() {
+    let bench = Bench::new();
+    let name = format!("iamapi-cli{}", std::env::consts::EXE_SUFFIX);
+    let program = bench.program().with_file_name(name);
+    std::fs::rename(bench.program(), &program).unwrap();
+    let help = Command::new(program).arg("--help").output().unwrap();
+    let help = String::from_utf8(help.stdout).unwrap();
+    assert!(help.contains("iamapi-cli run <"), "{help}");
+    assert!(!help.contains("iamapi run"), "{help}");
 }
 
 /// Le fil principal n'a que 1 Mio de pile sous Windows.
@@ -370,7 +381,7 @@ fn a_deeply_nested_file_is_read_or_refused() {
     let bench = Bench::with_collection();
     let url = format!("http://127.0.0.1:{port}/");
     let nested = |levels: usize| format!("inconnu: {}{}\n", "[".repeat(levels), "]".repeat(levels));
-    for (levels, code) in [(120, 0), (200, 2)] {
+    for (levels, code) in [(120, 0), (200, 3)] {
         let rest = format!("  auth: none\n{}", nested(levels));
         bench.request("r.yml", "GET", &url, &rest);
         bench.write("opencollection.yml", &nested(120));
@@ -395,7 +406,7 @@ fn a_lonely_file_is_sent_too() {
     assert!(received.recv().unwrap().starts_with(b"GET /1 HTTP/1.1\r\n"));
     assert_eq!(
         bench.run(&["seule.yml", "--var", "v=1", "--env", "e"]).code,
-        2
+        4
     );
 }
 

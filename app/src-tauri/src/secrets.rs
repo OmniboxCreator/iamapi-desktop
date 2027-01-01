@@ -231,7 +231,10 @@ impl Shell {
         name: &str,
         value: Option<Secret>,
     ) -> Result<Option<Secret>, Failure> {
-        let owner = self.owner(space)?;
+        let owner = match value {
+            Some(_) => self.owner_to_fill(space)?,
+            None => self.owner(space)?,
+        };
         self.vault(|vault| {
             let before = vault.get(&owner, scope, name)?;
             match value {

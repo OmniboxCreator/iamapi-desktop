@@ -1,0 +1,20 @@
+info:
+  name: Lister
+  type: http
+  seq: 1
+
+http:
+  method: GET
+  url: "{{serveur}}/articles"
+  auth:
+    type: bearer
+    token: "{{jeton}}"
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        bru.setVar('titre', `${res.getBody()[0].titre}, tome 2`);
+    - type: tests
+      code: |-
+        test('répond 200', () => expect(res.getStatus()).to.equal(200));

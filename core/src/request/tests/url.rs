@@ -355,3 +355,30 @@ proptest! {
         prop_assert!(header.all(|value| !value.contains(['\r', '\n', '\0'])));
     }
 }
+
+/// L'adresse part rognée, en minuscules et en punycode : un secret s'y masque sous cette forme, et le reste se lit.
+#[test]
+fn a_secret_is_found_again_in_the_server_it_became() {
+    for (secret, url, shown) in [
+        (
+            "intranet.secret.test \n",
+            "https://intranet.secret.test",
+            "https://•••",
+        ),
+        (
+            "café.interne",
+            "https://api-café.interne.corp.test",
+            "https://•••.•••.corp.test",
+        ),
+        ("cafe\u{301}", "https://café-api.test", "https://•••.test"),
+        ("café", "https://thé.test", "https://thé.test"),
+    ] {
+        let server = crate::net::server_of(url).unwrap();
+        let shown = match shown == url {
+            true => server.clone(),
+            false => shown.to_owned(),
+        };
+        let redactor = crate::vault::Redactor::new(&host_forms(secret, &server));
+        assert_eq!(redactor.redact(&server), shown, "{secret:?} dans {server}");
+    }
+}

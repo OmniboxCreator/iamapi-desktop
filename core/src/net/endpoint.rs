@@ -2,7 +2,7 @@
 
 use crate::error::{Code, Error, Result};
 use crate::request::{ManualProxy, ProxyKind};
-use std::net::Ipv6Addr;
+use std::net::{IpAddr, Ipv6Addr};
 use url::Host;
 
 /// Longueur maximale d'un nom DNS (RFC 1035).
@@ -102,4 +102,36 @@ pub(crate) fn is_loopback<S: AsRef<str>>(host: &Host<S>) -> bool {
         Host::Ipv4(ip) => ip.is_loopback(),
         Host::Ipv6(ip) => ip.is_loopback(),
     }
+}
+
+/// Cette étape a lu ce que personne n'atteint depuis Internet : ce poste, ou une adresse d'un réseau privé. À travers un proxy, l'adresse
+/// jointe est la sienne : seule celle qu'écrit la requête le dit alors, et un nom d'intranet y passe pour public.
+pub(crate) fn is_private(hop: &super::Hop) -> bool {
+    let is_kept = |ip: IpAddr| match ip.to_canonical() {
+        IpAddr::V4(ip) => {
+            // 100.64.0.0/10 : opérateurs et réseaux privés virtuels.
+            let is_shared = ip.octets()[0] == 100 && ip.octets()[1] & 0xC0 == 64;
+            is_shared
+                || ip.is_loopback()
+                || ip.is_private()
+                || ip.is_link_local()
+                // Une connexion vers 0.0.0.0, ou vers [::], atteint ce poste.
+                || ip.is_unspecified()
+        }
+        IpAddr::V6(ip) => {
+            ip.is_loopback()
+                || ip.is_unique_local()
+                || ip.is_unicast_link_local()
+                || ip.is_unspecified()
+        }
+    };
+    if hop.proxy.is_none() {
+        return is_kept(hop.remote.ip());
+    }
+    let written = Endpoint::parse(&hop.request.url).map(|(written, _)| written.host);
+    written.is_ok_and(|host| match host {
+        Host::Ipv4(ip) => is_kept(ip.into()),
+        Host::Ipv6(ip) => is_kept(ip.into()),
+        Host::Domain(_) => is_loopback(&host),
+    })
 }

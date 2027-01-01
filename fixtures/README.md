@@ -39,6 +39,9 @@ envoie pour chacune (`releve.json`). L'essai `convert::curl::tests::proof` compa
 fait. `releve.mjs`, qui dit comment le lancer, l'écrit ; `cli/tests/script/examples.rs` compare. De même `assertions.json`, `releve-assertions.mjs`
 et `releve-assertions.json` pour les vérifications sans code, que compare `cli/tests/hooks/assertions.rs`.
 
+`series/` : exécution en série. Une collection écrite à la main, son serveur, les scénarios que l'application et la commande jouent, et ce que
+`bru run` 4.4.0 en fait. Voir son README.
+
 `coffres/` : réponses de HashiCorp Vault 2.2.3 et d'OpenBao 2.7.4, relevées par `scripts/coffres-reels relever`, jetons retirés. Un titre,
 le statut et l'adresse d'une redirection, puis le corps. Les faux serveurs des essais (`core::external`, `cli/tests/external`) les rejouent.
 

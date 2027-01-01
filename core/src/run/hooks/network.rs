@@ -2,10 +2,12 @@
 //! et certificats de la collection compris, et partis seulement avec l'accord de l'utilisateur pour leur serveur (D-SEC-07).
 
 use super::*;
-use crate::net::{covers, servers_of};
+use crate::net::{Event, covers, servers_of, session_wanted_late};
 use crate::request::{Body, HeaderOrigin};
 use crate::script::{Change, CookieCall, Host, Incoming, Outgoing, Ran};
+use crate::series::Turn;
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 
 /// Sans lui, un corps qui suit une redirection acceptée arriverait illisible. Il ne le quitte pas : voir [`Resolved::body_servers`].
 pub(in crate::run) fn describes_body(name: &str, body: &Body) -> bool {
@@ -22,6 +24,8 @@ pub struct Outside<'a, C> {
     /// Ce que les scripts ont écrit, envois d'avant compris : une requête qu'ils appellent le lit, et le complète.
     pub session: &'a Mutex<Session>,
     pub runs: &'a Runs,
+    /// Place dans une série, la même pour les requêtes qu'ils appellent. `None` : un envoi seul.
+    pub turn: Option<&'a Turn>,
 }
 
 /// Envoi qu'un script demande, tel qu'il peut se montrer : masqué.
@@ -62,6 +66,11 @@ pub trait Consent: Sync {
     /// Range cette valeur au coffre de ce poste, ou l'efface, si l'utilisateur l'accepte. Un refus arrête aussi l'envoi.
     fn rewrite(&self, secret: Rewrite) -> impl Future<Output = Result<()>> + Send;
 
+    /// Le proxy qu'a choisi un script des réglages demande la session ouverte sur ce poste : l'utilisateur l'accepte-t-il pour cette origine ?
+    fn present(&self, _origin: &str) -> impl Future<Output = bool> + Send {
+        async { false }
+    }
+
     /// Temps passé à attendre l'utilisateur, question en cours comprise : il ne compte pas dans le délai du script.
     fn waited(&self) -> Duration {
         Duration::ZERO
@@ -90,7 +99,7 @@ impl<C: Consent> Host for Network<'_, C> {
         resolved.settings.insecure = agreed.insecure;
         // Aucun secret en vue : une redirection se suit comme dans un navigateur.
         if !self.has_seen_secret() {
-            return self.sent(&resolved).await;
+            return self.sent(&mut resolved).await;
         }
         // Aucun en-tête que le script a écrit ne quitte son serveur par une redirection : rien ne dit lequel porte un secret.
         for header in &mut resolved.headers {
@@ -100,7 +109,7 @@ impl<C: Consent> Host for Network<'_, C> {
         loop {
             resolved.body_servers = Some(agreed.servers.clone());
             resolved.header_servers = Some(agreed.servers);
-            let answer = self.sent(&resolved).await;
+            let answer = self.sent(&mut resolved).await;
             let Some(next) = redirected(&answer) else {
                 return answer;
             };
@@ -137,11 +146,38 @@ fn redirected(answer: &Result<Incoming>) -> Option<String> {
 }
 
 impl<C: Consent> Network<'_, C> {
-    async fn sent(&self, resolved: &Resolved) -> Result<Incoming> {
-        let Outside { client, jar, .. } = self.outside;
-        let (answer, has_cookies) = Incoming::exchange(client, resolved, *jar, &|_| {}).await?;
-        // La réponse d'une session ouverte, ou ce qui en ouvre une : le script tient maintenant un secret.
-        hold(self.outside.session).saw_secret |= has_cookies;
+    async fn sent(&self, resolved: &mut Resolved) -> Result<Incoming> {
+        let Outside {
+            client,
+            jar,
+            consent,
+            ..
+        } = self.outside;
+        let mut is_presented = false;
+        // Après une redirection, un serveur a déjà exécuté cette requête.
+        let has_moved = AtomicBool::new(false);
+        let watch = |event| {
+            if matches!(event, Event::Redirect { .. }) {
+                has_moved.store(true, Relaxed);
+            }
+        };
+        let answer = loop {
+            // À part sur le tas : des requêtes qui s'appellent l'une l'autre empilent cet envoi, et un fil de Windows n'a que 2 Mio.
+            let sending = Box::pin(Incoming::send(client, resolved, *jar, &watch));
+            let answer = sending.await;
+            let may_ask = !is_presented && !has_moved.load(Relaxed);
+            let wanted = answer.as_ref().err().filter(|_| may_ask);
+            match wanted.and_then(|error| session_wanted_late(error, resolved)) {
+                Some(origin) if Box::pin(consent.present(&origin)).await => {
+                    resolved.settings.allowed_sessions.push(origin);
+                    is_presented = true;
+                }
+                _ => break answer?,
+            }
+        };
+        // Ce poste, un intranet, une session ouverte : le script tient ce qu'un autre serveur ne pourrait pas lire, et personne ne l'a vu.
+        // Comme après une requête appelée, ce qu'il écrit ne part que vers un serveur accepté.
+        hold(self.outside.session).saw_secret = true;
         Ok(answer)
     }
 

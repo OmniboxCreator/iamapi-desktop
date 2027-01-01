@@ -2,12 +2,17 @@
 
 use super::{Context, Prepared, ScopeKind, scope};
 use crate::net;
-use crate::request::Recipient;
+use crate::request::{self, Recipient};
 use crate::store::RelPath;
 use crate::vars::Origin;
+use crate::vault::Redactor;
+use std::collections::HashSet;
 
 /// Place d'un envoi que des scripts ont préparé, ou choisi, après avoir reçu un secret. Aucun nom : ils ont pu mettre n'importe lequel n'importe où.
 pub const SCRIPTS: &str = "scripts";
+/// Place du jeton OAuth 2.0 ([`Recipient::is_token`]). Aucun nom non plus, et un accord à lui : celui d'un secret de la même requête ne vaut
+/// pas pour lui.
+pub const TOKEN: &str = "token";
 
 /// Un secret du coffre, à la place que [`super::Source::secret`] lui connaît, et un serveur qui le recevrait.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -34,10 +39,41 @@ impl Context {
         found
     }
 
+    /// Ce serveur tel que sa question le montre : seul y est masqué ce que l'utilisateur garde secret. La collection, un script ou une
+    /// ligne de données ont choisi le reste, qui se lit donc, même s'il ressemble à un secret : on accepterait sinon une adresse que
+    /// personne ne voit. `rewritten` : portées et noms des secrets dont un script a changé la valeur au coffre. `None` : l'un d'eux
+    /// compose cette adresse, qui ne peut ni se montrer ni se demander.
+    pub fn shown_server(
+        &self,
+        prepared: &Prepared,
+        server: &str,
+        rewritten: &HashSet<(String, String)>,
+    ) -> Option<String> {
+        let (mut held, mut changed) = (Vec::new(), Vec::new());
+        // Les seuls qui y vont : cité pour un proxy ou un certificat, un secret ne compose pas cette adresse.
+        let recipients = prepared.resolved.recipients.iter();
+        let recipients = recipients.filter(|one| one.server == server && !one.name.is_empty());
+        for Recipient { name, origin, .. } in recipients {
+            if self.row.contains(name) || self.scopes.is_scripted(name) {
+                continue;
+            }
+            let secrets = self.scopes.render(&format!("{{{{{name}}}}}")).ok()?.secrets;
+            let forms = secrets.iter();
+            let forms = forms.flat_map(|secret| request::host_forms(secret.expose(), server));
+            let place = self.scope_of(origin).map(|scope| (scope, name.clone()));
+            match place.is_some_and(|place| rewritten.contains(&place)) {
+                true => changed.extend(forms),
+                false => held.extend(forms),
+            }
+        }
+        let is_whole = Redactor::new(&changed).redact(server) == *server;
+        is_whole.then(|| Redactor::new(&held).redact(server).into_owned())
+    }
+
     fn delivery(&self, one: &Recipient) -> Option<Delivery> {
-        if one.by_script {
+        if one.by_script || one.is_token {
             return Some(Delivery {
-                scope: SCRIPTS.to_owned(),
+                scope: if one.is_token { TOKEN } else { SCRIPTS }.to_owned(),
                 name: String::new(),
                 server: one.server.clone(),
             });

@@ -2,7 +2,7 @@
 // champ, et le focus reste à sa place.
 
 import type { Locator, Page } from '@playwright/test'
-import { expect, test } from './page'
+import { type App, expect, test } from './page'
 
 const footer = (page: Page) => page.getByRole('contentinfo').first()
 const token = (page: Page) => page.locator('.token')
@@ -40,6 +40,52 @@ test.describe('proxy de la collection', () => {
     await app.press('Control+Enter')
     await expect(app.status).toContainText('Non envoyée')
     await expect(page.getByRole('button', { name: 'Autoriser et envoyer' })).toHaveCount(0)
+  })
+})
+
+test.describe('retirer un accord, depuis les réglages de la collection', () => {
+  const rows = (page: Page) => page.getByRole('list', { name: 'Serveurs autorisés' }).getByRole('listitem')
+  async function agreements(app: App, page: Page) {
+    await app.row('Boutique').first().focus()
+    await app.press('Alt+Enter')
+    await page.getByRole('tablist', { name: 'Réglages transmis' }).getByRole('tab', { name: 'Réglages' }).click()
+    await page.getByRole('button', { name: 'Afficher les autorisations' }).click()
+  }
+
+  test('le proxy de la collection : l’adresse le propose de nouveau, et rien ne part', async ({ app, page }) => {
+    await app.open('proxy=proxy.interne.example:3128')
+    await page.getByRole('button', { name: 'Accepter ce proxy' }).click()
+    await expect(page.getByRole('button', { name: 'Accepter ce proxy' })).toHaveCount(0)
+    await agreements(app, page)
+    await expect(rows(page).first()).toContainText('Proxy de la collection')
+    await rows(page).getByRole('button', { name: 'Retirer l’accord pour Proxy de la collection sur proxy.interne.example:3128' }).click()
+    await expect(rows(page).filter({ hasText: 'Proxy' })).toHaveCount(0)
+    await expect(footer(page)).toContainText('Accord retiré')
+    await app.tab('Créer un client').click()
+    await expect(page.getByRole('button', { name: 'Accepter ce proxy' })).toBeVisible()
+    await app.press('Control+Enter')
+    await expect(app.status).toContainText('Non envoyée')
+  })
+
+  test('un certificat non contrôlé : nommé par sa requête, puis contrôlé de nouveau', async ({ app, page }) => {
+    await app.open()
+    await app.requestTab('Réglages').click()
+    await page.getByRole('button', { name: 'Non contrôlé' }).click()
+    await expect(page.getByRole('button', { name: /Certificat non contrôlé/ })).toBeVisible()
+    await agreements(app, page)
+    await rows(page).getByRole('button', { name: /^Retirer l’accord pour Certificat non contrôlé, requête Clients\/Créer un client sur / }).click()
+    await expect(rows(page).filter({ hasText: 'Certificat' })).toHaveCount(0)
+    await app.tab('Créer un client').click()
+    await expect(page.getByRole('button', { name: 'Contrôlé', exact: true })).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.getByRole('button', { name: /Certificat non contrôlé/ })).toHaveCount(0)
+  })
+
+  test('coffre fermé : la phrase se demande, puis la liste vient', async ({ app, page }) => {
+    await app.open('vault=locked')
+    await agreements(app, page)
+    await app.question.getByLabel('Phrase de passe').fill('cheval agrafe batterie')
+    await app.press('Enter')
+    await expect(rows(page)).toHaveCount(4)
   })
 })
 

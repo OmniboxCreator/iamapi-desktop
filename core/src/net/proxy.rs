@@ -321,7 +321,7 @@ pub(super) fn split_port(pattern: &str) -> (&str, Option<u16>) {
     }
 }
 
-pub(super) fn matches_wildcard(pattern: &str, text: &str) -> bool {
+pub(crate) fn matches_wildcard(pattern: &str, text: &str) -> bool {
     let mut pieces = pattern.split('*');
     let start = pieces.next().unwrap_or_default();
     let end = pieces.next_back().unwrap_or_default();

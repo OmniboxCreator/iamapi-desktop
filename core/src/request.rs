@@ -25,6 +25,7 @@ pub use oauth2::Grant;
 pub use recipients::Recipient;
 pub use resolved::*;
 pub use signing::{AllowedProfile, AwsFiles, Signing};
+pub(crate) use url::host_forms;
 
 use crate::error::{Code, Error, Result};
 use crate::model::{self, Details, Folder, OpenCollection, Request, Setting, Text};
@@ -119,7 +120,9 @@ pub fn resolve(chain: &Chain, scopes: &Scopes, defaults: &Defaults) -> Result<Re
     signing::frame(&signing, &body, &mut headers)?;
     let proxy = proxy::resolve(chain, defaults, &mut values)?;
     let url = address.into_url();
-    let recipients = recipients::of(&values.sent, (&url, &headers), &others, &proxy);
+    let sent = (&values.sent, applied.grant.is_some());
+    let recipients = recipients::of(sent, (&url, &headers), &others, &proxy);
+    let header_servers = recipients::of_headers(sent);
     let certificates = certificates::resolve(chain, &url, defaults, &mut values)?;
     let settings = settings(&levels, defaults);
     let new_grant = |grant| Grant::new(grant, &settings, &proxy, &certificates);
@@ -137,7 +140,7 @@ pub fn resolve(chain: &Chain, scopes: &Scopes, defaults: &Defaults) -> Result<Re
         settings,
         recipients,
         body_servers: recipients::servers(&values.sent, &[Place::Body]),
-        header_servers: recipients::servers(&values.sent, &recipients::HEADERS),
+        header_servers,
         has_secret: values.sent.keys().any(|(_, place)| place.is_some()),
         missing: values.missing,
         secrets: distinct(values.secrets),

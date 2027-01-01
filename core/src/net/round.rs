@@ -129,7 +129,13 @@ impl Client {
                 step.signature.secrets.extend(secrets);
                 return Ok(answer);
             }
-            kept = answer.into_connection().await;
+            // Refusé avec son corps : rien ne dit que l'autre côté l'a lu. Squid ne lit alors plus rien sur cette connexion, et la suite y
+            // attendrait sans fin. NTLM, lui, doit y rester, et n'envoie pas de corps avant d'avoir fini.
+            let has_body = composed.sending != Sending::Bare && !step.body(request).is_empty();
+            kept = match has_body && !round.is_midway() {
+                true => None,
+                false => answer.into_connection().await,
+            };
             if kept.is_none() && round.is_midway() {
                 return Err(Error::new(Code::LoginClosed, []));
             }
@@ -204,7 +210,7 @@ impl<'a> Round<'a> {
     }
 
     fn follow(&mut self, way: Way) -> Result<()> {
-        let is_chosen = matches!(self.request.proxy, Proxy::Manual(_));
+        let is_chosen = !matches!(self.request.proxy, Proxy::System);
         let settings = &self.request.settings;
         let proxy = way.proxy.as_ref();
         let login = proxy.map(|proxy| login::with_proxy(proxy, is_chosen, settings));

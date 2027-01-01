@@ -1,0 +1,23 @@
+info:
+  name: Créer
+  type: http
+  seq: 2
+  tags:
+    - ecriture
+
+http:
+  method: POST
+  url: "{{serveur}}/articles"
+  body:
+    type: json
+    data: |-
+      { "titre": "{{titre}}" }
+  auth:
+    type: bearer
+    token: "{{jeton}}"
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test('répond 201', () => expect(res.getStatus()).to.equal(201));

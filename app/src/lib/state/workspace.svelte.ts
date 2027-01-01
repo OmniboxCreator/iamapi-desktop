@@ -21,6 +21,7 @@ import type { Naming } from './naming'
 import { Popups } from './popups.svelte'
 import type { Sheet } from './sheets'
 import { Sends } from './sends.svelte'
+import { Series } from './series.svelte'
 import { Tabs } from './tabs.svelte'
 import { TokenRequests } from './tokens.svelte'
 
@@ -90,6 +91,7 @@ export class Workspace {
 
   readonly tabs = new Tabs()
   readonly sends = new Sends()
+  readonly series = new Series()
   readonly tokens = new TokenRequests()
   readonly dialogs = new Dialogs()
   readonly popups = new Popups()
@@ -113,6 +115,7 @@ export class Workspace {
   /** Volet affiché, par document. */
   #parts = new SvelteMap<DocId, Part>()
   #isClosing = false
+  #closing = 0
   /** Dernière demande d'ouverture ou de changement d'onglet : une réponse plus ancienne ne prend pas l'écran. */
   #wish = 0
   /** Dernière lecture demandée de chaque arbre. */
@@ -226,11 +229,14 @@ export class Workspace {
         return void this.refreshContext()
       case 'sendProgress':
         this.tokens.progress(event.send, event.phase)
+        this.series.progress(event.send, event.phase)
         // À lui d'agir, ailleurs qu'ici : un lecteur d'écran ne verrait pas l'attente changer de sens.
         if (event.phase === 'authorize') this.dialogs.announce(t('ui.token.browser'))
         return this.sends.progress(event.send, event.phase, event.at)
       case 'sendQuestion':
         return void this.#answer(event.send, event.request, event.names)
+      case 'seriesEntry':
+        return this.series.receive(event.send, event.entry)
       case 'importProgress': {
         const { plan, written, total } = event
         const importing = this.sheet?.kind === 'import' ? this.sheet.importing : null
@@ -241,7 +247,7 @@ export class Workspace {
       case 'backgroundFailure':
         return this.report(event.failure)
       case 'closing':
-        return void this.#quit()
+        return void this.#quit(event.rank)
     }
   }
 
@@ -302,8 +308,9 @@ export class Workspace {
     if (this.doc) await this.contexts.refresh(this.doc)
   }
 
-  async #quit() {
+  async #quit(rank: number) {
     this.#isClosing = true
+    this.#closing = rank
     // Un brouillon refusé est déjà signalé : la fermeture ne l'attend pas. Les frappes d'abord : un coffre qui attend son
     // propriétaire ne doit pas les retenir.
     await this.documents.flushAll().catch(() => {})
@@ -312,9 +319,9 @@ export class Workspace {
     await this.layout.flush()
     // Une valeur qui attend encore ne vit qu'ici : sans `appQuit`, Rust demande s'il faut fermer quand même.
     const isLosing = [...this.unstored].some(({ slot }) => !slot.isInDocument?.())
-    if (!isLosing) await this.api.appQuit()
-    // L'utilisateur a pu préférer rester : le coffre se demande de nouveau.
-    this.#isClosing = false
+    if (!isLosing) await this.api.appQuit({ rank })
+    // L'utilisateur a pu préférer rester : le coffre se demande de nouveau. Pas si une autre fermeture est venue entre-temps.
+    if (this.#closing === rank) this.#isClosing = false
   }
 
   async #saveSession() {
@@ -470,20 +477,22 @@ export class Workspace {
     this.#drop(id)
     const asking = this.tokens.of(id).asking
     if (asking) void this.attempt(this.api.sendCancel({ send: asking.id }))
-    const cancelling = this.sends.of(id).current ? this.cancel(id) : Promise.resolve()
+    const cancelling = this.sends.of(id).current || this.series.of(id).isRunning ? this.cancel(id) : Promise.resolve()
     const closing = cancelling.then(() => this.attempt(this.documents.close(id)))
     this.#closings.set(id, closing)
     await closing
     this.contexts.forget(id)
     this.sends.forget(id)
+    this.series.forget(id)
     this.tokens.forget(id)
     this.#parts.delete(id)
     this.leftOut.delete(id)
     for (const key of this.kept.keys()) if (key.startsWith(id)) this.kept.delete(key)
   }
 
+  /** Son envoi, ou sa série. */
   async cancel(id: DocId) {
-    const send = this.sends.cancel(id)
+    const send = this.sends.cancel(id) ?? this.series.cancel(id)
     if (send) await this.attempt(this.api.sendCancel({ send }))
   }
 

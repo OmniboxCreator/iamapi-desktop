@@ -29,7 +29,7 @@ Oui, avec des collections en YAML. Chaque outil garde ce qu’il ne connaît pas
 
 ## Peut-on exécuter toute une collection, ou des tests en intégration continue ?
 
-Pas une collection entière. Une [commande](/fr/help/command-line) à compiler soi-même envoie une requête et joue ses tests.
+Oui. Dans l’application, [choisissez **Exécuter…**](/fr/collections/run) dans le menu d’un dossier ou d’une collection. [En intégration continue](/fr/help/continuous-integration), la commande `iamapi-cli` joue les mêmes requêtes et écrit un rapport JUnit.
 
 ## Peut-on changer la langue ou le thème ?
 

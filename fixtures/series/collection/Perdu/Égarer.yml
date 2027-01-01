@@ -1,0 +1,15 @@
+info:
+  name: Égarer
+  type: http
+  seq: 1
+
+http:
+  method: GET
+  url: "{{serveur}}/ok"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        bru.runner.setNextRequest('Nulle part');

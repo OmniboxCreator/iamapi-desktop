@@ -23,13 +23,31 @@ The address comes from the collection, and a `git pull` can change it. Without t
 
 A redirect does not carry a secret to another server without its own agreement.
 
+## The OAuth 2.0 token
+
+The browser sometimes gives a token without showing anything, and this token opens what your account opens. So IamApi asks for each server that would receive it, even the first one. An agreement given for a secret does not cover the token. On the command line, this is `--allow-host`.
+
+When the address itself comes from a secret, the agreement for the token lasts until the application closes: writing it on the disk would reveal the address.
+
+## What the question shows
+
+Only the part of the address that comes from your own secrets is masked, and the question says so. If you did not type this secret yourself, after an import for example, reveal it before you accept. Everything the collection, a script or a data file chose can be read, even if it is stored in a variable named like a secret. If a script changed the value of a secret in the vault and the address uses it, IamApi refuses without asking: type this value yourself.
+
 ## Scripts have their own list
 
-A script can read every secret of the collection. So its servers are accepted for the scripts as a whole, one server at a time: for a request that a script sends itself, and for a request that a script prepared after reading a secret. One refusal stops the whole send. See [Run scripts](/scripts/running).
+A script can read every secret of the collection, and whatever answers on your computer or your network. So its servers are accepted for the scripts as a whole, one server at a time: for a request that a script sends itself, and for a request that a script prepared after reading a secret, the response to a request it sent, or what your computer or your network answers. One refusal stops the whole send. See [Run scripts](/scripts/running).
 
 ## Review and remove
 
 Right-click the collection in the tree, choose **Edit**, open **Settings**, and choose **Show permissions** under **Allowed servers**. The cross removes an agreement: IamApi will ask again next time.
+
+The same list shows the other agreements given to this collection on this computer:
+
+- **Collection proxy**: the [proxy it chose](/network/proxy), once accepted;
+- **Session open on this computer**: each server that receives it, with [NTLM or Kerberos](/auth/digest-ntlm-kerberos);
+- **OAuth 2.0 token**: each server that receives it;
+- **AWS profile billing**, with the name of yours: each server for which this [profile of this computer](/auth/signatures) signs;
+- **Certificate not checked**: each request whose [server certificate](/network/certificates) is not checked. The cross turns the check on again.
 
 ## The question surprises you?
 

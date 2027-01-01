@@ -103,24 +103,13 @@ impl Incoming {
         jar: Option<&crate::cookies::Jar>,
         events: &(dyn Fn(net::Event) + Send + Sync),
     ) -> Result<Self> {
-        let done = Self::exchange(client, request, jar, events).await;
-        done.map(|(answer, _)| answer)
-    }
-
-    /// Dit aussi si des cookies sont partis ou revenus.
-    pub(crate) async fn exchange(
-        client: &net::Client,
-        request: &Resolved,
-        jar: Option<&crate::cookies::Jar>,
-        events: &(dyn Fn(net::Event) + Send + Sync),
-    ) -> Result<(Self, bool)> {
         check_method(&request.method)?;
         let exchange = client
             .send_to(request, jar, events, net::Destination::Script)
             .await?;
         let result = Self::read(request, &exchange);
         let _ = fs::remove_file(&exchange.response.body.path);
-        result.map(|answer| (answer, !exchange.cookies().is_empty()))
+        result
     }
 
     /// Les octets reçus.

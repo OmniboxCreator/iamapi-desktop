@@ -457,6 +457,27 @@ fn closing_leaves_no_response_on_the_disk() {
     assert_ne!(building.join().unwrap(), "aucune erreur");
 }
 
+/// Un antivirus qui lit la réponse, ou un de nos fils qui l'efface au même instant.
+#[cfg(windows)]
+#[test]
+fn closing_waits_for_a_response_that_is_held() {
+    use std::os::windows::fs::OpenOptionsExt;
+    let bench = Bench::new();
+    json(&bench.shell, "[1]");
+    let [body] = &stored(&bench)[..] else {
+        panic!("un seul fichier attendu");
+    };
+    let held = fs::OpenOptions::new().read(true).share_mode(0).open(body);
+    let held = held.unwrap();
+    let reading = thread::spawn(move || {
+        thread::sleep(Duration::from_millis(200));
+        drop(held);
+    });
+    assert!(bench.shell.may_quit(true));
+    assert_eq!(stored(&bench), [] as [PathBuf; 0]);
+    reading.join().unwrap();
+}
+
 /// Rôle de l'enfant : construit une vue, et dit quand son fichier existe.
 #[test]
 fn builder() {

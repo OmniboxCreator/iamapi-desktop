@@ -5,9 +5,9 @@
 // Pour une commande précise, les premières fois seulement si `:<fois>` est écrit :
 // delay=docOpen:1200:1 l'attend 1200 ms, fail=docRevert:files.read la refuse. Plusieurs : séparées par une virgule.
 // vault=<locked|none|refused|damaged> : coffre fermé, dont la phrase est PASSPHRASE (fake/organise.ts).
-// scenario=oauth : voir fake/oauth.ts. pick=<chemin>|<chemin> : fichiers choisis. refuse=1 : l'utilisateur refuse un accord.
+// scenario=oauth : voir fake/oauth.ts. scenario=series, count, data et kept : exécution en série, voir fake/series.ts. pick=<chemin>|<chemin> : fichiers choisis. refuse=1 : l'utilisateur refuse un accord.
 // vague=1 : un fichier refusé ne dit pas de quelle ligne il vient.
-// proxy=<hôte:port> : écrit par la première collection. manual=<hôte> : proxy saisi à la main sur ce poste ; password=1 : avec mot de passe.
+// proxy=<hôte:port> : écrit par la première collection, avec account=<nom> : un compte coupé. manual=<hôte> : proxy saisi à la main sur ce poste ; password=1 : avec mot de passe.
 // script=<adresse> : le proxy est choisi par un script ; skipped=1 : il est injoignable.
 // file=<nom> : fichier à importer (fake/imports.ts). jar=<n> : nombre de cookies du premier bocal (fake/cookies.ts).
 // Un fichier joint change ou disparaît : dispatchEvent(new CustomEvent('fake-disk', { detail: { path, size } })), `null` pour le retirer.
@@ -21,6 +21,7 @@ import { nameOf } from './fake/documents'
 import { collectionCommands, documentCommands, itemCommands, versionCommands } from './fake/files'
 import { importCommands } from './fake/imports'
 import { previewCommands, responseCommands, sendCommands, variableCommands, writeClipboard } from './fake/requests'
+import { seriesCommands } from './fake/series'
 import { failure } from './fake/text'
 
 /** Témoin cherché par les contrôles de livraison. */
@@ -36,7 +37,7 @@ function startup({ world, options, scenario, settings }: Core): Startup {
     requestShare: [50, 50],
     responseFormat: 'pretty',
   }
-  if (world.collections[0]?.id === 'boutique') {
+  if (world.collections[0]?.id === 'boutique' && !options.has('count')) {
     const [boutique] = world.collections
     for (const path of ['Clients/Lister les clients.yml', 'Clients/Créer un client.yml', 'Paiements/Rembourser.yml']) {
       const found = world.find(boutique!, path)
@@ -155,6 +156,7 @@ export function createFake(options: URLSearchParams): Api {
     ...previewCommands(core),
     ...variableCommands(core),
     ...sendCommands(core),
+    ...seriesCommands(core),
     ...responseCommands(core),
     ...importCommands(core),
     ...cookieCommands(core),

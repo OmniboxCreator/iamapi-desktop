@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { asPlain, asSecret, chooseVariant, clearAt, employedAt, isPlain, maskOf, textOf, typeOf, withText } from './variables'
+import { asPlain, asSecret, chooseVariant, clearAt, employedAt, isPlain, maskOf, textOf, typeOf, withText, withType } from './variables'
 
 const variants = { name: 'host', value: [{ title: 'Paris', value: 'a' }, { title: 'Lyon', selected: true, value: { type: 'string', data: 'b' } }], inconnu: 1 }
 
@@ -49,4 +49,23 @@ test('le repère d’une valeur en clair se reconnaît, une variable ordinaire n
   const headers = [{ name: 'Accept', value: 'x' }, { name: 'Cookie', value: '{{$masked:/http/headers/1/value}}' }]
   expect(clearAt(headers, '/http/headers')).toEqual(['/http/headers/1/value'])
   expect(clearAt({ type: 'bearer', token: '{{jeton}}' }, '/http/auth')).toEqual([])
+})
+
+test('changer de type garde le texte, les autres variantes et les champs inconnus ; un texte s’écrit sans type', () => {
+  const plain = { name: 'a', value: '{"id": 7}', description: 'x' }
+  const typed = withType(plain, 'object')
+  expect(typed).toEqual({ name: 'a', value: { type: 'object', data: '{"id": 7}' }, description: 'x' })
+  expect(withType(typed, '')).toEqual(plain)
+  const variants = { name: 'a', value: [{ title: 'Un', value: '1' }, { title: 'Deux', selected: true, value: '2' }] }
+  expect(withType(variants, 'number').value).toEqual([{ title: 'Un', value: '1' }, { title: 'Deux', selected: true, value: { type: 'number', data: '2' } }])
+  // Nul n'a qu'une valeur ; en sortir ne la laisse pas passer pour un texte.
+  expect(withType(plain, 'null').value).toEqual({ type: 'null', data: 'null' })
+  expect(withType(withType(plain, 'null'), '').value).toBe('')
+})
+
+test('le type d’un secret s’écrit sans sa valeur', () => {
+  const secret = { name: 'a', secret: true }
+  expect(typeOf(withType(secret, 'number'))).toBe('number')
+  expect(withType(secret, 'number')).toEqual({ name: 'a', secret: true, type: 'number' })
+  expect(withType(withType(secret, 'number'), '')).toEqual(secret)
 })

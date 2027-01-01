@@ -172,7 +172,9 @@ pub struct Request {
     pub execution_mode: ExecutionMode,
     pub raw_response: bool,
     pub assertion_results: Vec<Value>,
-    /// Objet JSON conservé entre scripts de la même itération.
+    /// Rang de l'itération, à partir de 0, et leur nombre. `None` : un envoi seul.
+    pub iteration: Option<(usize, usize)>,
+    /// Objet JSON : la ligne de données, telle que les scripts d'avant l'ont laissée.
     pub iteration_data: Option<String>,
     pub method: String,
     pub url: String,
@@ -462,6 +464,7 @@ pub struct Changes {
     pub max_redirects: Option<u32>,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub raw_response: bool,
+    /// En entier, si le script l'a changée.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub iteration_data: Option<String>,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
@@ -469,5 +472,5 @@ pub struct Changes {
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub stop_execution: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub next_request: Option<String>,
+    pub next_request: Option<crate::series::Next>,
 }

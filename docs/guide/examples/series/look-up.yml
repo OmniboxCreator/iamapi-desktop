@@ -1,0 +1,15 @@
+info:
+  name: Look up a customer
+  type: http
+
+http:
+  method: GET
+  url: "{{baseUrl}}/customers/{{id}}"
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test('the customer has the expected name', () => {
+          expect(res.body.name).to.equal(bru.runner.iterationData.get('name'))
+        })

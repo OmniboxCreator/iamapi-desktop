@@ -29,7 +29,7 @@ Yes, with collections in YAML. Each tool keeps what it does not know. See [Comin
 
 ## Can I run a whole collection, or run tests in CI?
 
-Not a whole collection. A [command](/help/command-line) that you compile yourself sends one request and plays its tests.
+Yes. In the application, [choose **Run…**](/collections/run) in the menu of a folder or a collection. [In CI](/help/continuous-integration), the `iamapi-cli` command plays the same requests and writes a JUnit report.
 
 ## Can I change the language or the theme?
 

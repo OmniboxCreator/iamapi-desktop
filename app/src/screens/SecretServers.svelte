@@ -2,7 +2,7 @@
   import { tick } from 'svelte'
   import Button from '../components/Button.svelte'
   import type { AllowedServer, CollectionId } from '../lib/api'
-  import { t } from '../lib/i18n.svelte'
+  import { type Key, t } from '../lib/i18n.svelte'
   import { scopeName } from '../lib/state/actions'
   import { useWorkspace } from '../lib/state/context'
 
@@ -11,8 +11,10 @@
   let rules = $state.raw<Array<AllowedServer> | null>(null)
   let isBusy = false
   let show: HTMLButtonElement | undefined = $state()
+  /** Accords donnés à la collection entière ; les autres portées sont celles d'un secret. */
+  const KINDS: Record<string, Key> = { scripts: 'ui.server.scripts', proxy: 'ui.server.proxy', session: 'ui.server.session', token: 'ui.server.token', profile: 'ui.server.profile', unchecked: 'ui.server.unchecked' }
   const about = ({ scope, name }: AllowedServer) =>
-    name ? `${name}, ${scopeName(scope, ws.collections.find((one) => one.id === collection)?.name ?? '')}` : t('ui.server.scripts')
+    Object.hasOwn(KINDS, scope) ? t(KINDS[scope]!, { name: name.replace(/\.yml$/, '') }) : `${name}, ${scopeName(scope, ws.collections.find((one) => one.id === collection)?.name ?? '')}`
 
   // Un second clic s'ignore : désactiver le bouton lui ferait perdre le clavier.
   async function load(rank?: number) {
