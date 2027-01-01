@@ -1,4 +1,5 @@
 ---
+title: Coffre chiffré pour clés d’API et jetons
 description: Garder mots de passe, jetons et clés dans le coffre chiffré de ce poste, jamais dans les fichiers d’une collection.
 ---
 # Le coffre

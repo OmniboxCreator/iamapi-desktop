@@ -1,4 +1,5 @@
 ---
+title: Share API collections with Git
 description: Share a collection through Git - what to commit, how secrets stay out, conflicts, clones and changed scripts.
 ---
 # Work with Git

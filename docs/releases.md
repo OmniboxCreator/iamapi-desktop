@@ -36,7 +36,10 @@ The user documentation is in `docs/guide`, in English and in French, for the lat
 python3 scripts/docs.py
 cargo test --locked -p iamapi-cli --test run docs::
 (cd docs/guide && npm ci && npm run build)
+python3 scripts/docs.py --pages
 ```
+
+The last command reads the website and the built documentation as they will be online. It fails if a page is missing from the sitemap, has no title, description or other language, or has a dead link. A new page of `site` goes in `site/sitemap-site.xml` by hand. The documentation writes its own list.
 
 `npm run dev` in `docs/guide` shows the pages while you write. They are not committed once built.
 

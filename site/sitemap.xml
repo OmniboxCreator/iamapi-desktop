@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- VitePress writes docs/sitemap.xml when the documentation is built. -->
+<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+<sitemap><loc>https://omniboxcreator.github.io/iamapi-desktop/sitemap-site.xml</loc></sitemap>
+<sitemap><loc>https://omniboxcreator.github.io/iamapi-desktop/docs/sitemap.xml</loc></sitemap>
+</sitemapindex>

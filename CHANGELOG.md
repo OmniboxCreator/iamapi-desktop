@@ -13,7 +13,7 @@
 - On first launch, the window now fits your screen instead of extending below the taskbar. So do HTML previews and pages made by scripts.
 - With your approval, a script can store a secret such as a renewed token in the vault with `bru.setSecretVar`. Pages made with `bru.visualize` or `pm.visualizer` open in their own isolated window, and each server they load files from needs your approval.
 - Before upgrading, close 0.3.0 and back up your collections and local data folder. The first send from a script to each server now asks for your approval.
-- After importing a Postman collection that uses its vault, fill in the `vault_…` secret variables. Postman does not export their values.
+- After importing a Postman collection that uses its vault, fill in the `vault_…` secret variables. The exported collection does not contain their values.
 - Windows x64 requires WebView2. Linux x64 packages target Ubuntu 24.04. This preview is unsigned. Use test data.
 
 - Un script peut demander un jeton, le garder en mémoire jusqu’à la fermeture de l’application et l’ajouter à votre requête. Avec `bru.runRequest`, il peut aussi jouer une autre requête de la collection.
@@ -27,7 +27,7 @@
 - Au premier lancement, la fenêtre tient maintenant dans l’écran au lieu de passer sous la barre des tâches. Les aperçus HTML et les pages des scripts aussi.
 - Avec votre accord, un script peut ranger un secret au coffre, un jeton renouvelé par exemple, avec `bru.setSecretVar`. Les pages faites avec `bru.visualize` ou `pm.visualizer` s’ouvrent dans leur propre fenêtre isolée, et chaque serveur dont elles chargent un fichier demande votre accord.
 - Avant la mise à jour, fermez la version 0.3.0 et sauvegardez vos collections et votre dossier de données. Le premier envoi d’un script vers chaque serveur demande maintenant votre accord.
-- Après l’import d’une collection Postman qui utilise son coffre, saisissez les variables secrètes `vault_…`. Postman n’exporte pas leurs valeurs.
+- Après l’import d’une collection Postman qui utilise son coffre, saisissez les variables secrètes `vault_…`. La collection exportée ne contient pas leurs valeurs.
 - Sous Windows x64, installez WebView2. Les paquets Linux x64 ciblent Ubuntu 24.04. Cette préversion est non signée. Utilisez des données de test.
 
 ## 0.3.0 · Windows & Linux preview

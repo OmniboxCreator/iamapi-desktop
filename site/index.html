@@ -1,10 +1,11 @@
 <!doctype html>
 <html lang="fr"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>IamApi : client API gratuit et local pour Windows et Linux</title><meta name="description" content="Client API libre. Vos secrets restent dans un coffre sur votre poste, vos requêtes sont des fichiers YAML lisibles dans Git, et tout est gratuit, même au travail. Sans compte ni télémétrie.">
+<title>Client API libre et gratuit pour Windows et Linux · IamApi</title><meta name="description" content="Sans compte ni télémétrie. Requêtes en fichiers YAML dans Git, secrets dans un coffre sur votre poste, import des collections Postman avec leurs scripts.">
 <meta name="google-site-verification" content="KCJh4SuEwCZHOVVYyW3cyHrm_chi3Fw-jFP3pXsjoNE">
-<link rel="canonical" href="https://omniboxcreator.github.io/iamapi-desktop/"><link rel="alternate" hreflang="fr" href="https://omniboxcreator.github.io/iamapi-desktop/"><link rel="alternate" hreflang="en" href="https://omniboxcreator.github.io/iamapi-desktop/en.html">
-<meta property="og:type" content="website"><meta property="og:url" content="https://omniboxcreator.github.io/iamapi-desktop/"><meta property="og:title" content="IamApi, le client API qui demande avant d’envoyer un secret ailleurs"><meta property="og:description" content="Libre et gratuit. Windows et Linux. Sans compte, sans télémétrie, sans version payante."><meta property="og:image" content="https://omniboxcreator.github.io/iamapi-desktop/images/social-fr.png"><meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://omniboxcreator.github.io/iamapi-desktop/"><link rel="alternate" hreflang="fr" href="https://omniboxcreator.github.io/iamapi-desktop/"><link rel="alternate" hreflang="en" href="https://omniboxcreator.github.io/iamapi-desktop/en.html"><link rel="alternate" hreflang="x-default" href="https://omniboxcreator.github.io/iamapi-desktop/en.html">
+<meta property="og:type" content="website"><meta property="og:site_name" content="IamApi"><meta property="og:locale" content="fr_FR"><meta property="og:url" content="https://omniboxcreator.github.io/iamapi-desktop/"><meta property="og:title" content="IamApi, le client API qui demande avant d’envoyer un secret ailleurs"><meta property="og:description" content="Libre et gratuit. Windows et Linux. Sans compte, sans télémétrie, sans version payante."><meta property="og:image" content="https://omniboxcreator.github.io/iamapi-desktop/images/social-fr.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="IamApi, une requête et sa réponse"><meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "IamApi", "description": "Sans compte ni télémétrie. Requêtes en fichiers YAML dans Git, secrets dans un coffre sur votre poste, import des collections Postman avec leurs scripts.", "url": "https://omniboxcreator.github.io/iamapi-desktop/", "inLanguage": ["en", "fr"], "applicationCategory": "DeveloperApplication", "operatingSystem": "Windows, Linux", "image": "https://omniboxcreator.github.io/iamapi-desktop/images/social-fr.png", "screenshot": "https://omniboxcreator.github.io/iamapi-desktop/images/request-fr.webp", "license": "https://github.com/OmniboxCreator/iamapi-desktop/blob/main/LICENSE", "sameAs": "https://github.com/OmniboxCreator/iamapi-desktop", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": 0, "priceCurrency": "EUR"}}</script>
 <link rel="icon" href="images/icon.svg"><link rel="stylesheet" href="style.css"></head><body>
 <nav><a class="brand" href="index.html"><img src="images/icon.svg" alt="" width="28" height="28">IamApi</a>
 <a href="index.html#features">Fonctions</a>
@@ -32,7 +33,7 @@
 <ul><li>Un seul refus, et la requête ne part pas.</li><li>Trois cas passent sans question : le premier serveur d’une collection, un nouveau secret qui va à un serveur qu’elle emploie déjà, et votre propre poste.</li><li>Les scripts suivent la même règle, serveur par serveur.</li><li>Les valeurs sont masquées dans la chronologie et les erreurs.</li><li>Relisez la liste des serveurs acceptés et retirez-en un quand vous voulez.</li></ul></div>
 <figure><div class="question" role="img" aria-label="Question posée par IamApi avant d’envoyer un secret à un nouveau serveur"><p>Envoyer des secrets de « Boutique » à ce serveur, pour la première fois depuis ce poste ?</p><p><b style="color:inherit">https://api.boutique-facturation.example</b></p><p>Secrets : jeton</p><p>Refusez si vous n’attendiez pas cette adresse : un fichier de la collection a pu changer. L’accord ne vaut que pour ces secrets et ce serveur.</p><div aria-hidden="true"><span>Annuler</span><span>Autoriser</span></div></div><figcaption>La question, mot pour mot. La fenêtre elle-même est dessinée par votre système.</figcaption></figure></section>
 
-<section class="show"><figure><pre><code style="color:inherit"> http:
+<section class="show"><figure><pre tabindex="0"><code style="color:inherit"> http:
    method: POST
 <del>-  url: "{{host}}/v1/clients"</del><ins>+  url: "{{host}}/v2/clients"</ins>   # Convenu avec la facturation, garder cet en-tête
    headers:
@@ -47,7 +48,7 @@
 <ul><li>Ajoutez une vérification sans code : 28 opérateurs, par exemple <code>res.status</code> <code>eq</code> <code>200</code>.</li><li>Jouez une autre requête de la collection avec <code>bru.runRequest</code>.</li><li>Les scripts tournent dans un processus à part. S’il bloque ou plante, l’application continue.</li><li>Si un script a changé hors de l’application, IamApi demande avant de le rejouer.</li></ul></div>
 <figure><a href="images/scripts-fr.webp"><img src="images/scripts-fr.webp" width="1161" height="960" alt="Un script qui demande un jeton, au-dessus de trois vérifications réussies et du journal du script" loading="lazy"></a></figure></section>
 
-<section class="show"><figure><pre><code style="color:inherit"><del>-pm.test("Status code is 200", function () {
+<section class="show"><figure><pre tabindex="0"><code style="color:inherit"><del>-pm.test("Status code is 200", function () {
 -    pm.response.to.have.status(200);
 -});</del><ins>+test("Status code is 200", function () {
 +    expect(res.getStatus()).to.equal(200);
@@ -82,7 +83,7 @@
 </dl></section>
 
 <section id="compare"><h2>Face aux autres outils</h2>
-<p>Prenez un autre outil aujourd’hui s’il vous faut GraphQL, gRPC, WebSocket ou l’exécution de collections entières. Prenez IamApi si vos requêtes portent de vrais identifiants, traversent un réseau d’entreprise ou se relisent dans Git.</p>
+<p>Prenez un autre outil aujourd’hui s’il vous faut GraphQL, gRPC, WebSocket ou l’exécution de collections entières. Prenez IamApi si vos requêtes portent de vrais identifiants, traversent un réseau d’entreprise ou se relisent dans Git. <a href="alternative-postman.html">Remplacer Postman : ce qui change, ce qui manque</a></p>
 <div class="table" tabindex="0" role="region" aria-label="Comparaison de clients API"><table>
 <thead><tr><td></td><th scope="col">IamApi</th><th scope="col">Postman</th><th scope="col">Bruno</th><th scope="col">Insomnia</th><th scope="col">Yaak</th></tr></thead>
 <tbody>

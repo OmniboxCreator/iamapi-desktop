@@ -1,4 +1,5 @@
 ---
+title: Certificats clients et autorités d’entreprise
 description: Comprendre un certificat refusé, ajouter l’autorité de son entreprise, couper le contrôle pour un serveur de test, et présenter un certificat client.
 ---
 # Certificats

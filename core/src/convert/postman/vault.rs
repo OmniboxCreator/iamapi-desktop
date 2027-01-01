@@ -1,4 +1,4 @@
-//! Coffre de Postman : `{{vault:nom}}` dans les textes, `pm.vault` dans les scripts. Aucun export ne porte ses valeurs.
+//! Coffre de Postman : `{{vault:nom}}` dans les textes, `pm.vault` dans les scripts. Un export de collection ne porte pas ses valeurs.
 //!
 //! Chacun devient ici une variable secrète de la collection, `vault_nom`. Le préfixe la distingue de la variable `nom`, que Postman lit à
 //! part.

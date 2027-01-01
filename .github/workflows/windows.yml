@@ -112,6 +112,8 @@ jobs:
       - name: Build the documentation
         working-directory: docs/guide
         run: npm ci && npm run build
+      - name: Check the sitemap, the page heads and the links of the website and the documentation
+        run: python3 scripts/docs.py --pages
   draft:
     if: github.ref_type == 'tag' && github.event_name == 'push'
     needs: [windows, linux, docs]

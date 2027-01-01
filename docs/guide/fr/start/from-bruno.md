@@ -1,4 +1,5 @@
 ---
+title: Ouvrir une collection Bruno (OpenCollection YAML)
 description: Ouvrir une collection Bruno dans IamApi, garder les deux outils, et connaître les différences.
 ---
 # Venir de Bruno

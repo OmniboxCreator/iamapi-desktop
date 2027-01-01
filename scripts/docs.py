@@ -4,15 +4,23 @@ In a page, a comment such as <!-- names: operators --> marks the table that foll
 list of these names. They are compared with the code both ways. Bold text is kept for labels of
 the application. Needs Node, like the documentation itself: script functions are listed by running
 the prelude that defines them.
+
+With --pages, once the documentation is built, check instead what search engines and visitors will
+find online: every page in the sitemap, its title, description, languages and links.
 """
 import json
 import re
 import subprocess
 import sys
+from collections import defaultdict
+from html.parser import HTMLParser
 from pathlib import Path
+from urllib.parse import unquote, urljoin
+from xml.etree import ElementTree
 
 root = Path(__file__).resolve().parents[1]
 guide = root / "docs/guide"
+online = "https://omniboxcreator.github.io/iamapi-desktop/"
 problems = []
 
 
@@ -255,7 +263,131 @@ def main():
     print(f"{len(english)} pages in each language, {sum(len(set(found)) for found in names.values())} names checked")
 
 
+class Page(HTMLParser):
+    """What a search engine reads in a page, and every address it points to."""
+
+    def __init__(self, path):
+        super().__init__()
+        self.language, self.reading, self.title = "", None, ""
+        self.data, self.targets, self.ids = [], [], set()
+        self.meta, self.links = defaultdict(list), defaultdict(list)
+        self.feed(path.read_text(encoding="utf-8"))
+
+    def handle_starttag(self, tag, attributes):
+        found = dict(attributes)
+        self.ids.add(found.get("id"))
+        self.targets += [found[key] for key in ("href", "src", "poster") if found.get(key)]
+        if tag == "html":
+            self.language = found.get("lang")
+        elif tag == "meta":
+            self.meta[found.get("name") or found.get("property")].append(found.get("content"))
+        elif tag == "link":
+            self.links[found.get("hreflang") or found.get("rel")].append(found.get("href"))
+        elif tag == "script" and found.get("type") == "application/ld+json":
+            self.reading = "data"
+            self.data.append("")
+        elif tag == "title" and not self.title:
+            self.reading = "title"
+
+    def handle_endtag(self, tag):
+        self.reading = None
+
+    def handle_data(self, text):
+        if self.reading == "data":
+            self.data[-1] += text
+        elif self.reading == "title":
+            self.title += text
+
+
+def file_of(address):
+    """Path of the file that GitHub Pages serves at this address."""
+    path = unquote(address.removeprefix(online).partition("?")[0])
+    return path + "index.html" if path.endswith("/") or not path else path
+
+
+def sitemap(files):
+    """Addresses of the pages that the sitemap gives, through the sitemaps it refers to."""
+    def places(name):
+        if name not in files:
+            problems.append(f"{name}: this sitemap does not exist")
+            return []
+        return [one.text for one in ElementTree.parse(files[name]).iterfind("{*}*/{*}loc")]
+
+    return [address for one in places("sitemap.xml") for address in places(file_of(one))]
+
+
+def check_head(address, name, page, pages):
+    for what, found in (("title", [page.title.strip()]), ("canonical", page.links["canonical"]),
+                        *((one, page.meta[one]) for one in ("description", "og:title", "og:description", "og:image", "og:url"))):
+        if len(found) != 1 or not found[0]:
+            problems.append(f"{name}: needs one {what}, found {len([one for one in found if one])}")
+        elif what in ("canonical", "og:url") and found[0] != address:
+            problems.append(f"{name}: {what} is {found[0]} instead of {address}")
+    versions = {language: page.links[language] for language in ("en", "fr", "x-default")}
+    if versions.get(page.language) != [address]:
+        problems.append(f"{name}: does not give itself as its {page.language} version")
+    for language, found in versions.items():
+        other = pages.get(file_of(found[0])) if len(found) == 1 else None
+        if not other or any(other.links[one] != versions[one] for one in versions):
+            problems.append(f"{name}: no {language} version that refers back to it, found {found}")
+    for data in page.data:
+        try:
+            found = json.loads(data)
+            if not isinstance(found, dict) or not {"@context", "@type"} <= found.keys():
+                problems.append(f"{name}: structured data is not an object with @context and @type")
+        except ValueError as error:
+            problems.append(f"{name}: structured data is not JSON, {error}")
+
+
+def check_links(address, name, page, files, pages):
+    described = re.findall(rf'"({re.escape(online)}[^"]*)"', "".join(page.data))
+    for target in {*page.targets, *page.meta["og:image"], *described}:
+        whole, _, anchor = urljoin(address, target).partition("#")
+        if not whole.startswith(urljoin(online, "/")):
+            continue
+        place = file_of(whole)
+        if not whole.startswith(online) or place not in files:
+            problems.append(f"{name}: dead link {target}")
+        elif anchor and place in pages and unquote(anchor) not in pages[place].ids:
+            problems.append(f"{name}: no such place in the page, {target}")
+
+
+def check_pages():
+    built = guide / ".vitepress/dist"
+    if not built.is_dir():
+        sys.exit("Build the documentation first: cd docs/guide && npm ci && npm run build")
+    files = {prefix + path.relative_to(folder).as_posix(): path
+             for folder, prefix in ((root / "site", ""), (built, "docs/")) for path in folder.rglob("*") if path.is_file()}
+    # Neither the file by which Google recognizes the owner nor the 404 page of VitePress is a page to find.
+    others = re.compile(r"google\w+\.html|docs/404\.html")
+    pages = {name: Page(path) for name, path in files.items() if name.endswith(".html") and not others.fullmatch(name)}
+    # Google reads both again from time to time, and no longer trusts the owner if they are gone.
+    if "googlec2c0dfc6faeb6f57.html" not in files or not pages["index.html"].meta["google-site-verification"]:
+        problems.append("index.html: the Google verification tag or the google*.html file is missing, put it back")
+    missing = pages.pop("404.html", None)
+    if missing:
+        # Shown at any missing address, however deep: only whole addresses work there.
+        check_links(f"{online}any/where/", "404.html", missing, files, pages)
+    else:
+        problems.append("404.html: no page for a missing address")
+    addresses = {online + re.sub(r"(^|/)index\.html$", r"\1", name): name for name in pages}
+    given = sitemap(files)
+    problems.extend(f"{addresses[one]}: not in the sitemap" for one in sorted(addresses.keys() - set(given)))
+    problems.extend(f"{one}: in the sitemap, but there is no such page" for one in sorted(set(given) - addresses.keys()))
+    for address, name in sorted(addresses.items()):
+        check_head(address, name, pages[name], pages)
+        check_links(address, name, pages[name], files, pages)
+    for what, value in (("title", lambda page: page.title), ("description", lambda page: page.meta["description"][:1])):
+        same = defaultdict(list)
+        for name, page in pages.items():
+            same[str(value(page))].append(name)
+        problems.extend(f"{', '.join(names)}: same {what}" for names in same.values() if len(names) > 1)
+    if problems:
+        sys.exit("\n".join(problems))
+    print(f"{len(pages)} pages, all in the sitemap, {sum(len(page.targets) for page in pages.values())} links checked")
+
+
 if __name__ == "__main__":
     # The Windows console may not have every character of a page.
     sys.stderr.reconfigure(errors="backslashreplace")
-    main()
+    check_pages() if sys.argv[1:] == ["--pages"] else main()

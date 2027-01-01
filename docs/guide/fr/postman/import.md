@@ -1,4 +1,5 @@
 ---
+title: Importer une collection ou un environnement Postman
 description: Ce qu’IamApi reprend d’une collection ou d’un environnement Postman, ce qu’il laisse, et comment lire le rapport.
 ---
 # Importer depuis Postman
@@ -32,7 +33,7 @@ Les mots de passe, jetons et clés trouvés dans le fichier vont au [coffre](/fr
 
 Le fichier d’origine les contient encore en clair. Supprimez-le une fois l’import vérifié.
 
-Postman n’exporte pas les valeurs de son propre coffre. `{{vault:cle}}` devient `{{vault_cle}}`, une variable secrète que vous remplissez. Le rapport les nomme.
+IamApi ne peut pas lire les valeurs du coffre de Postman. `{{vault:cle}}` devient `{{vault_cle}}`, une variable secrète que vous remplissez. Le rapport les nomme.
 
 ## Ce qu’il faut vérifier ou refaire
 

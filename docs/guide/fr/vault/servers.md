@@ -1,4 +1,5 @@
 ---
+title: Demander avant d’envoyer un secret à un nouveau serveur
 description: Pourquoi IamApi demande avant qu’un secret parte vers un serveur pas encore accepté pour lui, et comment revoir ou retirer ces accords.
 ---
 # Serveurs acceptés

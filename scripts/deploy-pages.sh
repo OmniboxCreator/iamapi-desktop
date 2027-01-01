@@ -35,6 +35,7 @@ trap 'rm -rf "$work"' EXIT
 if [[ $docs ]]; then
   python3 scripts/docs.py
   (cd docs/guide && npm ci --no-audit --no-fund && npm run build)
+  python3 scripts/docs.py --pages
   dist=$PWD/docs/guide/.vitepress/dist
   GIT_INDEX_FILE=$work/docs git --work-tree="$dist" -C "$dist" add --force --all .
   tree=$(GIT_INDEX_FILE=$work/docs git write-tree)

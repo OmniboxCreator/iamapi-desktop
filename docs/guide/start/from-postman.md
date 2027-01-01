@@ -1,5 +1,6 @@
 ---
-description: Move from Postman to IamApi - export, import, check the report, and find the same features.
+title: Move from Postman to IamApi
+description: Export a Postman collection, import it, check the report, and find the same features under their new names.
 ---
 # Coming from Postman
 
@@ -13,6 +14,8 @@ Export your collection from Postman in format 2.1, then import the file. IamApi 
 6. Send one request to a test server and compare it with Postman.
 
 [What the import takes, line by line](/postman/import)
+
+Not decided yet? [What changes when you replace Postman](https://omniboxcreator.github.io/iamapi-desktop/postman-alternative.html)
 
 ## The same thing, another name
 
@@ -31,6 +34,6 @@ Export your collection from Postman in format 2.1, then import the file. IamApi 
 ## What works differently
 
 - Scripts wait for your agreement. They run only after you allow them for a collection, and each server they contact must be accepted once. Your secrets stay under control even if a colleague changes a script.
-- Postman never exports the values of its vault. After the import, enter the `vault_…` variables yourself.
+- IamApi cannot read the values of Postman Vault. After the import, enter the `vault_…` variables yourself.
 - A script variable stays in memory. `pm.environment.set` changes the value until the application closes. It is never written to a file.
 - There is no collection runner, monitor or mock server in this version. See [Known limits](/help/limits).

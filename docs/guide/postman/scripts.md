@@ -1,4 +1,5 @@
 ---
+title: Postman scripts, from pm.* to bru.*
 description: Which pm.* calls the import translates, what the script becomes, and how to adapt the others.
 ---
 # Postman scripts

@@ -1,4 +1,5 @@
 ---
+title: Install on Windows and Linux
 description: Install IamApi on Windows or Linux, check the download, and choose where its data goes.
 ---
 # Install
