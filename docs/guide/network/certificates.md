@@ -1,4 +1,5 @@
 ---
+title: Client certificates and company authorities
 description: Understand a refused certificate, add the authority of your company, turn the check off for a test server, and present a client certificate.
 ---
 # Certificates

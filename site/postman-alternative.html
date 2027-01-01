@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>A free Postman alternative with no account · IamApi</title><meta name="description" content="What changes if you replace Postman with IamApi: account, price, files, secrets, NTLM and Kerberos. What is still missing, and how to try it without losing anything.">
+<link rel="canonical" href="https://omniboxcreator.github.io/iamapi-desktop/postman-alternative.html"><link rel="alternate" hreflang="fr" href="https://omniboxcreator.github.io/iamapi-desktop/alternative-postman.html"><link rel="alternate" hreflang="en" href="https://omniboxcreator.github.io/iamapi-desktop/postman-alternative.html"><link rel="alternate" hreflang="x-default" href="https://omniboxcreator.github.io/iamapi-desktop/postman-alternative.html">
+<meta property="og:type" content="website"><meta property="og:site_name" content="IamApi"><meta property="og:locale" content="en_US"><meta property="og:url" content="https://omniboxcreator.github.io/iamapi-desktop/postman-alternative.html"><meta property="og:title" content="A free Postman alternative with no account · IamApi"><meta property="og:description" content="What changes if you replace Postman with IamApi: account, price, files, secrets, NTLM and Kerberos. What is still missing, and how to try it without losing anything."><meta property="og:image" content="https://omniboxcreator.github.io/iamapi-desktop/images/social-en.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="IamApi, a request and its response"><meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "IamApi", "item": "https://omniboxcreator.github.io/iamapi-desktop/en.html"}, {"@type": "ListItem", "position": 2, "name": "Replace Postman", "item": "https://omniboxcreator.github.io/iamapi-desktop/postman-alternative.html"}]}</script>
+<link rel="icon" href="images/icon.svg"><link rel="stylesheet" href="style.css"></head><body>
+<nav><a class="brand" href="en.html"><img src="images/icon.svg" alt="" width="28" height="28">IamApi</a>
+<a href="en.html#features">Features</a>
+<a href="en.html#compare">Compare</a>
+<a href="en.html#roadmap">Roadmap</a>
+<a href="migration-en.html">Migration</a>
+<a href="enterprise-en.html">Teams</a>
+<a href="docs/">Documentation</a>
+<a href="https://github.com/OmniboxCreator/iamapi-desktop">GitHub</a>
+<a lang="fr" href="alternative-postman.html">Français</a></nav>
+<main class="guide">
+<h1>IamApi as an alternative to Postman</h1>
+<p>IamApi suits you if you send HTTP requests from Windows or Linux and want them as files on your disk, without an account. It does not do everything Postman does. Here is what changes, what you would miss, and how to try it without giving anything up.</p>
+<section><h2>What changes</h2>
+<div class="table" tabindex="0" role="region" aria-label="What changes between Postman and IamApi"><table>
+<thead><tr><td></td><th scope="col">IamApi</th><th scope="col">Postman</th></tr></thead>
+<tbody>
+<tr><th scope="row">Account</th><td>None, for collections, environments and tests too</td><td><a href="https://learning.postman.com/docs/getting-started/basics/using-api-client/">Not needed</a> to send a request or write a test. Collections and environments live in a workspace, which needs one</td></tr>
+<tr><th scope="row">Price for a team</th><td>Free, whatever the number of people</td><td>Since March 2026, the free plan is <a href="https://learning.postman.com/docs/billing/about-plans">limited to one user</a>. Team costs <a href="https://www.postman.com/pricing/">$19 per user a month</a>, billed annually</td></tr>
+<tr><th scope="row">Where requests live</th><td>In a folder you choose, <a href="docs/collections/files.html">one YAML file per request</a>. You commit them with your usual Git tool</td><td>In a workspace. With <a href="https://learning.postman.com/docs/use/native-git/overview">Native Git</a>, also as <a href="https://learning.postman.com/docs/use/native-git/develop-locally">YAML files</a> in your repository, which you sync with Postman Cloud when you choose</td></tr>
+<tr><th scope="row">Secrets</th><td>In an encrypted vault on your computer. IamApi <a href="docs/vault/servers.html">asks before a secret of a collection goes to a new server</a>. The first server of that collection passes without a question</td><td><a href="https://learning.postman.com/docs/use/postman-vault/postman-vault-secrets/">Postman Local Vault</a> also keeps them encrypted on your computer. You can <a href="https://learning.postman.com/docs/use/postman-vault/manage-vault-secrets/">list the domains</a> allowed for each secret. Without a list, any domain is allowed</td></tr>
+<tr><th scope="row">Company sign-in</th><td><a href="docs/auth/digest-ntlm-kerberos.html">NTLM and Kerberos</a>, with an account or the open Windows session. Not proven on a real company network yet</td><td><a href="https://learning.postman.com/docs/use/send-requests/authorization/ntlm-authentication/">NTLM</a>, with a username and password. Kerberos is not in its <a href="https://learning.postman.com/docs/use/send-requests/authorization/authorization-types/">list of types</a></td></tr>
+<tr><th scope="row">Scripts</th><td><code>bru.*</code> functions, as in Bruno. The import <a href="docs/postman/scripts.html">translates the supported <code>pm.*</code> calls</a></td><td><code>pm.*</code> functions</td></tr>
+<tr><th scope="row">Systems</th><td>Windows x64 and Linux x64</td><td><a href="https://learning.postman.com/docs/getting-started/installation/install-app/">Windows, macOS, Linux</a> and the browser</td></tr>
+</tbody></table></div>
+<p class="note">Read on Postman’s own pages on January 1, 2027. Something changed? <a href="https://github.com/OmniboxCreator/iamapi-desktop/issues">Tell us</a>. Postman belongs to its owner, who has no link with IamApi. For Bruno, Insomnia and Yaak, see <a href="en.html#compare">the comparison on the home page</a>.</p></section>
+<section><h2>Keep Postman if you need</h2>
+<ul><li><a href="https://learning.postman.com/docs/use/send-requests/protocols/protocols">GraphQL, gRPC, WebSocket, MQTT or Kafka</a>. IamApi sends HTTP requests only.</li>
+<li><a href="https://learning.postman.com/docs/tests-and-scripts/run-tests/run-tests/">Runs of a whole collection</a>, on a schedule or in CI. IamApi runs the tests of one request at a time.</li>
+<li><a href="https://learning.postman.com/docs/design-apis/mock-apis/overview/">Mock servers</a> or <a href="https://learning.postman.com/docs/monitoring-your-api/intro-monitors/">monitors</a>.</li>
+<li>macOS, an ARM computer or a browser.</li>
+<li>A mature application. IamApi is a preview and its files are not signed yet.</li></ul>
+<p>Collection runs, GraphQL, gRPC and WebSocket are <a href="en.html#roadmap">planned</a>, without a date. The <a href="docs/help/limits.html">list of known limits</a> says the rest.</p></section>
+<section><h2>Try it without leaving Postman</h2>
+<ol><li>In Postman, export one collection as JSON. Your workspace stays as it is.</li>
+<li>In IamApi, import this file. A report says what is taken in full, in part or left out. Nothing is written until you agree.</li>
+<li>Send the same read request to a test server with both tools, and compare.</li>
+<li>Delete the exported file: it may hold passwords in clear text.</li></ol>
+<p>Not convinced? You can undo the import until the next one, or until you close IamApi. There is no export to the Postman format, so keep your workspace until you have decided. The YAML folder also opens in Bruno, where you enter the secrets again.</p>
+<p><a href="docs/start/from-postman.html">Export and import, step by step</a></p>
+<a class="button" href="en.html">Download IamApi</a> <a href="docs/start/install.html">Install guide</a></section>
+</main><footer><a href="https://github.com/OmniboxCreator/iamapi-desktop">GitHub</a><a href="https://github.com/OmniboxCreator/iamapi-desktop/security/policy">Security</a><a href="en.html#support">Support</a></footer>
+</body></html>

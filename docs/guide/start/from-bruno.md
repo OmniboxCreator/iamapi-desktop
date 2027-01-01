@@ -1,4 +1,5 @@
 ---
+title: Open a Bruno collection (OpenCollection YAML)
 description: Open a Bruno collection in IamApi, keep using both, and know the differences.
 ---
 # Coming from Bruno

@@ -1,4 +1,5 @@
 ---
+title: API requests as YAML files (OpenCollection)
 description: What a collection looks like on disk, how IamApi orders and names files, and what it never touches.
 ---
 # Files of a collection

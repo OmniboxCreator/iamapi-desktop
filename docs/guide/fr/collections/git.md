@@ -1,4 +1,5 @@
 ---
+title: Partager une collection d’API avec Git
 description: Partager une collection par Git - que valider, comment les secrets restent dehors, conflits, clones et scripts changés.
 ---
 # Travailler avec Git

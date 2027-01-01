@@ -85,7 +85,7 @@ Everything below will be free, like the rest. The order may change and there are
 3. In **Tests**, choose **Add assertion** and keep `res.status`, `eq` and `200`.
 4. Select **Run the scripts and tests of “…” until the application closes**, send again and open **Results**.
 
-[Move from Postman, Bruno or Insomnia](https://omniboxcreator.github.io/iamapi-desktop/migration-en.html) · [Try it with your team](https://omniboxcreator.github.io/iamapi-desktop/enterprise-en.html) · [One-minute video](https://omniboxcreator.github.io/iamapi-desktop/en.html#demo)
+[Replace Postman: what changes](https://omniboxcreator.github.io/iamapi-desktop/postman-alternative.html) · [Move from Postman, Bruno or Insomnia](https://omniboxcreator.github.io/iamapi-desktop/migration-en.html) · [Try it with your team](https://omniboxcreator.github.io/iamapi-desktop/enterprise-en.html) · [One-minute video](https://omniboxcreator.github.io/iamapi-desktop/en.html#demo)
 
 ### [Support IamApi](SUPPORT.md)
 
@@ -185,7 +185,7 @@ Tout ce qui suit sera gratuit, comme le reste. L’ordre peut changer et aucune 
 3. Dans **Tests**, choisissez **Ajouter une assertion** et gardez `res.status`, `eq` et `200`.
 4. Cochez **Exécuter les scripts et tests de « … » jusqu’à la fermeture de l’application**, renvoyez et ouvrez **Résultats**.
 
-[Venir de Postman, Bruno ou Insomnia](https://omniboxcreator.github.io/iamapi-desktop/migration.html) · [Essayer en équipe](https://omniboxcreator.github.io/iamapi-desktop/enterprise.html) · [Vidéo d’une minute](https://omniboxcreator.github.io/iamapi-desktop/index.html#demo)
+[Remplacer Postman : ce qui change](https://omniboxcreator.github.io/iamapi-desktop/alternative-postman.html) · [Venir de Postman, Bruno ou Insomnia](https://omniboxcreator.github.io/iamapi-desktop/migration.html) · [Essayer en équipe](https://omniboxcreator.github.io/iamapi-desktop/enterprise.html) · [Vidéo d’une minute](https://omniboxcreator.github.io/iamapi-desktop/index.html#demo)
 
 ### [Soutenir IamApi](SUPPORT.md)
 

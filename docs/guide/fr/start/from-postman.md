@@ -1,5 +1,6 @@
 ---
-description: Passer de Postman à IamApi - exporter, importer, lire le rapport et retrouver les mêmes fonctions.
+title: Passer de Postman à IamApi
+description: Exporter une collection Postman, l’importer, lire le rapport, et retrouver les mêmes fonctions sous leur nouveau nom.
 ---
 # Venir de Postman
 
@@ -13,6 +14,8 @@ Exportez votre collection de Postman au format 2.1, puis importez le fichier. Ia
 6. Envoyez une requête vers un serveur de test et comparez avec Postman.
 
 [Ce que reprend l’import, ligne par ligne](/fr/postman/import)
+
+Vous hésitez encore ? [Ce qui change quand on remplace Postman](https://omniboxcreator.github.io/iamapi-desktop/alternative-postman.html)
 
 ## La même chose sous un autre nom
 
@@ -31,6 +34,6 @@ Exportez votre collection de Postman au format 2.1, puis importez le fichier. Ia
 ## Ce qui fonctionne autrement
 
 - Les scripts attendent votre accord. Ils ne s’exécutent qu’après votre autorisation pour une collection, et chaque serveur qu’ils contactent s’accepte une fois. Vos secrets restent maîtrisés même si un collègue change un script.
-- Postman n’exporte jamais les valeurs de son coffre. Après l’import, saisissez vous-même les variables `vault_…`.
+- IamApi ne peut pas lire les valeurs du coffre de Postman. Après l’import, saisissez vous-même les variables `vault_…`.
 - Une variable écrite par un script reste en mémoire. `pm.environment.set` change la valeur jusqu’à la fermeture de l’application. Elle n’est jamais écrite dans un fichier.
 - Il n’y a ni exécution de collection entière, ni surveillance, ni serveur factice dans cette version. Voyez [Limites connues](/fr/help/limits).

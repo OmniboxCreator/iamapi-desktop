@@ -1,5 +1,6 @@
 ---
-description: Use the proxy of your system, one you enter, a PAC script or the one of a collection.
+title: System proxy, PAC script and proxy sign-in
+description: Send requests through the proxy of your system, one you enter or a PAC script, and sign in to it with Basic, Digest, NTLM or Kerberos.
 ---
 # Proxy
 

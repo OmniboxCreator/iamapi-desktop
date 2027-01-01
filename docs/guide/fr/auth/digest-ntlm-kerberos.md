@@ -1,5 +1,6 @@
 ---
-description: Répondre à un défi Digest, NTLM ou Kerberos, avec un compte ou avec la session ouverte sur ce poste.
+title: Authentification NTLM, Kerberos et Digest
+description: Envoyer une requête à une API qui demande NTLM, Kerberos (Negotiate) ou Digest, avec un compte ou avec la session ouverte sur ce poste.
 ---
 # Digest, NTLM et Kerberos
 

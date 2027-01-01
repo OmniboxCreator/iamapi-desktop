@@ -1,4 +1,5 @@
 ---
+title: Installer sous Windows et Linux
 description: Installer IamApi sous Windows ou Linux, contrôler le téléchargement, et choisir où vont ses données.
 ---
 # Installer

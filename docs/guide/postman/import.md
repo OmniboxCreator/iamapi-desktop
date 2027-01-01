@@ -1,4 +1,5 @@
 ---
+title: Import a Postman collection or environment
 description: What IamApi takes from a Postman collection or environment, what it leaves out, and how to read the report.
 ---
 # Import from Postman
@@ -32,7 +33,7 @@ Passwords, tokens and keys found in the file go to [the vault](/vault/vault) as 
 
 The original file still holds them in clear. Delete it once the import is right.
 
-Postman does not export the values of its own vault. `{{vault:key}}` becomes `{{vault_key}}`, a secret variable that you fill in. The report names them.
+IamApi cannot read the values of Postman Vault. `{{vault:key}}` becomes `{{vault_key}}`, a secret variable that you fill in. The report names them.
 
 ## What to check or do by hand
 

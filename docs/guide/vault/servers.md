@@ -1,4 +1,5 @@
 ---
+title: Ask before a secret goes to a new server
 description: Why IamApi asks before a secret goes to a server it is not yet accepted for, and how to review or remove these agreements.
 ---
 # Accepted servers

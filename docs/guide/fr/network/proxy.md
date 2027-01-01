@@ -1,5 +1,6 @@
 ---
-description: Employer le proxy du système, un proxy saisi, un script PAC ou celui d’une collection.
+title: Proxy du système, script PAC et authentification
+description: Envoyer ses requêtes par le proxy du système, un proxy saisi ou un script PAC, et s’y authentifier en Basic, Digest, NTLM ou Kerberos.
 ---
 # Proxy
 

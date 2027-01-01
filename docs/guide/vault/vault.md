@@ -1,4 +1,5 @@
 ---
+title: Encrypted vault for API keys and tokens
 description: Keep passwords, tokens and keys in the encrypted vault of this computer, never in the files of a collection.
 ---
 # The vault

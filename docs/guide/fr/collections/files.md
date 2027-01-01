@@ -1,4 +1,5 @@
 ---
+title: Des requêtes d’API en fichiers YAML (OpenCollection)
 description: À quoi ressemble une collection sur le disque, comment IamApi range et nomme les fichiers, et ce qu’il ne touche jamais.
 ---
 # Fichiers d’une collection

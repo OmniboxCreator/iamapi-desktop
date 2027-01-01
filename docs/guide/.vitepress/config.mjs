@@ -69,6 +69,7 @@ export default defineConfig({
   base: '/iamapi-desktop/docs/',
   title: 'IamApi',
   srcExclude: ['examples/**'],
+  sitemap: { hostname: `${site}docs/` },
   head: [
     ['link', { rel: 'icon', type: 'image/svg+xml', href: '/iamapi-desktop/docs/icon.svg' }],
     ['meta', { name: 'theme-color', content: '#091519' }],
@@ -102,11 +103,28 @@ export default defineConfig({
       md.renderer.rules.code_inline = (...args) => inline(...args).replace('<code', '<code v-pre')
     },
   },
-  transformHead({ pageData }) {
+  // Ce que lisent les moteurs de recherche et les aperçus de liens. `scripts/docs.py --pages` le contrôle.
+  transformHead({ pageData, title, description }) {
     const path = pageData.relativePath.replace(/^fr\//, '').replace(/(^|\/)index\.md$/, '$1').replace(/\.md$/, '.html')
     if (pageData.isNotFound) return []
-    const link = (rel, prefix, hreflang) => ['link', { rel, href: `${site}docs/${prefix}${path}`, ...(hreflang && { hreflang }) }]
-    const own = pageData.relativePath.startsWith('fr/') ? 'fr/' : ''
-    return [link('canonical', own), link('alternate', '', 'en'), link('alternate', 'fr/', 'fr'), link('alternate', '', 'x-default')]
+    const french = pageData.relativePath.startsWith('fr/')
+    const own = french ? 'fr/' : ''
+    const address = (prefix) => `${site}docs/${prefix}${path}`
+    const link = (rel, prefix, hreflang) => ['link', { rel, href: address(prefix), ...(hreflang && { hreflang }) }]
+    const card = {
+      'og:type': 'article', 'og:site_name': 'IamApi', 'og:locale': french ? 'fr_FR' : 'en_US',
+      'og:url': address(own), 'og:title': title, 'og:description': description,
+      'og:image': `${site}images/social-${french ? 'fr' : 'en'}.png`, 'og:image:width': '1200', 'og:image:height': '630',
+      'og:image:alt': french ? 'IamApi, une requête et sa réponse' : 'IamApi, a request and its response',
+    }
+    const trail = [['IamApi', site + (french ? '' : 'en.html')], ['Documentation', `${site}docs/${own}`]]
+    if (path) trail.push([pageData.title, address(own)])
+    const itemListElement = trail.map(([name, item], index) => ({ '@type': 'ListItem', position: index + 1, name, item }))
+    return [
+      link('canonical', own), link('alternate', '', 'en'), link('alternate', 'fr/', 'fr'), link('alternate', '', 'x-default'),
+      ...Object.entries(card).map(([property, content]) => ['meta', { property, content }]),
+      ['meta', { name: 'twitter:card', content: 'summary_large_image' }],
+      ['script', { type: 'application/ld+json' }, JSON.stringify({ '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement })],
+    ]
   },
 })
